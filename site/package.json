@@ -1,38 +1,27 @@
 {
-  "name": "amina-demo",
-  "version": "2.0.0",
+  "name": "amina-site",
+  "version": "3.0.0",
   "private": true,
-  "description": "Amina — демо B2B-портала с headless CMS (Next.js + Payload CMS)",
+  "description": "Amina — сайт для оптовых клиентов: каталог, кабинет с юрлицами, заказы и взаиморасчёты (демо)",
   "type": "module",
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=3072\" next dev",
-    "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=4096\" next build",
-    "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
-    "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/index.ts",
-    "reset": "node -e \"const fs=require('fs');for(const f of ['amina.db','amina.db-wal','amina.db-shm'])fs.rmSync(f,{force:true});fs.rmSync('media',{recursive:true,force:true})\" && npm run seed",
-    "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
-    "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
+    "data": "node scripts/build-data.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "node scripts/serve.mjs out",
     "typecheck": "tsc --noEmit",
-    "payload": "cross-env NODE_OPTIONS=--no-deprecation payload"
+    "bench": "node scripts/bench.mjs"
   },
   "dependencies": {
-    "@payloadcms/db-sqlite": "3.91.0",
-    "@payloadcms/next": "3.91.0",
-    "@payloadcms/richtext-lexical": "3.91.0",
-    "@payloadcms/translations": "3.91.0",
-    "@payloadcms/ui": "3.91.0",
-    "cross-env": "7.0.3",
-    "graphql": "16.14.2",
     "next": "16.4.2",
-    "payload": "3.91.0",
     "react": "19.2.9",
-    "react-dom": "19.2.9",
-    "sharp": "0.35.5"
+    "react-dom": "19.2.9"
   },
   "devDependencies": {
     "@types/node": "22.19.9",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",
+    "sharp": "0.35.5",
     "typescript": "5.9.3"
   },
   "engines": {

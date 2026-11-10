@@ -1,0 +1,146 @@
+/**
+ * Каталог для серверных компонентов (страницы собираются статически).
+ * В клиентские компоненты передаём только нужные поля — весь JSON в браузер не уходит.
+ * В рабочей версии этот модуль читает товары, цены и остатки из ERP.
+ */
+import raw from '@/data/catalog.json'
+import { unitWeightKg } from './pricing'
+import type { CardItem } from './card'
+import type { Prices } from './pricing'
+
+export type Tech = {
+  volume?: number
+  diameter?: number
+  height?: number
+  shape?: 'round' | 'square' | 'tall'
+  cells?: number
+  cellVolume?: number
+  length?: number
+  packQty?: number
+  packKg?: number
+  packL?: number
+  rollWidth?: number
+  rollLength?: number
+  density?: number
+}
+
+export type Product = {
+  slug: string
+  name: string
+  sku: string | null
+  cat: string
+  img: string | null
+  studio: boolean
+  price: Prices | null
+  realPrice: boolean
+  unit: string
+  minOrder: number
+  step: number
+  palletQty: number | null
+  stock: 'in' | 'order'
+  specs: [string, string][]
+  tech: Tech
+  src: string
+}
+
+export type Category = { slug: string; title: string; parent: string | null; sort: number; description: string; image: string | null }
+
+/** Компактная запись для клиента: поиск, корзина, быстрый заказ, кабинет. */
+export type IndexItem = {
+  s: string
+  n: string
+  k: string | null
+  c: string
+  i: string | null
+  p: Prices | null
+  u: string
+  m: number
+  st: number
+  w: number
+}
+
+type Raw = {
+  categories: Category[]
+  products: Product[]
+  banners: { id: string; title: string; link: string }[]
+  featured: string[]
+  hero: string[]
+  calculator: {
+    floorShare: number
+    defaultArea: number
+    defaultCount: number
+    compaction: number
+    fertilizerNorm: number
+    overlapCm: number
+    tuckCm: number
+    fastenerStep: number
+    soil: string
+    fert: string
+    cover: string
+    fastener: string
+  }
+}
+
+const data = raw as unknown as Raw
+
+export const categories = [...data.categories].sort((a, b) => a.sort - b.sort)
+export const products = data.products
+export const banners = data.banners
+export const calculatorDefaults = data.calculator
+
+const bySlug = new Map(products.map((p) => [p.slug, p]))
+export const getProduct = (slug: string) => bySlug.get(slug)
+export const getCategory = (slug: string) => categories.find((c) => c.slug === slug)
+export const topCategories = categories.filter((c) => !c.parent)
+export const childrenOf = (slug: string) => categories.filter((c) => c.parent === slug)
+
+/** Категория вместе с подкатегориями. */
+export function catSlugs(slug: string) {
+  return [slug, ...childrenOf(slug).map((c) => c.slug)]
+}
+export const productsIn = (slug: string) => {
+  const set = new Set(catSlugs(slug))
+  return products.filter((p) => set.has(p.cat))
+}
+
+export const featured = data.featured.map(getProduct).filter(Boolean) as Product[]
+export const heroProducts = data.hero.map(getProduct).filter(Boolean) as Product[]
+
+/** Ходовые сверху, затем по названию — порядок по умолчанию. */
+const featuredRank = new Map(data.featured.map((s, i) => [s, i]))
+export const defaultSort = (a: Product, b: Product) =>
+  (featuredRank.get(a.slug) ?? 999) - (featuredRank.get(b.slug) ?? 999) || (a.img ? 0 : 1) - (b.img ? 0 : 1) || a.name.localeCompare(b.name, 'ru')
+
+export const toIndex = (p: Product): IndexItem => ({
+  s: p.slug,
+  n: p.name,
+  k: p.sku,
+  c: p.cat,
+  i: p.img,
+  p: p.price,
+  u: p.unit,
+  m: p.minOrder,
+  st: p.step,
+  w: Math.round(unitWeightKg(p.tech) * 1000) / 1000,
+})
+
+/** Характеристики для карточки: две самые полезные. */
+export const cardChips = (p: Product) => p.specs.filter(([l]) => l !== 'Тип' && l !== 'GTIN' && l !== 'Штук на паллете').slice(0, 2)
+
+const sorted = [...products].sort(defaultSort)
+const rank = new Map(sorted.map((p, i) => [p.slug, i]))
+export const toCard = (p: Product): CardItem => ({
+  slug: p.slug,
+  name: p.name,
+  sku: p.sku,
+  cat: p.cat,
+  img: p.img,
+  price: p.price,
+  unit: p.unit,
+  minOrder: p.minOrder,
+  chips: cardChips(p).map(([, v]) => v),
+  volume: p.tech.volume,
+  shape: p.tech.shape,
+  rank: rank.get(p.slug) ?? 999,
+})
+export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

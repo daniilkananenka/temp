@@ -1,0 +1,196 @@
+'use client'
+
+import { useSearchParams } from 'next/navigation'
+import React, { Suspense, useEffect, useMemo, useState } from 'react'
+import type { CardItem } from '@/lib/card'
+import { useRegion } from '@/lib/client/region'
+import { Icon } from './Icon'
+import { ProductCard } from './ProductCard'
+
+const PAGE = 24
+const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
+type Sort = 'popular' | 'price' | '-price' | 'volume' | 'name'
+const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.()«»"-]+/g, ' ').trim()
+
+/**
+ * Фильтры и сортировка — в браузере по уже загруженному списку, без запросов к серверу:
+ * ответ мгновенный даже на слабом телефоне. Первые 24 карточки приходят готовой разметкой.
+ */
+export function CatalogView({ items, title }: { items: CardItem[]; title: string }) {
+  const region = useRegion()
+  const [q, setQ] = useState('')
+  const [shape, setShape] = useState('')
+  const [vmin, setVmin] = useState('')
+  const [vmax, setVmax] = useState('')
+  const [priced, setPriced] = useState(false)
+  const [sort, setSort] = useState<Sort>('popular')
+  const [limit, setLimit] = useState(PAGE)
+  const [open, setOpen] = useState(false)
+
+  // Параметры из адреса: поиск из шапки, ссылки с фильтрами, кнопка «назад»
+  const onQuery = (p: URLSearchParams) => {
+    setQ(p.get('q') ?? '')
+    setShape(p.get('shape') ?? '')
+    setSort((p.get('sort') as Sort) || 'popular')
+    setLimit(PAGE)
+  }
+
+  const setParam = (k: string, v: string) => {
+    const p = new URLSearchParams(location.search)
+    if (v) p.set(k, v)
+    else p.delete(k)
+    history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}`)
+  }
+
+  const shapes = useMemo(() => Array.from(new Set(items.map((i) => i.shape).filter(Boolean))) as string[], [items])
+  const hasVolume = items.some((i) => i.volume)
+
+  const list = useMemo(() => {
+    const words = norm(q).split(' ').filter(Boolean)
+    const compact = norm(q).replace(/\s/g, '')
+    const num = (s: string) => (s && Number.isFinite(Number(s.replace(',', '.'))) ? Number(s.replace(',', '.')) : null)
+    const lo = num(vmin)
+    const hi = num(vmax)
+    const out = items.filter((i) => {
+      if (words.length) {
+        const sku = (i.sku ?? '').toLowerCase().replace(/[\s-]/g, '')
+        if (!(compact && sku.includes(compact)) && !words.every((w) => norm(i.name).includes(w))) return false
+      }
+      if (shape && i.shape !== shape) return false
+      if (priced && !i.price) return false
+      if (lo != null && (i.volume ?? -1) < lo) return false
+      if (hi != null && (i.volume ?? Infinity) > hi) return false
+      return true
+    })
+    const price = (i: CardItem) => i.price?.[region] ?? Infinity
+    const cmp: Record<Sort, (a: CardItem, b: CardItem) => number> = {
+      popular: (a, b) => a.rank - b.rank,
+      price: (a, b) => price(a) - price(b),
+      '-price': (a, b) => (b.price?.[region] ?? -1) - (a.price?.[region] ?? -1),
+      volume: (a, b) => (a.volume ?? Infinity) - (b.volume ?? Infinity),
+      name: (a, b) => a.name.localeCompare(b.name, 'ru'),
+    }
+    return out.sort(cmp[sort])
+  }, [items, q, shape, vmin, vmax, priced, sort, region])
+
+  const active = [shape, vmin, vmax, priced ? '1' : ''].filter(Boolean).length
+  const reset = () => {
+    setShape('')
+    setVmin('')
+    setVmax('')
+    setPriced(false)
+    setParam('shape', '')
+  }
+
+  return (
+    <div className="catalog-main">
+      <Suspense fallback={null}>
+        <QueryListener onChange={onQuery} />
+      </Suspense>
+      <div className="section-head" style={{ marginBottom: 12 }}>
+        <div>
+          <h1 className="page-title">{q ? `Поиск: «${q}»` : title}</h1>
+        </div>
+      </div>
+      <div className="toolbar">
+        <button type="button" className="btn btn-ghost btn-sm filters-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+          <Icon name="filter" size={15} /> Фильтры{active ? ` · ${active}` : ''}
+        </button>
+        <span className="small muted">
+          Найдено: <b className="mono">{list.length}</b>
+        </span>
+        {q && (
+          <button
+            type="button"
+            className="chip chip-btn"
+            onClick={() => {
+              setQ('')
+              setParam('q', '')
+            }}
+          >
+            «{q}» <Icon name="close" size={11} />
+          </button>
+        )}
+        <span className="spacer" />
+        <select
+          aria-label="Сортировка"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value as Sort)
+            setParam('sort', e.target.value === 'popular' ? '' : e.target.value)
+          }}
+        >
+          <option value="popular">Сначала ходовые</option>
+          <option value="price">Сначала дешевле</option>
+          <option value="-price">Сначала дороже</option>
+          {hasVolume && <option value="volume">По объёму</option>}
+          <option value="name">По названию</option>
+        </select>
+      </div>
+
+      <div className="filters-inline" data-open={open}>
+        <label className="fitem">
+          <input type="checkbox" checked={priced} onChange={(e) => setPriced(e.target.checked)} /> Только с ценой
+        </label>
+        {shapes.length > 1 && (
+          <div className="seg seg-sm" role="group" aria-label="Форма">
+            <button type="button" aria-pressed={!shape} onClick={() => (setShape(''), setParam('shape', ''))}>
+              Любая форма
+            </button>
+            {shapes.map((s) => (
+              <button key={s} type="button" aria-pressed={shape === s} onClick={() => (setShape(s), setParam('shape', s))}>
+                {SHAPES[s] ?? s}
+              </button>
+            ))}
+          </div>
+        )}
+        {hasVolume && (
+          <div className="range" aria-label="Объём, л">
+            <span className="small muted">Объём, л</span>
+            <input aria-label="Объём от" inputMode="decimal" placeholder="от" value={vmin} onChange={(e) => setVmin(e.target.value)} />
+            <span>–</span>
+            <input aria-label="Объём до" inputMode="decimal" placeholder="до" value={vmax} onChange={(e) => setVmax(e.target.value)} />
+          </div>
+        )}
+        {active > 0 && (
+          <button type="button" className="link-btn" onClick={reset}>
+            Сбросить
+          </button>
+        )}
+      </div>
+
+      {list.length ? (
+        <div className="grid cols-3 pgrid">
+          {list.slice(0, limit).map((p, i) => (
+            <ProductCard key={p.slug} p={p} eager={i < 2} />
+          ))}
+        </div>
+      ) : (
+        <div className="panel empty">
+          <h3>Ничего не нашлось</h3>
+          <p className="muted">Уберите фильтры или поищите по артикулу. Нужной позиции нет — менеджер подберёт аналог</p>
+          <a className="btn btn-primary" href="/info/custom">
+            Оставить заявку
+          </a>
+        </div>
+      )}
+      {list.length > limit && (
+        <div className="more">
+          <button type="button" className="btn btn-ghost btn-lg" onClick={() => setLimit((l) => l + PAGE)}>
+            Показать ещё {Math.min(PAGE, list.length - limit)} из {list.length - limit}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function QueryListener({ onChange }: { onChange: (p: URLSearchParams) => void }) {
+  const params = useSearchParams()
+  const key = params.toString()
+  useEffect(() => {
+    onChange(new URLSearchParams(key))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return null
+}

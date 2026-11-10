@@ -1,0 +1,296 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import React, { useEffect, useMemo, useState } from 'react'
+import { CompanyName, LimitBar, money, TermsChip } from '@/components/account/bits'
+import { Icon } from '@/components/Icon'
+import { useAccount, useAuth, useManagerSim } from '@/lib/client/auth'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { clearCart, useCart } from '@/lib/client/cart'
+import { addAddress, placeOrder, priceLines } from '@/lib/client/db'
+import { track } from '@/lib/client/analytics'
+import { useRegion } from '@/lib/client/region'
+import { assessOrder } from '@/lib/model'
+import { fmtQty, formatMoney, roundMoney } from '@/lib/pricing'
+import { REGIONS } from '@/lib/regions'
+
+export default function CheckoutPage() {
+  const { ready, user } = useAuth()
+  const router = useRouter()
+  const cart = useCart()
+  const idx = useCatalogIndex()
+  const siteRegion = useRegion()
+  useManagerSim()
+  const { companies, finance } = useAccount()
+  const [companyId, setCompanyId] = useState('')
+  const [deliveryCode, setDeliveryCode] = useState('')
+  const [addressId, setAddressId] = useState('')
+  const [newAddress, setNewAddress] = useState('')
+  const [saveAddress, setSaveAddress] = useState(true)
+  const [placing, setPlacing] = useState(false)
+
+  useEffect(() => {
+    if (ready && !user) router.replace('/login?next=/checkout')
+  }, [ready, user, router])
+  useEffect(() => track('begin_checkout'), [])
+
+  // По умолчанию — первое юрлицо страны сайта
+  const company = companies.find((c) => c.id === companyId) ?? companies.find((c) => c.country === siteRegion) ?? companies[0]
+  const region = company?.country ?? siteRegion
+  const r = REGIONS[region]
+  const delivery = r.delivery.find((x) => x.code === deliveryCode) ?? r.delivery[0]
+
+  const lines = useMemo(() => (idx ? cart.map((l) => ({ item: idx.get(l.s)!, qty: l.q })).filter((x) => x.item?.p) : []), [cart, idx])
+  const priced = useMemo(() => priceLines(lines, region), [lines, region])
+  const noPrice = idx ? cart.filter((l) => !idx.get(l.s)?.p).length : 0
+
+  if (!ready || !user || (cart.length > 0 && !idx)) return <div className="wrap"><div className="skeleton" style={{ height: 480, marginTop: 24 }} /></div>
+
+  if (cart.length === 0 && !placing) {
+    return (
+      <div className="wrap">
+        <div className="panel empty" style={{ marginTop: 24 }}>
+          <h3>Корзина пуста</h3>
+          <Link className="btn btn-primary" href="/catalog">
+            Открыть каталог
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  const discount = company ? roundMoney((priced.subtotal * company.discount) / 100, r.digits) : 0
+  const shipCost = delivery.pickup ? 0 : roundMoney(delivery.baseCost + delivery.perKg * priced.weight, r.digits)
+  const total = roundMoney(priced.subtotal - discount + shipCost, r.digits)
+  const fin = company ? finance.get(company.id) : undefined
+  const assessment = company && fin ? assessOrder(company, total, fin, (v) => formatMoney(v, region)) : null
+  const address = company?.addresses.find((a) => a.id === addressId)?.address ?? (addressId === 'new' || !company?.addresses.length ? newAddress : company?.addresses[0]?.address)
+
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!company) return
+    const f = new FormData(e.currentTarget)
+    const addr = delivery.pickup ? undefined : address?.trim()
+    if (!delivery.pickup && !addr) return alert('Укажите адрес доставки')
+    if (!delivery.pickup && saveAddress && addr && !company.addresses.some((a) => a.address === addr)) addAddress(company.id, 'Адрес доставки', addr)
+    setPlacing(true)
+    const o = placeOrder({
+      companyId: company.id,
+      lines,
+      delivery: { code: delivery.code, title: delivery.title, cost: shipCost, address: addr, pickup: delivery.pickup },
+      po: String(f.get('po') ?? ''),
+      comment: String(f.get('comment') ?? ''),
+      wantedDate: String(f.get('date') ?? ''),
+    })
+    clearCart()
+    router.push(`/account/order?id=${o.id}&placed=1`)
+  }
+
+  return (
+    <div className="wrap">
+      <nav className="crumbs" aria-label="Навигация">
+        <Link href="/cart">Корзина</Link>
+        <span>/</span>
+        <span>Оформление</span>
+      </nav>
+      <h1 className="page-title" style={{ margin: '12px 0 18px' }}>
+        Оформление заказа
+      </h1>
+      <form className="cart" onSubmit={submit}>
+        <div className="stack">
+          <section className="panel">
+            <h2 className="h3 step-title">
+              <span className="step-n">1</span> На какое юрлицо
+            </h2>
+            {companies.length === 0 ? (
+              <div className="stack">
+                <p className="muted">Добавьте юрлицо: на него выставим счёт и накладные</p>
+                <Link className="btn btn-primary" href="/account/companies/new?next=/checkout">
+                  Добавить юрлицо
+                </Link>
+              </div>
+            ) : (
+              <div className="opt-list">
+                {companies.map((c) => {
+                  const f = finance.get(c.id)!
+                  return (
+                    <label key={c.id} className="opt">
+                      <input type="radio" name="company" checked={company?.id === c.id} onChange={() => (setCompanyId(c.id), setDeliveryCode(''), setAddressId(''))} />
+                      <span className="opt-body">
+                        <span className="row between">
+                          <b>
+                            <CompanyName c={c} />
+                          </b>
+                          <TermsChip c={c} />
+                        </span>
+                        {c.terms.kind === 'deferral' && (
+                          <span className="small">
+                            Доступно {money(f.available, c.country)} из {money(c.terms.limit, c.country)}
+                            {f.overdue > 0 && <span className="bad"> · просрочено {money(f.overdue, c.country)}</span>}
+                          </span>
+                        )}
+                        {c.discount > 0 && <span className="small good">Скидка по договору {c.discount}%</span>}
+                      </span>
+                    </label>
+                  )
+                })}
+                <Link className="link small" href="/account/companies/new?next=/checkout">
+                  + Добавить другое юрлицо
+                </Link>
+              </div>
+            )}
+            {company && company.country !== siteRegion && (
+              <div className="alert alert-info small" style={{ marginTop: 12 }}>
+                Юрлицо зарегистрировано в стране «{r.name}»: заказ оформится через {r.domain}, цены пересчитаны в {r.currency}
+              </div>
+            )}
+          </section>
+
+          {company && (
+            <section className="panel">
+              <h2 className="h3 step-title">
+                <span className="step-n">2</span> Получение
+              </h2>
+              <div className="opt-list">
+                {r.delivery.map((dm) => {
+                  const cost = dm.pickup ? 0 : roundMoney(dm.baseCost + dm.perKg * priced.weight, r.digits)
+                  return (
+                    <label key={dm.code} className="opt">
+                      <input type="radio" name="delivery" checked={delivery.code === dm.code} onChange={() => setDeliveryCode(dm.code)} />
+                      <span className="opt-body">
+                        <b>{dm.title}</b>
+                        <span className="small muted">{dm.note}</span>
+                      </span>
+                      <span className="op">{cost ? `≈ ${formatMoney(cost, region)}` : 'бесплатно'}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              {!delivery.pickup && (
+                <div className="stack" style={{ marginTop: 14 }}>
+                  {company.addresses.length > 0 && (
+                    <div className="field">
+                      <label htmlFor="addr">Адрес доставки</label>
+                      <select className="input" id="addr" value={addressId || company.addresses[0].id} onChange={(e) => setAddressId(e.target.value)}>
+                        {company.addresses.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.label}: {a.address}
+                          </option>
+                        ))}
+                        <option value="new">Другой адрес…</option>
+                      </select>
+                    </div>
+                  )}
+                  {(addressId === 'new' || company.addresses.length === 0) && (
+                    <>
+                      <div className="field">
+                        <label htmlFor="naddr">Новый адрес</label>
+                        <input className="input" id="naddr" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="Город, улица, дом; для ТК — город терминала" />
+                      </div>
+                      <label className="check">
+                        <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} /> Сохранить адрес в карточке юрлица
+                      </label>
+                    </>
+                  )}
+                  <p className="tiny dim">Стоимость доставки предварительная, по весу ≈ {fmtQty(priced.weight)} кг. Точную подтвердит менеджер</p>
+                </div>
+              )}
+              <div className="form-grid" style={{ marginTop: 14 }}>
+                <div className="field">
+                  <label htmlFor="date">Желаемая дата отгрузки</label>
+                  <input className="input" id="date" name="date" type="date" min={new Date().toISOString().slice(0, 10)} />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {company && assessment && (
+            <section className="panel">
+              <h2 className="h3 step-title">
+                <span className="step-n">3</span> Оплата
+              </h2>
+              <div className={`pay-box pay-${assessment.tone}`}>
+                <Icon name={assessment.tone === 'warn' ? 'alert' : assessment.payment === 'deferral' ? 'wallet' : 'doc'} size={20} />
+                <div>
+                  <b>{assessment.title}</b>
+                  <p className="small">{assessment.text}</p>
+                </div>
+              </div>
+              {company.terms.kind === 'deferral' && fin && <LimitBar fin={fin} region={company.country} />}
+              <p className="tiny dim" style={{ marginTop: 10 }}>
+                Оплата картой для юрлиц не нужна: условия берутся из договора. {r.paymentNote}
+              </p>
+              {company.terms.kind === 'prepay' && company.status === 'active' && (
+                <p className="tiny" style={{ marginTop: 6 }}>
+                  Нужна отсрочка?{' '}
+                  <Link className="link" href={`/account/company?id=${company.id}`}>
+                    Запросите её в карточке юрлица
+                  </Link>
+                </p>
+              )}
+            </section>
+          )}
+
+          {company && (
+            <section className="panel">
+              <h2 className="h3 step-title">
+                <span className="step-n">4</span> Для вашей бухгалтерии
+              </h2>
+              <div className="form-grid">
+                <div className="field">
+                  <label htmlFor="po">Номер вашей заявки</label>
+                  <input className="input" id="po" name="po" placeholder="Необязательно, попадёт в счёт" />
+                </div>
+                <div className="field full">
+                  <label htmlFor="comment">Комментарий менеджеру</label>
+                  <textarea className="input" id="comment" name="comment" rows={2} placeholder="Время приёмки, требования к упаковке…" />
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <aside className="summary">
+          <h2 className="h3">Ваш заказ</h2>
+          <ul className="sum-lines">
+            {priced.lines.map((l) => (
+              <li key={l.s}>
+                <span>
+                  {l.name}
+                  <span className="tiny dim block">
+                    {fmtQty(l.qty)} {l.unit} × {formatMoney(l.price, region)}
+                  </span>
+                </span>
+                <span className="mono">{formatMoney(l.total, region)}</span>
+              </li>
+            ))}
+          </ul>
+          {noPrice > 0 && <p className="tiny bad">Позиции без цены ({noPrice}) не войдут в заказ: запросите цену в карточке товара</p>}
+          <div className="line">
+            <span>Товары</span>
+            <span className="mono">{formatMoney(priced.subtotal, region)}</span>
+          </div>
+          {discount > 0 && (
+            <div className="line good">
+              <span>Скидка по договору {company?.discount}%</span>
+              <span className="mono">−{formatMoney(discount, region)}</span>
+            </div>
+          )}
+          <div className="line">
+            <span>Доставка</span>
+            <span className="mono">{shipCost ? `≈ ${formatMoney(shipCost, region)}` : 'бесплатно'}</span>
+          </div>
+          <div className="line total">
+            <span>Итого</span>
+            <span className="mono">{formatMoney(total, region)}</span>
+          </div>
+          <button className="btn btn-primary btn-lg btn-block" disabled={!company || placing || priced.lines.length === 0}>
+            {assessment?.status === 'approval' ? 'Отправить на согласование' : 'Оформить заказ'}
+          </button>
+          <p className="tiny dim center">Заказ сразу уйдёт менеджеру, статус будет виден в кабинете</p>
+        </aside>
+      </form>
+    </div>
+  )
+}

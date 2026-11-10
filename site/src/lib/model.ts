@@ -1,0 +1,241 @@
+/**
+ * Модель данных кабинета: пользователь → юрлица → заказы → счета и оплаты.
+ * Условия оплаты (предоплата или отсрочка с лимитом) живут у юрлица, потому что договор
+ * заключается с юрлицом. Дебиторка считается по каждому юрлицу отдельно.
+ */
+import { REGIONS, type RegionCode } from './regions'
+import { roundMoney } from './pricing'
+
+export const DAY = 86_400_000
+
+export type User = { id: string; email: string; pass: string; name: string; phone: string; position?: string; createdAt: number; demo?: boolean }
+
+export type Terms = { kind: 'prepay' } | { kind: 'deferral'; days: number; limit: number }
+
+export type Address = { id: string; label: string; address: string }
+
+export type Company = {
+  id: string
+  userId: string
+  country: RegionCode
+  form: string
+  name: string
+  taxId: string
+  kpp?: string
+  address: string
+  bankAccount?: string
+  bankName?: string
+  bic?: string
+  addresses: Address[]
+  status: 'checking' | 'active'
+  terms: Terms
+  /** Индивидуальная скидка по договору, % */
+  discount: number
+  contract?: string
+  manager: { name: string; phone: string }
+  termsRequest?: { at: number; days: number; limit: number; comment?: string; status: 'sent' | 'approved' }
+  createdAt: number
+  next?: { at: number; step: 'verify' | 'approveTerms' }
+}
+
+export type OrderLine = { s: string; name: string; sku: string | null; qty: number; unit: string; price: number; total: number }
+
+export type OrderStatus = 'review' | 'approval' | 'invoiced' | 'assembling' | 'shipped' | 'done' | 'cancelled'
+
+export type OrderEvent = { at: number; text: string; who?: string; tone?: 'good' | 'warn' | 'info' }
+
+export type Order = {
+  id: string
+  number: string
+  userId: string
+  companyId: string
+  region: RegionCode
+  createdAt: number
+  status: OrderStatus
+  lines: OrderLine[]
+  subtotal: number
+  discountPct: number
+  discount: number
+  delivery: { code: string; title: string; cost: number; address?: string; pickup?: boolean }
+  total: number
+  weight: number
+  payment: 'prepay' | 'deferral'
+  deferralDays?: number
+  po?: string
+  comment?: string
+  wantedDate?: string
+  approvalReason?: string
+  invoice?: { number: string; issuedAt: number; dueAt?: number; amount: number }
+  payments: { at: number; amount: number; doc: string }[]
+  shippedAt?: number
+  ttn?: string
+  events: OrderEvent[]
+  next?: { at: number; step: 'confirm' | 'approve' | 'ship' }
+}
+
+export type RequestItem = { s: string; name: string; qty: number; unit: string; note?: string }
+export type Req = {
+  id: string
+  number: string
+  userId?: string
+  kind: 'calculator' | 'quote' | 'custom' | 'callback'
+  subject: string
+  region: RegionCode
+  contact: { name: string; phone: string; email?: string; company?: string }
+  message?: string
+  items: RequestItem[]
+  status: 'new' | 'in_progress' | 'offer_sent'
+  createdAt: number
+  next?: { at: number }
+}
+
+export type DB = {
+  v: 2
+  users: User[]
+  session: string | null
+  companies: Company[]
+  orders: Order[]
+  requests: Req[]
+  seq: { order: number; invoice: number; request: number }
+}
+
+// ---------- Подписи ----------
+export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: 'new' | 'warn' | 'good' | 'info' | 'muted' }> = {
+  review: { label: 'Проверяем наличие', tone: 'new' },
+  approval: { label: 'На согласовании', tone: 'warn' },
+  invoiced: { label: 'Ждёт оплаты', tone: 'warn' },
+  assembling: { label: 'Собирается', tone: 'info' },
+  shipped: { label: 'Отгружен', tone: 'good' },
+  done: { label: 'Выполнен', tone: 'muted' },
+  cancelled: { label: 'Отменён', tone: 'muted' },
+}
+
+/** Шаги для полосы прогресса заказа. */
+export const ORDER_STEPS = [
+  { key: 'placed', label: 'Оформлен' },
+  { key: 'confirmed', label: 'Подтверждён' },
+  { key: 'assembling', label: 'Собирается' },
+  { key: 'shipped', label: 'Отгружен' },
+  { key: 'paid', label: 'Оплачен' },
+] as const
+
+export function orderStepIndex(o: Order) {
+  const paid = paidOf(o) >= o.total - 0.005
+  if (o.status === 'done') return 5
+  if (o.status === 'shipped') return paid ? 5 : 4
+  if (o.status === 'assembling') return 3
+  if (o.status === 'invoiced') return 2
+  return 1
+}
+
+export const termsLabel = (t: Terms) => (t.kind === 'prepay' ? 'Предоплата по счёту' : `Отсрочка ${t.days} дней`)
+
+export const companyTitle = (c: Pick<Company, 'form' | 'name'>) => (c.form === 'ИП' ? `ИП ${c.name}` : `${c.form} «${c.name}»`)
+
+// ---------- Деньги по заказу ----------
+export const paidOf = (o: Order) => roundMoney(o.payments.reduce((s, p) => s + p.amount, 0), REGIONS[o.region].digits)
+export const remainingOf = (o: Order) => Math.max(0, roundMoney(o.total - paidOf(o), REGIONS[o.region].digits))
+
+export type PayState = 'none' | 'awaiting' | 'partial' | 'paid' | 'overdue' | 'due'
+export function payStateOf(o: Order, now: number): PayState {
+  if (o.status === 'cancelled') return 'none'
+  const rem = remainingOf(o)
+  if (rem <= 0 && o.payments.length) return 'paid'
+  if (!o.invoice) return 'none'
+  // Отсрочка: пока заказ не отгружен, платить нечего; счёт на предоплату уже показан статусом заказа
+  if (o.payment === 'deferral' && !o.shippedAt) return 'none'
+  if (o.status === 'invoiced' && !o.payments.length) return 'none'
+  if (o.invoice.dueAt && o.invoice.dueAt < now && rem > 0) return 'overdue'
+  if (o.payments.length) return 'partial'
+  return o.payment === 'deferral' && o.shippedAt ? 'due' : 'awaiting'
+}
+
+export const PAY_STATE: Record<PayState, { label: string; tone: string }> = {
+  none: { label: '—', tone: 'muted' },
+  awaiting: { label: 'Ждёт оплаты', tone: 'warn' },
+  due: { label: 'Отсрочка', tone: 'info' },
+  partial: { label: 'Оплачен частично', tone: 'warn' },
+  paid: { label: 'Оплачен', tone: 'good' },
+  overdue: { label: 'Просрочен', tone: 'bad' },
+}
+
+// ---------- Дебиторка по юрлицу ----------
+export type Finance = {
+  limit: number
+  /** Отгружено, но не оплачено */
+  debt: number
+  /** Из них просрочено */
+  overdue: number
+  overdueDays: number
+  /** Подтверждённые заказы с отсрочкой, ещё не отгруженные — занимают лимит */
+  reserved: number
+  available: number
+  /** Выставленные счета на предоплату, ещё не оплаченные */
+  toPay: number
+  nextDue: { at: number; amount: number; order: Order } | null
+}
+
+export function financeOf(c: Company, orders: Order[], now: number): Finance {
+  const mine = orders.filter((o) => o.companyId === c.id && o.status !== 'cancelled')
+  let debt = 0
+  let overdue = 0
+  let overdueDays = 0
+  let reserved = 0
+  let toPay = 0
+  let nextDue: Finance['nextDue'] = null
+  for (const o of mine) {
+    const rem = remainingOf(o)
+    if (rem <= 0) continue
+    if (o.shippedAt) {
+      debt += rem
+      if (o.invoice?.dueAt && o.invoice.dueAt < now) {
+        overdue += rem
+        overdueDays = Math.max(overdueDays, Math.floor((now - o.invoice.dueAt) / DAY))
+      } else if (o.invoice?.dueAt && (!nextDue || o.invoice.dueAt < nextDue.at)) nextDue = { at: o.invoice.dueAt, amount: rem, order: o }
+    } else if (o.payment === 'deferral' && (o.status === 'assembling' || o.status === 'review' || o.status === 'approval')) {
+      reserved += o.total
+    } else if (o.status === 'invoiced') {
+      toPay += rem
+      if (o.invoice?.dueAt && (!nextDue || o.invoice.dueAt < nextDue.at)) nextDue = { at: o.invoice.dueAt, amount: rem, order: o }
+    }
+  }
+  const limit = c.terms.kind === 'deferral' ? c.terms.limit : 0
+  const d = REGIONS[c.country].digits
+  return {
+    limit,
+    debt: roundMoney(debt, d),
+    overdue: roundMoney(overdue, d),
+    overdueDays,
+    reserved: roundMoney(reserved, d),
+    available: roundMoney(Math.max(0, limit - debt - reserved), d),
+    toPay: roundMoney(toPay, d),
+    nextDue,
+  }
+}
+
+/**
+ * Что будет с заказом при оформлении: так работает кредитный контроль.
+ * Просрочка или превышение лимита не блокируют заказ, а отправляют его на согласование.
+ */
+export type Assessment = { payment: 'prepay' | 'deferral'; status: 'review' | 'approval'; tone: 'good' | 'warn' | 'info'; title: string; text: string; reason?: string }
+
+export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: number) => string): Assessment {
+  if (c.status === 'checking') {
+    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Юрлицо на проверке', text: 'Менеджер проверит реквизиты и выставит счёт на предоплату. Отсрочку можно запросить после первой отгрузки' }
+  }
+  if (c.terms.kind === 'prepay') {
+    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Оплата по счёту', text: 'Менеджер подтвердит наличие и выставит счёт. Отгрузка после поступления оплаты' }
+  }
+  const t = c.terms
+  if (fin.overdue > 0) {
+    const reason = `Просроченная задолженность ${fmt(fin.overdue)}`
+    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Заказ примем, а отгрузим с отсрочкой после оплаты просроченной задолженности: ${fmt(fin.overdue)}` }
+  }
+  if (total > fin.available) {
+    const reason = `Сумма превышает доступный лимит на ${fmt(total - fin.available)}`
+    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Менеджер согласует отгрузку сверх лимита или частичную предоплату. Не хватает лимита: ${fmt(total - fin.available)}` }
+  }
+  return { payment: 'deferral', status: 'review', tone: 'good', title: `Отсрочка ${t.days} дней`, text: `Оплатить нужно в течение ${t.days} дней после отгрузки. После заказа в лимите останется ${fmt(fin.available - total)}` }
+}
+
+export const validTaxId = (country: RegionCode, v: string) => /^\d+$/.test(v) && REGIONS[country].taxIdLengths.includes(v.length)

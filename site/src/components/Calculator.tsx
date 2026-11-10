@@ -1,14 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useMemo, useState, useTransition } from 'react'
-import { addToCartAction } from '@/app/(frontend)/actions'
+import React, { useMemo, useState } from 'react'
 import { calculate, type CalcItem } from '@/lib/calc'
-import { track } from './analytics'
+import { track } from '@/lib/client/analytics'
+import { addToCart } from '@/lib/client/cart'
+import { useRegion } from '@/lib/client/region'
+import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
+import { REGIONS } from '@/lib/regions'
 import { Icon } from './Icon'
 import { RequestForm } from './RequestForm'
-
-type Currency = { symbol: string; digits: number; code: string }
 type Defaults = {
   floorShare: number
   defaultArea: number
@@ -18,10 +19,10 @@ type Defaults = {
   overlapCm: number
   tuckCm: number
   fastenerStep: number
-  soilId?: number
-  fertId?: number
-  coverId?: number
-  fastenerId?: number
+  soilId?: string
+  fertId?: string
+  coverId?: string
+  fastenerId?: string
 }
 type Props = {
   softPots: CalcItem[]
@@ -32,14 +33,9 @@ type Props = {
   covers: CalcItem[]
   fasteners: CalcItem[]
   defaults: Defaults
-  currency: Currency
-  tiers: { minQty: number; discount: number }[]
   disclaimer?: string | null
-  customer: { name?: string; phone?: string; email?: string; company?: string } | null
-  regionName: string
 }
 
-const money = (v: number, c: Currency) => `${v.toLocaleString('ru-RU', { minimumFractionDigits: c.digits, maximumFractionDigits: c.digits })} ${c.symbol}`
 const n = (s: string) => {
   const v = Number(String(s).replace(',', '.'))
   return Number.isFinite(v) ? v : 0
@@ -55,11 +51,11 @@ function Num({ id, label, value, onChange, hint, step = 1 }: { id: string; label
   )
 }
 
-function Pick({ id, label, items, value, onChange, groups }: { id: string; label: string; items?: CalcItem[]; value?: number; onChange: (id: number) => void; groups?: [string, CalcItem[]][] }) {
+function Pick({ id, label, items, value, onChange, groups }: { id: string; label: string; items?: CalcItem[]; value?: string; onChange: (id: string) => void; groups?: [string, CalcItem[]][] }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select className="input" id={id} value={value ?? ''} onChange={(e) => onChange(Number(e.target.value))}>
+      <select className="input" id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
         {groups
           ? groups.map(([g, list]) => (
               <optgroup key={g} label={g}>
@@ -83,6 +79,7 @@ function Pick({ id, label, items, value, onChange, groups }: { id: string; label
 export function Calculator(props: Props) {
   const d = props.defaults
   const router = useRouter()
+  const region = useRegion()
   const allPots = [...props.softPots, ...props.hardPots]
   const firstPot = allPots.find((p) => p.shape === 'round' && p.volume && p.volume >= 1) ?? allPots.find((p) => p.volume && p.volume >= 1) ?? allPots[0]
 
@@ -111,7 +108,6 @@ export function Calculator(props: Props) {
   const [fastenerId, setFastenerId] = useState(d.fastenerId ?? props.fasteners[0]?.id)
   const [fStep, setFStep] = useState(String(d.fastenerStep))
   const [showForm, setShowForm] = useState(false)
-  const [pending, start] = useTransition()
 
   const pot = allPots.find((p) => p.id === potId)
   const cassette = props.cassettes.find((c) => c.id === casId)
@@ -143,15 +139,15 @@ export function Calculator(props: Props) {
   )
 
   const priced = (res?.lines ?? []).map((l) => {
-    const qty = Math.max(l.cartQty, l.item.minOrder || 1)
-    const disc = props.tiers.reduce((b, t) => (qty >= t.minQty && t.discount > b ? t.discount : b), 0)
-    const sum = l.item.price == null ? null : l.item.price * (1 - disc / 100) * qty
+    const qty = normalizeQty(l.cartQty, l.item.minOrder || 1, l.item.minOrder || 1)
+    const base = l.item.prices?.[region]
+    const sum = base == null ? null : base * (1 - tierDiscount(qty) / 100) * qty
     return { ...l, qty, sum }
   })
   const total = priced.reduce((s, l) => s + (l.sum ?? 0), 0)
   const missing = priced.some((l) => l.sum == null)
 
-  const choosePot = (id: number) => {
+  const choosePot = (id: string) => {
     setPotId(id)
     const p = allPots.find((x) => x.id === id)
     if (p?.diameter) setStep(String(Math.ceil(p.diameter + 2)))
@@ -165,12 +161,11 @@ export function Calculator(props: Props) {
     }
   }
 
-  const toCart = () =>
-    start(async () => {
-      await addToCartAction(priced.map((l) => ({ id: l.item.id, qty: l.qty })))
-      track('calculator_to_cart', { lines: priced.length, units: res?.units })
-      router.push('/cart')
-    })
+  const toCart = () => {
+    addToCart(priced.filter((l) => l.sum != null).map((l) => ({ s: l.item.id, q: l.qty })), 'calculator')
+    track('calculator_to_cart', { lines: priced.length, units: res?.units })
+    router.push('/cart')
+  }
 
   const potGroups: [string, CalcItem[]][] = [
     ['Мягкие формованные', props.softPots],
@@ -294,7 +289,7 @@ export function Calculator(props: Props) {
 
       <aside className="calc-result" aria-live="polite">
         <div className="rhead">
-          <div className="eyebrow">Комплект · {props.regionName}</div>
+          <div className="eyebrow">Комплект · {REGIONS[region].name}</div>
           <b>{res ? `${res.units.toLocaleString('ru-RU')} ${res.unitLabel}` : 'Заполните параметры'}</b>
           {res && <span className="small" style={{ opacity: 0.85 }}>площадка {res.platform.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м² · смесь {(res.mixL / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} м³</span>}
         </div>
@@ -313,20 +308,20 @@ export function Calculator(props: Props) {
                     {l.amount.toLocaleString('ru-RU', { maximumFractionDigits: l.amountDigits ?? 0 })} {l.amountUnit}
                   </span>
                   <span className="u">{l.detail}</span>
-                  <span className="s">{l.sum == null ? 'по запросу' : money(l.sum, props.currency)}</span>
+                  <span className="s">{l.sum == null ? 'по запросу' : formatMoney(l.sum, region)}</span>
                 </div>
               ))}
               <div className="rtotal">
                 <span>Ориентировочно{missing ? '*' : ''}</span>
-                <b>{money(total, props.currency)}</b>
+                <b>{formatMoney(total, region)}</b>
               </div>
               {missing && <p className="tiny dim">* часть позиций без цены — рассчитает менеджер.</p>}
               <p className="tiny dim" style={{ margin: '8px 0 14px' }}>
                 {props.disclaimer}
               </p>
               <div className="stack" style={{ gap: 8 }}>
-                <button type="button" className="btn btn-primary btn-block" disabled={pending} onClick={toCart}>
-                  <Icon name="cart" size={15} /> {pending ? 'Добавляю…' : 'Добавить всё в корзину'}
+                <button type="button" className="btn btn-primary btn-block" onClick={toCart}>
+                  <Icon name="cart" size={15} /> Добавить всё в корзину
                 </button>
                 <button type="button" className="btn btn-ghost btn-block" onClick={() => setShowForm((v) => !v)} aria-expanded={showForm}>
                   <Icon name="doc" size={15} /> Отправить расчёт менеджеру
@@ -335,23 +330,11 @@ export function Calculator(props: Props) {
               {showForm && (
                 <div style={{ marginTop: 14 }}>
                   <RequestForm
-                    type="calculator"
-                    subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м²`}
-                    source="/calculator"
-                    items={priced.map((l) => ({ product: l.item.id, qty: l.qty, unit: l.item.unit, note: l.detail }))}
-                    calc={{
-                      method: `${tara === 'pot' ? 'Горшки' : 'Кассеты'}, ${tara === 'pot' ? (stagger ? 'в шахматку' : 'рядами') : 'по габаритам кассет'}`,
-                      area: Math.round(res.platform * 10) / 10,
-                      plants: res.units,
-                      estimate: Math.round(total),
-                      currency: props.currency.code,
-                    }}
-                    withCompany
-                    withMessage
-                    messageLabel="Что ещё важно (сроки, адрес доставки)"
+                    kind="calculator"
+                    subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
+                    items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
+                    messageLabel="Что ещё важно: сроки, адрес доставки"
                     submitLabel="Отправить расчёт"
-                    loggedIn={Boolean(props.customer)}
-                    defaults={props.customer ?? undefined}
                   />
                 </div>
               )}

@@ -1,52 +1,36 @@
 import Link from 'next/link'
 import React from 'react'
-import type { Category, Media, Product } from '@/payload-types'
-import type { RegionCode } from '@/lib/constants'
-import { formatMoney } from '@/lib/pricing'
-import { priceIn, type Currency } from '@/lib/site'
-import { AddToCartButton } from './CartControls'
-import { ProductImage } from './ProductImage'
+import type { CardItem } from '@/lib/card'
+import { AddToCartButton } from './cart-controls'
+import { Price, ProductImage } from './ui'
 
-export function ProductCard({ p, region, currency }: { p: Product; region: RegionCode; currency: Currency }) {
-  const price = priceIn(p, region)
-  const media = (p.images?.[0] && typeof p.images[0] === 'object' ? p.images[0] : null) as Media | null
-  const cat = typeof p.category === 'object' ? (p.category as Category) : null
-  const chips = (p.specs ?? []).filter((s) => s.label !== 'Артикул' && s.label !== 'Тип').slice(0, 2)
+export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean }) {
   return (
     <article className="pcard">
-      <Link className="thumb" href={`/product/${p.slug}`} aria-label={p.name}>
-        <ProductImage media={media} alt={p.name} categorySlug={cat?.slug} />
-        {price == null && <span className="flag chip chip-amber">цена по запросу</span>}
+      <Link className="thumb" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false}>
+        <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
+        {!p.price && <span className="flag chip chip-amber">цена по запросу</span>}
       </Link>
       <div className="body">
-        <span className="sku">{p.sku || cat?.title}</span>
-        <Link href={`/product/${p.slug}`} className="pname">
+        <span className="sku">{p.sku ?? ' '}</span>
+        <Link href={`/product/${p.slug}`} className="pname" prefetch={false}>
           {p.name}
         </Link>
-        {chips.length > 0 && (
+        {p.chips.length > 0 && (
           <div className="specs">
-            {chips.map((s) => (
-              <span key={s.label}>
-                {s.label}: {s.value}
-              </span>
+            {p.chips.map((v) => (
+              <span key={v}>{v}</span>
             ))}
           </div>
         )}
         <div className="price-row">
-          {price != null ? (
-            <span className="price">
-              {formatMoney(price, currency)}
-              <small> / {p.unit}</small>
-            </span>
-          ) : (
-            <span className="price req">Рассчитает менеджер</span>
-          )}
-          {(p.minOrder ?? 1) > 1 && <span className="moq">от {p.minOrder} {p.unit}</span>}
+          {p.price ? <Price price={p.price} unit={p.unit} /> : <span className="price req">Рассчитает менеджер</span>}
+          {p.minOrder > 1 && <span className="moq">от {p.minOrder} {p.unit}</span>}
         </div>
-        {price != null ? (
-          <AddToCartButton id={p.id} qty={p.minOrder ?? 1} sku={p.sku} label={(p.minOrder ?? 1) > 1 ? `В корзину · ${p.minOrder} ${p.unit}` : 'В корзину'} />
+        {p.price ? (
+          <AddToCartButton s={p.slug} qty={p.minOrder} label={p.minOrder > 1 ? `В корзину · ${p.minOrder}` : 'В корзину'} />
         ) : (
-          <Link href={`/product/${p.slug}#quote`} className="btn btn-ghost btn-block btn-sm">
+          <Link href={`/product/${p.slug}#quote`} className="btn btn-ghost btn-block btn-sm" prefetch={false}>
             Запросить цену
           </Link>
         )}
@@ -55,11 +39,11 @@ export function ProductCard({ p, region, currency }: { p: Product; region: Regio
   )
 }
 
-export function ProductGrid({ items, region, currency, cols = 4 }: { items: Product[]; region: RegionCode; currency: Currency; cols?: 3 | 4 }) {
+export function ProductGrid({ items, cols = 4, eagerFirst = 0 }: { items: CardItem[]; cols?: 3 | 4; eagerFirst?: number }) {
   return (
-    <div className={`grid cols-${cols}`}>
-      {items.map((p) => (
-        <ProductCard key={p.id} p={p} region={region} currency={currency} />
+    <div className={`grid cols-${cols} pgrid`}>
+      {items.map((p, i) => (
+        <ProductCard key={p.slug} p={p} eager={i < eagerFirst} />
       ))}
     </div>
   )

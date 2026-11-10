@@ -4,10 +4,11 @@
  * уплотнение субстрата, норма осмокота, раскрой агроткани с нахлёстом и подворотом, крепёж по периметру и швам.
  */
 export type CalcItem = {
-  id: number
+  id: string
   name: string
   sku?: string | null
   price: number | null
+  prices?: { by: number; ru: number; kz: number } | null
   unit: string
   minOrder: number
   volume?: number | null

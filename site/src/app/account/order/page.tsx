@@ -1,0 +1,316 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import React, { Suspense, useEffect, useState } from 'react'
+import { CompanyName, date, dateTime, money, OrderProgress, PayBadge, StatusBadge } from '@/components/account/bits'
+import { Icon } from '@/components/Icon'
+import { useAccount } from '@/lib/client/auth'
+import { addToCart } from '@/lib/client/cart'
+import { cancelOrder, simulatePayment } from '@/lib/client/db'
+import { DAY, paidOf, remainingOf } from '@/lib/model'
+import { fmtQty } from '@/lib/pricing'
+import { REGIONS } from '@/lib/regions'
+
+export default function Page() {
+  return (
+    <Suspense fallback={<div className="skeleton" style={{ height: 400 }} />}>
+      <OrderView />
+    </Suspense>
+  )
+}
+
+function OrderView() {
+  const params = useSearchParams()
+  const id = params.get('id')
+  const router = useRouter()
+  const { now, orders, companyOf } = useAccount()
+  const o = orders.find((x) => x.id === id)
+  const [copied, setCopied] = useState(false)
+  const [reordered, setReordered] = useState(false)
+  const [, force] = useState(0)
+  // Обратный отсчёт до следующего действия менеджера в демо
+  useEffect(() => {
+    if (!o?.next) return
+    const t = setInterval(() => force((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [o?.next])
+
+  if (!o) {
+    return (
+      <div className="panel empty">
+        <h3>Заказ не найден</h3>
+        <Link className="btn btn-ghost" href="/account/orders">
+          К списку заказов
+        </Link>
+      </div>
+    )
+  }
+  const c = companyOf(o)!
+  const r = REGIONS[o.region]
+  const rem = remainingOf(o)
+  const paid = paidOf(o)
+  const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
+  const canCancel = ['review', 'approval'].includes(o.status) || (o.status === 'invoiced' && paid === 0)
+  const canPay = !!o.invoice && rem > 0 && o.status !== 'cancelled'
+  const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
+  const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem, o.region)}`
+
+  return (
+    <div className="stack-lg">
+      <div>
+        <Link className="back-link small" href="/account/orders">
+          <Icon name="back" size={14} /> Заказы
+        </Link>
+        <div className="dash-head">
+          <div>
+            <h1 className="page-title mono">{o.number}</h1>
+            <p className="muted small">
+              от {date(o.createdAt)} · <CompanyName c={c} link />
+              {o.po && ` · ваш № ${o.po}`}
+            </p>
+          </div>
+          <div className="row">
+            <StatusBadge o={o} />
+            <PayBadge o={o} now={now} />
+          </div>
+        </div>
+      </div>
+
+      {params.get('placed') === '1' && (
+        <div className="alert alert-ok">
+          <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату. Уведомления о смене статуса приходят на почту
+        </div>
+      )}
+
+      <OrderProgress o={o} />
+
+      {o.next && (
+        <div className="alert alert-demo">
+          <Icon name="clock" size={16} />
+          <span>
+            Демо: {o.next.step === 'approve' ? 'руководитель отдела продаж согласует заказ' : o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
+            {o.next.step === 'approve' && o.approvalReason?.startsWith('Просроч') && ' Пока есть просрочка, согласования не будет: оплатите просроченный счёт'}
+          </span>
+        </div>
+      )}
+      {o.status === 'approval' && o.approvalReason && (
+        <div className="alert alert-warn">
+          <b>На согласовании:</b> {o.approvalReason}
+        </div>
+      )}
+
+      <div className="grid cols-2 order-cards">
+        <div className="panel">
+          <h2 className="h3">Оплата</h2>
+          <dl className="kv">
+            <dt>Условия</dt>
+            <dd>{o.payment === 'deferral' ? `Отсрочка ${o.deferralDays} дней после отгрузки` : 'Предоплата по счёту'}</dd>
+            <dt>Счёт</dt>
+            <dd>{o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
+            <dt>Сумма</dt>
+            <dd className="mono">{money(o.total, o.region)}</dd>
+            {paid > 0 && (
+              <>
+                <dt>Оплачено</dt>
+                <dd className="mono">
+                  {money(paid, o.region)}
+                  {o.payments.map((p) => (
+                    <span key={p.doc} className="tiny dim block">
+                      {p.doc} от {date(p.at)}
+                    </span>
+                  ))}
+                </dd>
+              </>
+            )}
+            {rem > 0 && o.invoice && (
+              <>
+                <dt>Осталось</dt>
+                <dd className={`mono ${overdueDays ? 'bad' : ''}`}>
+                  <b>{money(rem, o.region)}</b>
+                </dd>
+                <dt>Срок</dt>
+                <dd className={overdueDays ? 'bad' : ''}>
+                  {o.invoice.dueAt ? date(o.invoice.dueAt) : 'отсчёт с даты отгрузки'}
+                  {overdueDays > 0 && ` · просрочка ${overdueDays} дн.`}
+                </dd>
+              </>
+            )}
+          </dl>
+          {o.invoice && (
+            <div className="row" style={{ marginTop: 14 }}>
+              <Link className="btn btn-ghost btn-sm" href={`/account/doc?kind=invoice&id=${o.id}`} target="_blank">
+                <Icon name="print" size={14} /> Счёт на оплату
+              </Link>
+              {canPay && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(payText)
+                    setCopied(true)
+                  }}
+                >
+                  <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Скопировано' : 'Реквизиты для оплаты'}
+                </button>
+              )}
+            </div>
+          )}
+          {canPay && (
+            <div className="demo-action">
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => simulatePayment(o.id)}>
+                Провести оплату {money(rem, o.region)}
+              </button>
+              <span className="tiny dim">Демо: в жизни оплату отмечает бухгалтерия по выписке банка, и статус меняется сам</span>
+            </div>
+          )}
+        </div>
+
+        <div className="panel">
+          <h2 className="h3">Получение</h2>
+          <dl className="kv">
+            <dt>Способ</dt>
+            <dd>{o.delivery.title}</dd>
+            {o.delivery.address && (
+              <>
+                <dt>Адрес</dt>
+                <dd>{o.delivery.address}</dd>
+              </>
+            )}
+            {o.wantedDate && (
+              <>
+                <dt>Желаемая дата</dt>
+                <dd>{new Date(o.wantedDate).toLocaleDateString('ru-RU')}</dd>
+              </>
+            )}
+            {o.shippedAt && (
+              <>
+                <dt>Отгружен</dt>
+                <dd>{date(o.shippedAt)}</dd>
+                <dt>Накладная</dt>
+                <dd className="mono">ТТН № {o.ttn}</dd>
+              </>
+            )}
+            <dt>Вес</dt>
+            <dd>≈ {fmtQty(o.weight)} кг</dd>
+          </dl>
+          <div className="manager-card">
+            <span className="avatar">{c.manager.name.slice(0, 1)}</span>
+            <span>
+              <b>{c.manager.name}</b>
+              <span className="tiny dim block">Ваш менеджер</span>
+            </span>
+            <a className="btn btn-ghost btn-sm" href={`tel:${c.manager.phone.replace(/[^\d+]/g, '')}`}>
+              <Icon name="phone" size={14} /> {c.manager.phone}
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2 className="h3">Состав заказа</h2>
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>Товар</th>
+                <th className="num">Кол-во</th>
+                <th className="num">Цена</th>
+                <th className="num">Сумма</th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.lines.map((l) => (
+                <tr key={l.s}>
+                  <td>
+                    <Link className="link-plain" href={`/product/${l.s}`}>
+                      {l.name}
+                    </Link>
+                    {l.sku && <span className="tiny dim mono block">{l.sku}</span>}
+                  </td>
+                  <td className="num mono">
+                    {fmtQty(l.qty)} {l.unit}
+                  </td>
+                  <td className="num mono">{money(l.price, o.region)}</td>
+                  <td className="num mono">{money(l.total, o.region)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="totals">
+          <div>
+            <span>Товары</span>
+            <span className="mono">{money(o.subtotal, o.region)}</span>
+          </div>
+          {o.discount > 0 && (
+            <div>
+              <span>Скидка по договору {o.discountPct}%</span>
+              <span className="mono good">−{money(o.discount, o.region)}</span>
+            </div>
+          )}
+          <div>
+            <span>Доставка</span>
+            <span className="mono">{o.delivery.cost ? money(o.delivery.cost, o.region) : 'бесплатно'}</span>
+          </div>
+          <div className="total">
+            <span>Итого</span>
+            <span className="mono">{money(o.total, o.region)}</span>
+          </div>
+        </div>
+        {o.comment && <p className="small muted">Комментарий: {o.comment}</p>}
+      </div>
+
+      <div className="panel">
+        <h2 className="h3">История</h2>
+        <ul className="feed">
+          {[...o.events]
+            .filter((e) => e.at <= Date.now())
+            .reverse()
+            .map((e, i) => (
+              <li key={i} className={e.tone ?? ''}>
+                <span className="tiny dim mono">{dateTime(e.at)}</span>
+                <span>
+                  {e.text}
+                  {e.who && <span className="dim"> · {e.who}</span>}
+                </span>
+              </li>
+            ))}
+        </ul>
+      </div>
+
+      <div className="row">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => {
+            addToCart(o.lines.map((l) => ({ s: l.s, q: l.qty })), 'reorder')
+            setReordered(true)
+          }}
+        >
+          <Icon name="repeat" size={15} /> Повторить заказ
+        </button>
+        {reordered && (
+          <Link className="link small" href="/cart">
+            Товары в корзине →
+          </Link>
+        )}
+        <span className="spacer" />
+        {canCancel && (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              if (confirm(`Отменить заказ ${o.number}?`)) {
+                cancelOrder(o.id)
+                router.refresh()
+              }
+            }}
+          >
+            Отменить заказ
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

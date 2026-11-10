@@ -6,37 +6,31 @@
 
 ```
 amina/
-├── analysis/          Аналитика и исследование (фаза аудита)
-│   ├── tech-audit.md       Технический разбор трёх сайтов снаружи (находки Н1–Н14)
-│   ├── research.md         Ресёрч: компания, конкуренты, сегменты, задачи
-│   ├── hypotheses.md       Гипотезы по автоматизации (финал)
-│   ├── hypotheses_v1_draft.md
-│   ├── recon/              Сырые данные разведки (HTML, заголовки, DNS, sitemap, GTM, калькуляторы)
-│   ├── source/             Исходники: встречи, сообщения, заметки
-│   └── transcripts/        Расшифровки аудио и созвонов (в т.ч. созвон 06.11 по КП)
+├── analysis/               Аналитика и исследование
+│   ├── tech-audit.md           Технический разбор трёх сайтов (находки Н1–Н14)
+│   ├── research.md             Компания, конкуренты, сегменты, задачи
+│   ├── hypotheses.md           Гипотезы по автоматизации (финал; v1 — черновик)
+│   ├── market-research-data-layer.md   Ресёрч «единый слой данных»
+│   ├── stage0-platform-comparison.md   Сравнение платформ для этапа 0
+│   ├── research-notes/         Сырые заметки ресёрча
+│   ├── recon/                  Разведка сайтов (HTML, заголовки, DNS, sitemap, GTM, калькуляторы)
+│   ├── source/                 Исходники: встречи, сообщения, голосовые; recordings/ — записи созвонов (не в git)
+│   └── transcripts/            Расшифровки голосовых и созвонов
 │
-├── proposal/          Коммерческое предложение
-│   ├── kp-text.md          Текст КП по слайдам, статус согласования блоков
-│   ├── kp-plan.md          Исходный план тезисов со ссылками на источники
-│   ├── alternatives.md     Сравнение альтернатив (OpenCart, 1С-Битрикс, Битрикс24, конструкторы, B2B-порталы)
-│   └── stack.md            Выбор движка магазина и CMS (Medusa, Vendure, Saleor, Payload, Strapi…)
+├── proposal/               Коммерческое предложение (рабочие версии текста)
+│   ├── kp-v2-draft.md, kp-v2-slides.md   Текст v2 и решения по слайдам
+│   ├── kp-text.md, kp-plan.md            v1 (устарело, история)
+│   ├── alternatives.md, stack.md         Альтернативы и выбор стека
+│   └── Актуальная вёрстка КП — ../brand/products/amina-kp/ (deck.html, notes.md)
 │
-└── demo/              Демо нового сайта: Next.js 16 + Payload CMS 3 (headless CMS внутри приложения)
-    ├── src/                витрина, CMS-коллекции, роли, калькулятор, заполнение данными
-    ├── seed-data/          исходный каталог (233 позиции) и фото с amina.by
-    └── README.md           запуск, логины, сценарии показа, какие находки аудита закрыты
+└── site/                   Демо сайта (этап #0): Next.js, статичная сборка, кабинет с юрлицами и дебиторкой
 ```
 
-> Все перекрёстные ссылки внутри `analysis/` (цитаты на `recon/#Lxx`, `source/`, `transcripts/`)
-> сохранены: папки перемещены единым блоком, относительные пути не нарушены.
-
-## Демо
-
-`demo/` — рабочий прототип: витрина для оптовых клиентов + CMS для управления тремя сайтами.
+## Сайт
 
 ```bash
-cd demo && npm install && npm run seed && npm run dev
-# сайт http://localhost:3000 · CMS http://localhost:3000/admin (admin@amina.test / amina2026)
+cd site && npm install && npm run dev      # http://localhost:3000
 ```
 
-Подробности, логины и сценарии показа — в [demo/README.md](demo/README.md).
+Сценарии показа, демо-доступ и устройство — в [site/README.md](site/README.md),
+скорость — в [site/benchmarks/summary.md](site/benchmarks/summary.md).

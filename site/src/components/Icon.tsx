@@ -54,6 +54,35 @@ const P: Record<string, React.ReactNode> = {
   filter: <path d="M2 3h12M4.5 8h7M7 13h2" />,
   close: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
   repeat: <path d="M2.5 6.5A5.5 5.5 0 0 1 13 5M13.5 9.5A5.5 5.5 0 0 1 3 11M13 1.5V5H9.5M3 14.5V11h3.5" />,
+  building: <path d="M2.5 14.5v-12h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2M4.5 8h2M4.5 11h2M11.5 9h0M11.5 11.5h0" />,
+  wallet: (
+    <>
+      <path d="M2 4.5h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zM2 4.5l8.5-3 1 3" />
+      <circle cx="11" cy="9" r="0.9" />
+    </>
+  ),
+  alert: <path d="M8 1.8l6.5 12H1.5zM8 6.3v3.5M8 11.8v.1" />,
+  info: (
+    <>
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 7.3v4M8 4.8v.1" />
+    </>
+  ),
+  plus: <path d="M8 2.5v11M2.5 8h11" />,
+  minus: <path d="M2.5 8h11" />,
+  edit: <path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" />,
+  download: <path d="M8 2v8.5M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />,
+  print: <path d="M4 6V1.5h8V6M4 11.5H2.5V6h11v5.5H12M4 9.5h8v5H4z" />,
+  list: <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h0M2.5 8h0M2.5 12h0" />,
+  home: <path d="M2 7.5L8 2l6 5.5M3.5 6.5v8h9v-8M6.5 14.5v-4h3v4" />,
+  copy: <path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3" />,
+  trash: <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 10h6.6L12 4" />,
+  arrow: <path d="M2.5 8h11M9 3.5L13.5 8 9 12.5" />,
+  back: <path d="M13.5 8h-11M7 3.5L2.5 8 7 12.5" />,
+  chat: <path d="M2 3h12v8H6l-3 2.5V11H2z" />,
+  upload: <path d="M8 10.5V2M4.5 5.5L8 2l3.5 3.5M2.5 13.5h11" />,
+  menu: <path d="M2 4h12M2 8h12M2 12h12" />,
+  spark: <path d="M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4M3.5 3.5l2 2M10.5 10.5l2 2M12.5 3.5l-2 2M5.5 10.5l-2 2" />,
 }
 
 export function Icon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {
