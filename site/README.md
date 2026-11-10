@@ -19,7 +19,8 @@ npm run data           # из собранного — src/data/catalog.json и 
 npm run check:catalog  # сверить дерево каталога и раскладку товаров с сайтами Amina → catalog-check.md
 ```
 
-Выкладка: `npm run build && firebase deploy --only hosting --project <id>` (конфиг — `firebase.json`).
+**Живой адрес: https://amina-demo.web.app** (Firebase Hosting, проект divatech, сайт amina-demo).
+Выкладка: `NEXT_PUBLIC_SITE_URL=https://amina-demo.web.app npm run build && firebase deploy --only hosting`.
 Папку `out/` можно отдать и с любого другого статичного хостинга; заголовки для Vercel — `vercel.json`,
 для Netlify/Cloudflare — `public/_headers`.
 
