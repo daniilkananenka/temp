@@ -7,6 +7,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 
 const ROOT = process.cwd()
@@ -16,42 +17,6 @@ const IMG_DIR = path.join(ROOT, 'public/img')
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 const round2 = (v) => Math.round(v * 100) / 100
-
-// ---------- Цены: калибровка по реальной точке IC-35b ----------
-const RU_K = 268.4 / 10.8
-const KZ_K = 2281 / 10.8
-function demoPriceBy(sp) {
-  const r = sp.raw
-  const vol = num(r.obem)
-  switch (sp.cat) {
-    case 'gorshki-litye':
-      if (vol && vol >= 60) return null // крупные контейнеры — цена по запросу
-      return vol ? round2(0.35 + vol * 0.3) : null
-    case 'gorshki-myagkie':
-      return vol ? round2(0.03 + vol * 0.09) : null
-    case 'kassety':
-      return round2(0.25 + (num(r.yach) ?? 20) * 0.012)
-    case 'udobreniya': {
-      const kg = num(r.upak_kg)
-      return kg ? round2(kg * (kg >= 10 ? 5.2 : 9)) : null
-    }
-    case 'grunt': {
-      const l = num(r.upak_l)
-      return l ? round2(l * 0.22) : null
-    }
-    case 'agrotkan': {
-      const area = (num(r.shir_m) ?? 0) * (num(r.dlina_m) ?? 0)
-      return area ? round2(area * 0.55 * ((num(r.plotn) ?? 60) / 100) + 3) : null
-    }
-    case 'krepezh':
-      return round2(0.06 * (num(r.upak_sht) ?? 1) + 1.5)
-    default:
-      return null
-  }
-}
-
-// Минимальная партия и шаг (кратность упаковке) — демо, по типу товара
-const MIN_ORDER = { 'gorshki-litye': 50, 'gorshki-myagkie': 100, kassety: 50 }
 
 function specsOf(sp) {
   const r = sp.raw
@@ -194,13 +159,13 @@ fs.mkdirSync(path.join(IMG_DIR, 'b'), { recursive: true })
 const imgCache = new Map()
 async function productImage(file) {
   if (imgCache.has(file)) return imgCache.get(file)
-  const src = path.join(ROOT, 'seed-data/img/products', file)
-  const id = file.replace(/\.\w+$/, '')
+  const src = path.join(ROOT, 'seed-data', file)
+  const id = createHash('sha1').update(file).digest('hex').slice(0, 12)
   const meta = await sharp(src).metadata()
   const out = { id, w: meta.width, h: meta.height }
   for (const w of [240, 480, 800]) {
     // Карточки рендерятся на белом — прозрачность не нужна, а белый фон жмётся лучше
-    await sharp(src).resize({ width: Math.min(w, meta.width), withoutEnlargement: true }).flatten({ background: '#ffffff' }).webp({ quality: 72, effort: 6 }).toFile(path.join(IMG_DIR, 'p', `${id}-${w}.webp`))
+    await sharp(src).resize({ width: Math.min(w, meta.width), withoutEnlargement: true }).flatten({ background: '#ffffff' }).webp({ quality: 72, effort: 4 }).toFile(path.join(IMG_DIR, 'p', `${id}-${w}.webp`))
   }
   // Прозрачная версия — для первого экрана, где товары стоят на цветном фоне
   await sharp(src).resize({ width: 560, withoutEnlargement: true }).webp({ quality: 74, effort: 6, alphaQuality: 80 }).toFile(path.join(IMG_DIR, 'p', `${id}-a560.webp`))
@@ -218,73 +183,141 @@ for (const b of SRC.banners) {
   banners.push({ id, title: b.title, link: b.link })
 }
 
-// ---------- Товары ----------
-const products = []
-for (const sp of SRC.products) {
-  const isIC35 = sp.code === 'IC-35b'
-  const by = isIC35 ? 10.8 : demoPriceBy(sp)
-  const minOrder = MIN_ORDER[sp.cat] ?? 1
-  const img = sp.img ? await productImage(sp.img) : null
-  const cat = aminaCategory(sp)
-  if (!cat) throw new Error(`Нет раздела Amina для ${sp.name}: ${sp.src}`)
-  products.push({
-    slug: slugOf(sp.name),
-    name: sp.name,
-    sku: sp.code || null,
-    cat,
-    kind: sp.cat,
-    img: img ? img.id : null,
-    studio: Boolean(sp.img && sp.img.endsWith('.png')),
-    price: by == null ? null : { by, ru: isIC35 ? 268.4 : round2(by * RU_K), kz: isIC35 ? 2281 : Math.round(by * KZ_K) },
-    realPrice: isIC35,
-    unit: sp.unit,
-    minOrder,
-    step: minOrder,
-    palletQty: isIC35 ? 700 : null,
-    stock: by == null ? 'order' : 'in',
-    specs: [...specsOf(sp), ...(isIC35 ? [['Штук на паллете', '700'], ['GTIN', '4810237000256']] : [])],
-    tech: techOf(sp),
-    src: sp.src,
-  })
+// ---------- Товары: каталог amina.by (npm run scrape) ----------
+// Названия, артикулы, цены BYN, наличие, минимальная партия, характеристики и фото — с amina.by.
+// Цены RU/KZ — пересчёт по соотношению реальных цен IC-35b на трёх сайтах (демо).
+// Технические поля для калькулятора — из калькулятора aminaplast.ru, где товар совпал, иначе из характеристик и названия.
+const AM = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-data/amina-by.json'), 'utf8'))
+const last = (u) => u.split('?')[0].split('/').filter(Boolean).at(-1)
+const norm = (k) => (k ?? '').toLowerCase().replace(/х/g, 'x').replace(/[^a-z0-9]/g, '')
+const seedByUrl = new Map(SRC.products.map((sp) => [last(sp.src), sp]))
+const seedBySku = new Map(SRC.products.filter((sp) => sp.code).map((sp) => [norm(sp.code), sp]))
+const parentOf = new Map(AM.tree.map((t) => [t.slug, t.parent]))
+const fnum = (v) => {
+  const n = Number(String(v ?? '').replace(',', '.').replace(/[^\d.]/g, ''))
+  return Number.isFinite(n) && n > 0 ? n : undefined
 }
 
-// Ходовые позиции и первый экран
-const studio = products.filter((p) => p.studio)
-const pick = (kind, k) => studio.filter((x) => x.kind === kind && !x.cat.startsWith('kashpo')).slice(0, k)
-const featured = [...pick('gorshki-litye', 3), ...pick('gorshki-myagkie', 3), ...pick('kassety', 2)].map((p) => p.slug)
-const ic35 = products.find((p) => p.sku === 'IC-35b')
-const heroSoft = studio.find((x) => x.kind === 'gorshki-myagkie' && x.sku === 'FP-11') ?? pick('gorshki-myagkie', 1)[0]
-const heroCas = pick('kassety', 1)[0]
-const hero = [ic35, heroSoft, heroCas].map((p) => p.slug)
+function kindOf(cat, name) {
+  const top = parentOf.get(cat) ?? cat
+  if (/колыш|скоб|усы для кашпо/i.test(name)) return 'krepezh'
+  if (top === 'gorshki-myagkie-formovannye') return 'gorshki-myagkie'
+  if (top === 'gorshki-litye-tverdye') return 'gorshki-litye'
+  if (top === 'kassety-dlya-rassady-transportnye-ramki-poddony') return 'kassety'
+  if (cat === 'grunt' || cat === 'udobreniya') return cat
+  if (cat === 'agrotkan' || cat === 'spanbond') return 'agrotkan'
+  if (top === 'kashpo' || top === 'dekorativnye-gorshki-dlya-cvetov') return 'kashpo'
+  return 'other'
+}
 
-// Дерево: только разделы, в которых есть товары демо, и их родители. Порядок — как в меню Amina.
+function techFrom(ap, kind, sp) {
+  const a = Object.fromEntries(ap.attrs)
+  const t = sp ? techOf(sp) : {}
+  const isPot = kind.startsWith('gorshki')
+  t.height ??= fnum(a['Высота, см'])
+  if (isPot || kind === 'kashpo') {
+    t.volume ??= fnum(a['Объем, л']) ?? fnum(ap.name.match(/(\d+[.,]?\d*)\s*л\b/)?.[1])
+    t.diameter ??= fnum(a['Диаметр, см']) ?? fnum(a['Ширина, см'])
+    t.shape ??= /kvadratn/.test(ap.cat) ? 'square' : /vysokie/.test(ap.cat) ? 'tall' : 'round'
+  }
+  if (kind === 'kassety') {
+    t.cells ??= fnum(ap.name.match(/(\d+)\s*яч/i)?.[1])
+    t.length ??= fnum(a['Длина, см'])
+    t.diameter ??= fnum(a['Ширина, см'])
+  }
+  if (kind === 'udobreniya') t.packKg ??= fnum(ap.name.match(/(\d+[.,]?\d*)\s*кг/i)?.[1])
+  if (kind === 'grunt') t.packL ??= fnum(ap.name.match(/(\d+[.,]?\d*)\s*л\b/i)?.[1])
+  if (kind === 'agrotkan') {
+    const m = ap.name.match(/(\d+[.,]?\d*)\s*м?\s*[x×х*]\s*(\d+[.,]?\d*)\s*м/i)
+    if (m) {
+      t.rollWidth ??= fnum(m[1])
+      t.rollLength ??= fnum(m[2])
+    }
+    t.density ??= fnum(ap.name.match(/(\d+)\s*г\s*\/?\s*м/i)?.[1])
+  }
+  if (kind === 'krepezh') t.packQty ??= fnum(ap.name.match(/\((\d+)\s*шт/i)?.[1])
+  return Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && v !== null))
+}
+
+const IC = AM.products.find((p) => norm(p.sku) === 'ic35b')
+const RU_K = 268.4 / (IC?.price ?? 10.8)
+const KZ_K = 2281 / (IC?.price ?? 10.8)
+const HIDE_ATTR = new Set(['Поставщик'])
+
+const products = []
+let matched = 0
+for (const ap of AM.products) {
+  const sp = seedByUrl.get(last(ap.url)) ?? (ap.sku ? seedBySku.get(norm(ap.sku)) : undefined)
+  if (sp) matched++
+  const kind = kindOf(ap.cat, ap.name)
+  const img = ap.imageFile ? await productImage(ap.imageFile) : null
+  const by = ap.price
+  const pallet = fnum(Object.fromEntries(ap.attrs)['Кол-во на паллете, шт.'])
+  let slug = last(ap.url)
+  while (usedSlugs.has(slug)) slug += '-2'
+  usedSlugs.add(slug)
+  products.push({
+    slug,
+    name: ap.name,
+    sku: ap.sku,
+    cat: ap.cat,
+    also: ap.alsoIn ?? [],
+    kind,
+    img: img ? img.id : null,
+    studio: Boolean(ap.imageFile?.endsWith('.png')),
+    price: by == null ? null : { by, ru: round2(by * RU_K), kz: Math.round(by * KZ_K) },
+    realPrice: by != null,
+    unit: sp?.unit ?? 'шт',
+    minOrder: ap.minOrder,
+    step: 1,
+    palletQty: pallet ?? null,
+    stock: ap.stock,
+    specs: ap.attrs.filter(([k]) => !HIDE_ATTR.has(k)),
+    description: ap.description || '',
+    tech: techFrom(ap, kind, sp),
+    src: ap.url,
+  })
+}
+console.log(`с калькулятором aminaplast.ru совпало: ${matched}`)
+
+// Ходовые позиции и первый экран
+const studio = products.filter((p) => p.studio && p.price)
+const pick = (kind, k) => studio.filter((x) => x.kind === kind).slice(0, k)
+const ic35 = products.find((p) => norm(p.sku) === 'ic35b')
+const featured = [...new Set([ic35, ...pick('gorshki-litye', 2), ...pick('gorshki-myagkie', 3), ...pick('kassety', 2)].filter(Boolean).map((p) => p.slug))]
+const heroSoft = studio.find((x) => norm(x.sku) === 'fp11') ?? pick('gorshki-myagkie', 1)[0]
+const heroCas = pick('kassety', 1)[0]
+const hero = [ic35, heroSoft, heroCas].filter(Boolean).map((p) => p.slug)
+
+// Дерево — как на amina.by: разделы с товарами и их родители, в порядке меню
+const SHORT = new Map(AMINA_TREE.map((c) => [c.slug, c]))
 const used = new Set(products.map((p) => p.cat))
-for (const c of AMINA_TREE) if (c.parent && used.has(c.slug)) used.add(c.parent)
-const subtree = (slug) => [slug, ...AMINA_TREE.filter((c) => c.parent === slug).map((c) => c.slug)]
-const categories = AMINA_TREE.filter((c) => used.has(c.slug)).map((c, i) => {
+for (const t of AM.tree) if (t.parent && used.has(t.slug)) used.add(t.parent)
+const subtree = (slug) => [slug, ...AM.tree.filter((c) => c.parent === slug).map((c) => c.slug)]
+const categories = AM.tree.filter((c) => used.has(c.slug)).map((c, i) => {
   const inside = new Set(subtree(c.slug))
-  const cover = c.slug === 'gorshki-litye-tverdye' ? ic35 : studio.find((x) => inside.has(x.cat))
-  return { slug: c.slug, title: c.title, short: c.short ?? c.title, parent: c.parent ?? null, sort: i, description: c.description ?? '', image: cover?.img ?? null }
+  const cover = c.slug === 'gorshki-litye-tverdye' ? ic35 : studio.find((x) => inside.has(x.cat)) ?? products.find((x) => x.img && inside.has(x.cat))
+  const k = SHORT.get(c.slug)
+  return { slug: c.slug, title: c.title, short: k?.short ?? c.title, parent: c.parent ?? null, sort: i, description: k?.description ?? '', image: cover?.img ?? null, notInMenu: Boolean(c.notInMenu) }
 })
 
 // Калькулятор: товары по умолчанию
-const find = (pred) => SRC.products.find(pred)
-const slugBySrc = (sp) => sp && products[SRC.products.indexOf(sp)].slug
-const soil = [...SRC.products].filter((x) => x.cat === 'grunt').sort((a, b) => (num(b.raw.upak_l) ?? 0) - (num(a.raw.upak_l) ?? 0))[0]
-const fert = find((x) => x.raw._kcat === 'osmokot' && num(x.raw.upak_kg) === 25) ?? find((x) => x.raw._kcat === 'osmokot')
-const cover = find((x) => x.cat === 'agrotkan' && num(x.raw.dlina_m) === 100) ?? find((x) => x.cat === 'agrotkan')
-const fastener = find((x) => x.cat === 'krepezh' && num(x.raw.upak_sht) === 100) ?? find((x) => x.cat === 'krepezh')
+const ofKind = (k) => products.filter((p) => p.kind === k && p.price)
+const soil = ofKind('grunt').filter((p) => p.tech.packL).sort((a, b) => b.tech.packL - a.tech.packL)[0]
+const fert = ofKind('udobreniya').filter((p) => p.tech.packKg).sort((a, b) => (/осмокот|osmocote/i.test(b.name) ? 1 : 0) - (/осмокот|osmocote/i.test(a.name) ? 1 : 0) || b.tech.packKg - a.tech.packKg)[0]
+const cover = ofKind('agrotkan').find((p) => p.tech.rollLength === 100 && p.tech.rollWidth) ?? ofKind('agrotkan').find((p) => p.tech.rollWidth)
+const fastener = ofKind('krepezh').find((p) => !/усы/i.test(p.name))
 
 const data = {
   categories,
-  aminaTree: AMINA_TREE,
+  aminaTree: AM.tree.map(({ slug, parent, title, broken, notInMenu, count }) => ({ slug, parent, title, broken, notInMenu, count })),
   products,
   banners,
   featured,
   hero,
   calculator: {
     floorShare: 0.75, defaultArea: 500, defaultCount: 20000, compaction: 1.15, fertilizerNorm: 3, overlapCm: 15, tuckCm: 20, fastenerStep: 1,
-    soil: slugBySrc(soil), fert: slugBySrc(fert), cover: slugBySrc(cover), fastener: slugBySrc(fastener),
+    soil: soil?.slug, fert: fert?.slug, cover: cover?.slug, fastener: fastener?.slug,
   },
 }
 fs.mkdirSync(path.dirname(OUT_JSON), { recursive: true })

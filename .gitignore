@@ -25,3 +25,4 @@ site/benchmarks/raw/
 # Мусор
 .DS_Store
 *.log
+seed-data/.cache/

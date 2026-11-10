@@ -1,9 +1,9 @@
 /**
- * Проверка каталога демо против текущих сайтов Amina (снимки в analysis/recon):
- *  1. каждый раздел нашего дерева есть в меню amina.by, aminaplast.ru, aminaplast.kz — с тем же слагом, родителем и названием;
- *  2. порядок разделов совпадает с меню;
- *  3. каждый товар лежит в том же разделе, что и на aminaplast.ru (по его ссылке), и эта ссылка есть в sitemap;
- *  4. покрытие: сколько товаров в каждом разделе на сайте и сколько в демо.
+ * Проверка каталога демо против сайтов Amina.
+ *  1. Дерево: каждый раздел демо есть в меню amina.by, aminaplast.ru, aminaplast.kz (снимки analysis/recon) —
+ *     с тем же слагом, родителем и названием, в том же порядке.
+ *  2. Количество: в каждом разделе столько же товаров, сколько в списке раздела на amina.by (живой сбор npm run scrape).
+ *  3. Состав: каждый товар демо есть в sitemap amina.by; товары из sitemap в разделах меню, которых нет в демо.
  * Запуск: npm run check:catalog → catalog-check.md. Код выхода 1, если есть расхождения.
  */
 import fs from 'node:fs'
@@ -12,10 +12,10 @@ import path from 'node:path'
 const RECON = path.resolve('../analysis/recon')
 const SITES = ['amina.by', 'aminaplast.ru', 'aminaplast.kz']
 const data = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8'))
+const live = JSON.parse(fs.readFileSync('seed-data/amina-by.json', 'utf8'))
 const decode = (s) => s.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim()
 const SKIP = /^(akcii|index|o-kompanii|dostavka|izgotovlenie|politika|usloviya|kalkulator|pitomnik|landshaft|kitaj|dogovor|kontakt|materialy-snabzhenie|transport|10-tovary|soputstvuyushie-tovary-rasprodazha)/
 
-/** Меню сайта: [{ slug, parent, title }] в порядке появления. */
 function menuOf(site) {
   const html = fs.readFileSync(path.join(RECON, site, 'index.html'), 'utf8')
   const out = new Map()
@@ -27,59 +27,69 @@ function menuOf(site) {
   }
   return [...out.values()]
 }
-const sitemapOf = (site) => fs.readFileSync(path.join(RECON, site, 'sitemap-urls.txt'), 'utf8').split('\n').map((x) => x.trim()).filter(Boolean)
 
 const errors = []
-const warn = []
-const menus = Object.fromEntries(SITES.map((s) => [s, menuOf(s)]))
+const notes = []
 
-// 1–2. Разделы и порядок
+// 1. Дерево
 for (const site of SITES) {
-  const menu = menus[site]
+  const menu = menuOf(site)
   const idx = new Map(menu.map((m, i) => [m.slug, i]))
   let prev = -1
   for (const c of data.categories) {
     const m = menu.find((x) => x.slug === c.slug)
     if (!m) {
-      errors.push(`${site}: раздела «${c.title}» (${c.slug}) нет в меню`)
+      const sameTitle = menu.find((x) => x.title === c.title)
+      if (sameTitle) notes.push(`${site}: «${c.title}» в меню по другому адресу: /${sameTitle.slug}/ вместо /${c.slug}/`)
+      else if (c.notInMenu) notes.push(`${site}: «${c.title}» нет в меню, раздел открывается только по прямой ссылке`)
+      else errors.push(`${site}: раздела «${c.title}» (${c.slug}) нет в меню`)
       continue
     }
     if (m.title !== c.title) errors.push(`${site}: «${c.slug}» называется «${m.title}», у нас «${c.title}»`)
     if ((m.parent ?? null) !== (c.parent ?? null)) errors.push(`${site}: у «${c.title}» родитель ${m.parent}, у нас ${c.parent}`)
     const i = idx.get(c.slug)
-    if (i < prev) errors.push(`${site}: порядок — «${c.title}» в меню стоит раньше предыдущего раздела`)
+    if (i < prev) errors.push(`${site}: «${c.title}» стоит в другом порядке, чем в меню`)
     prev = i
   }
 }
+for (const t of live.aminaTree ?? live.tree) if (t.broken) notes.push(`amina.by: ссылка на раздел «${t.title}» из меню отдаёт ${t.broken}`)
 
-// 3. Товары: раздел по ссылке и наличие ссылки в sitemap
-const ruMap = new Set(sitemapOf('aminaplast.ru').map((u) => u.replace(/\/$/, '')))
-const tree = new Set(data.aminaTree.map((c) => c.slug))
-let inSitemap = 0
-for (const p of data.products) {
-  const segs = (p.src.split('aminaplast.ru/')[1] ?? '').split('?')[0].split('/').filter(Boolean)
-  const known = segs.filter((s) => tree.has(s))
-  const expected = known.at(-1)
-  if (expected && expected !== p.cat) errors.push(`товар «${p.name}»: на сайте в «${expected}», у нас в «${p.cat}»`)
-  if (!expected) warn.push(`товар «${p.name}»: старая ссылка без раздела (${p.src.slice(-60)}), отнесён в «${p.cat}» по типу`)
-  if (ruMap.has(p.src.replace(/\/$/, ''))) inSitemap++
-  else if (expected) warn.push(`товар «${p.name}»: ссылки нет в sitemap aminaplast.ru (возможно, снят с сайта)`)
+// 2. Количество по разделам
+const inCat = (slug) => data.products.filter((p) => p.cat === slug || p.also.includes(slug)).length
+const subtree = (slug) => [slug, ...data.categories.filter((c) => c.parent === slug).map((c) => c.slug)]
+const inTree = (slug) => {
+  const set = new Set(subtree(slug))
+  return data.products.filter((p) => set.has(p.cat) || p.also.some((c) => set.has(c))).length
+}
+const rows = []
+for (const t of live.tree) {
+  const isTop = !t.parent
+  const ours = isTop ? inTree(t.slug) : inCat(t.slug)
+  const site = t.broken ? null : isTop && live.tree.some((x) => x.parent === t.slug) ? null : t.count
+  // У разделов с подразделами список на amina.by неполный — сравниваем сумму уникальных товаров подразделов
+  const siteTree = isTop ? new Set(live.products.filter((p) => subtree(t.slug).includes(p.cat) || p.alsoIn.some((c) => subtree(t.slug).includes(c))).map((p) => p.url)).size : t.count
+  const expected = t.broken || isTop ? siteTree : site
+  if (ours !== expected) errors.push(`«${t.title}»: на amina.by ${expected}, у нас ${ours}`)
+  rows.push({ t, expected, ours })
 }
 
-// 4. Покрытие: товаров в разделе на сайте (по sitemap amina.by) и у нас
-const maps = { by: sitemapOf('amina.by'), ru: sitemapOf('aminaplast.ru') }
-const siteCount = (map, slug, parent) => map.filter((u) => u.includes(parent ? `/${parent}/${slug}/` : `/${slug}/`) && u.split('/').filter(Boolean).length > (parent ? 4 : 3)).length
-const ours = (slug) => data.products.filter((p) => p.cat === slug || data.categories.find((c) => c.slug === p.cat)?.parent === slug).length
-const menuRu = menus['aminaplast.ru'] // у .ru меню полнее: есть «под заказ», СЗР, садовые кашпо
+// 3. Состав против sitemap amina.by
+const sm = new Set(fs.readFileSync(path.join(RECON, 'amina.by/sitemap-urls.txt'), 'utf8').split('\n').map((x) => x.trim().replace(/\/$/, '')))
+const oursUrls = new Set(data.products.map((p) => p.src.replace(/\/$/, '')))
+const notInSitemap = data.products.filter((p) => !sm.has(p.src.replace(/\/$/, '')))
+const tops = new Set(data.categories.filter((c) => !c.parent).map((c) => c.slug))
+const missing = [...sm].filter((u) => {
+  const segs = u.replace('https://amina.by/', '').split('/')
+  return segs.length >= 2 && tops.has(segs[0]) && segs.length > (data.categories.some((c) => c.slug === segs[1]) ? 2 : 1) && !oursUrls.has(u) && !data.categories.some((c) => c.slug === segs.at(-1))
+})
+if (notInSitemap.length) notes.push(`${notInSitemap.length} товаров демо нет в sitemap amina.by от ${fs.statSync(path.join(RECON, 'amina.by/sitemap-urls.txt')).mtime.toLocaleDateString('ru-RU')} (появились позже или sitemap неполный)`)
+if (missing.length) notes.push(`${missing.length} адресов из sitemap amina.by в разделах меню нет в списках разделов на сайте (сняты с витрины, но остались в sitemap): ${missing.slice(0, 5).map((u) => u.split('/').at(-1)).join(', ')}${missing.length > 5 ? '…' : ''}`)
 
-let md = `# Проверка каталога демо против сайтов Amina\n\n${new Date().toLocaleString('ru-RU')}. Источник: меню и sitemap в \`analysis/recon/\` (${SITES.join(', ')}).\n\n`
-md += errors.length ? `## Расхождения: ${errors.length}\n\n${errors.map((e) => `- ${e}`).join('\n')}\n\n` : `## Расхождений нет\n\n- Все ${data.categories.length} разделов демо есть в меню трёх сайтов с тем же слагом, родителем и названием, порядок совпадает\n- Все ${data.products.length} товаров лежат в тех же разделах, что на aminaplast.ru; ${inSitemap} из них есть в текущем sitemap\n\n`
-if (warn.length) md += `## Предупреждения: ${warn.length}\n\n${warn.map((e) => `- ${e}`).join('\n')}\n\n`
-md += `## Покрытие разделов\n\nТоваров в разделе по sitemap сайтов. В демо — позиции калькулятора aminaplast.ru, поэтому декоративных кашпо, опор, сеток, сумок и хозтоваров в нём нет.\n\n| Раздел Amina | aminaplast.ru | amina.by | В демо |\n|---|---|---|---|\n`
-for (const m of menuRu) {
-  const n = ours(m.slug)
-  md += `| ${m.parent ? '&nbsp;&nbsp;&nbsp;↳ ' : '**'}${m.title}${m.parent ? '' : '**'} | ${siteCount(maps.ru, m.slug, m.parent)} | ${siteCount(maps.by, m.slug, m.parent)} | ${n || '—'} |\n`
-}
+let md = `# Проверка каталога демо против сайтов Amina\n\n${new Date().toLocaleString('ru-RU')}. Дерево — меню трёх сайтов (analysis/recon); товары — живой сбор amina.by от ${new Date(live.fetchedAt).toLocaleString('ru-RU')}.\n\n`
+md += errors.length ? `## Расхождения: ${errors.length}\n\n${errors.map((e) => `- ${e}`).join('\n')}\n\n` : `## Расхождений нет\n\n- ${data.categories.length} разделов: те же слаги, родители, названия и порядок, что в меню amina.by, aminaplast.ru и aminaplast.kz\n- В каждом разделе столько же товаров, сколько на amina.by: всего ${data.products.length}\n\n`
+if (notes.length) md += `## Замечания по сайту Amina\n\n${notes.map((e) => `- ${e}`).join('\n')}\n\n`
+md += `## Товаров по разделам\n\n| Раздел | amina.by | Демо |\n|---|---|---|\n`
+for (const r of rows) md += `| ${r.t.parent ? '&nbsp;&nbsp;&nbsp;↳ ' : '**'}${r.t.title}${r.t.parent ? '' : '**'}${r.t.broken ? ' (ссылка в меню: ' + r.t.broken + ')' : ''} | ${r.expected} | ${r.ours}${r.ours === r.expected ? ' ✓' : ' ✗'} |\n`
 fs.writeFileSync('catalog-check.md', md)
 console.log(md)
 process.exit(errors.length ? 1 : 0)

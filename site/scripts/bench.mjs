@@ -11,11 +11,11 @@ import path from 'node:path'
 const BASE = process.env.BENCH_URL ?? 'http://localhost:3000'
 const CHROME = process.env.CHROME_PATH
 const catalog = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8'))
-const ic35 = catalog.products.find((p) => p.sku === 'IC-35b').slug
+const ic35 = catalog.products.find((p) => (p.sku ?? '').toLowerCase().replace(/[^a-z0-9]/g, '') === 'ic35b').slug
 const PAGES = [
   ['Главная', '/'],
-  ['Каталог (все 233 позиции)', '/catalog'],
-  ['Категория', '/catalog/gorshki-litye'],
+  ['Каталог (все позиции)', '/catalog'],
+  ['Категория', '/catalog/gorshki-litye-tverdye'],
   ['Карточка товара IC-35b', `/product/${ic35}`],
   ['Калькулятор', '/calculator'],
   ['Вход', '/login'],

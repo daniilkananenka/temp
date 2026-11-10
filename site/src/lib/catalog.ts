@@ -30,6 +30,8 @@ export type Product = {
   sku: string | null
   /** Раздел каталога Amina (слаг как на текущих сайтах) */
   cat: string
+  /** Другие разделы, где товар тоже показывается на amina.by */
+  also: string[]
   /** Тип товара для калькулятора и заглушки фото */
   kind: string
   img: string | null
@@ -42,12 +44,13 @@ export type Product = {
   palletQty: number | null
   stock: 'in' | 'order'
   specs: [string, string][]
+  description: string
   tech: Tech
   src: string
 }
 
-export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null }
-export type TreeNode = { slug: string; title: string; parent?: string }
+export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null; notInMenu?: boolean }
+export type TreeNode = { slug: string; title: string; parent?: string | null; broken?: string; notInMenu?: boolean; count?: number }
 
 /** Компактная запись для клиента: поиск, корзина, быстрый заказ, кабинет. */
 export type IndexItem = {
@@ -108,7 +111,7 @@ export function catSlugs(slug: string) {
 }
 export const productsIn = (slug: string) => {
   const set = new Set(catSlugs(slug))
-  return products.filter((p) => set.has(p.cat))
+  return products.filter((p) => set.has(p.cat) || p.also.some((c) => set.has(c)))
 }
 
 export const featured = data.featured.map(getProduct).filter(Boolean) as Product[]
@@ -133,7 +136,17 @@ export const toIndex = (p: Product): IndexItem => ({
 })
 
 /** Характеристики для карточки: две самые полезные. */
-export const cardChips = (p: Product) => p.specs.filter(([l]) => l !== 'Тип' && l !== 'GTIN' && l !== 'Штук на паллете').slice(0, 2)
+const CHIP: [string, (v: string) => string][] = [
+  ['Объем, л', (v) => `${v} л`],
+  ['Диаметр, см', (v) => `⌀ ${v} см`],
+  ['Высота, см', (v) => `h ${v} см`],
+  ['Длина, см', (v) => `${v} см`],
+]
+export const cardChips = (p: Product): [string, string][] =>
+  CHIP.flatMap(([label, fmt]) => {
+    const v = p.specs.find(([l]) => l === label)?.[1]
+    return v ? [[label, fmt(v.replace('.', ','))] as [string, string]] : []
+  }).slice(0, 2)
 
 const sorted = [...products].sort(defaultSort)
 const rank = new Map(sorted.map((p, i) => [p.slug, i]))

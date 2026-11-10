@@ -6,7 +6,7 @@ import { BuyBox } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { ProductGrid } from '@/components/ProductCard'
 import { RequestForm } from '@/components/RequestForm'
-import { PerRegion, ProductImage, stockChip } from '@/components/ui'
+import { PerRegion, ProductImage, R, stockChip } from '@/components/ui'
 import { cardsOf, getCategory, getProduct, products, productsIn } from '@/lib/catalog'
 import { formatMoney, fmtQty, TIERS, unitPrice } from '@/lib/pricing'
 import { REGIONS } from '@/lib/regions'
@@ -57,7 +57,7 @@ export default async function ProductPage({ params }: Props) {
             {stockChip(p)}
             {p.minOrder > 1 && <span className="chip">Мин. партия {p.minOrder} {p.unit}</span>}
             {p.palletQty ? <span className="chip">{p.palletQty} шт на паллете</span> : null}
-            <span className={`chip ${p.realPrice ? 'chip-green' : 'chip-clay'}`}>{p.realPrice ? 'цена с текущего сайта' : 'демо-цена'}</span>
+            {p.realPrice && <R by={<span className="chip chip-green">цена с amina.by</span>} ru={<span className="chip chip-clay">пересчёт из BYN, демо</span>} kz={<span className="chip chip-clay">пересчёт из BYN, демо</span>} />}
           </div>
 
           {p.price ? (
@@ -128,9 +128,15 @@ export default async function ProductPage({ params }: Props) {
               </tbody>
             </table>
           </div>
+          {p.description && (
+            <div className="panel">
+              <h2 className="h3">Описание</h2>
+              <p className="small muted desc">{p.description}</p>
+            </div>
+          )}
           <p className="tiny dim">
             <a className="link" href={p.src} target="_blank" rel="noopener noreferrer">
-              Эта позиция на текущем сайте aminaplast.ru ↗
+              Эта позиция на текущем сайте amina.by ↗
             </a>
           </p>
         </div>

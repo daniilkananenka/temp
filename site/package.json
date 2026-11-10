@@ -5,6 +5,7 @@
   "description": "Amina — сайт для оптовых клиентов: каталог, кабинет с юрлицами, заказы и взаиморасчёты (демо)",
   "type": "module",
   "scripts": {
+    "scrape": "node scripts/scrape-amina.mjs",
     "data": "node scripts/build-data.mjs",
     "dev": "next dev",
     "build": "next build",

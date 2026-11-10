@@ -31,6 +31,7 @@ export function AddToCartButton({ s, qty, label = 'В корзину', className
 
 /** Поле количества: шаг кратен упаковке, меньше минимальной партии не опускается. */
 export function QtyInput({ value, onChange, min, step, size }: { value: number; onChange: (v: number) => void; min: number; step: number; size?: 'sm' }) {
+  const inc = step > 1 ? step : min > 1 ? min : 1
   const [text, setText] = useState(String(value))
   useEffect(() => setText(String(value)), [value])
   const commit = (v: number) => {
@@ -40,7 +41,7 @@ export function QtyInput({ value, onChange, min, step, size }: { value: number; 
   }
   return (
     <div className={`qty${size ? ' sm' : ''}`} role="group" aria-label="Количество">
-      <button type="button" onClick={() => commit(value - step)} aria-label="Меньше" disabled={value <= min}>
+      <button type="button" onClick={() => commit(value - inc)} aria-label="Меньше" disabled={value <= min}>
         <Icon name="minus" size={14} />
       </button>
       <input
@@ -51,7 +52,7 @@ export function QtyInput({ value, onChange, min, step, size }: { value: number; 
         onBlur={() => commit(Number(text))}
         onKeyDown={(e) => e.key === 'Enter' && commit(Number(text))}
       />
-      <button type="button" onClick={() => commit(value + step)} aria-label="Больше">
+      <button type="button" onClick={() => commit(value + inc)} aria-label="Больше">
         <Icon name="plus" size={14} />
       </button>
     </div>

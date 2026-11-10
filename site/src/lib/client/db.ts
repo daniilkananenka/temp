@@ -372,7 +372,8 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const userId = 'demo-user'
   const user: User = { id: userId, email: DEMO_EMAIL, pass: hash(DEMO_PASS), name: 'Ольга Петрова', phone: '+375 29 000-00-00', position: 'Закупщик', createdAt: now - 400 * DAY, demo: true }
   const items = [...idx.values()].filter((i) => i.p)
-  const bySku = (sku: string) => items.find((i) => i.k === sku)
+  const nk = (k: string | null) => (k ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const bySku = (sku: string) => items.find((i) => nk(i.k) === nk(sku))
   const byCat = (cat: string, n = 0) => items.filter((i) => i.c === cat)[n]
 
   const green: Company = {
