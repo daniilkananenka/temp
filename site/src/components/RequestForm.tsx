@@ -25,30 +25,19 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
   const [done, setDone] = useState<Req | null>(null)
   const [error, setError] = useState('')
 
-  if (done) {
-    return (
-      <div className="alert alert-ok" role="status">
-        <b>Заявка {done.number} принята.</b> Менеджер ответит в рабочее время.{' '}
-        {user ? (
-          <Link className="link" href="/account/requests">
-            Статус в кабинете →
-          </Link>
-        ) : (
-          'Номер пригодится, если будете звонить'
-        )}
-      </div>
-    )
-  }
-
+  // После отправки форма остаётся на месте: сверху подтверждение, поля запроса очищены,
+  // контакты сохранены, чтобы можно было сразу отправить ещё одну заявку
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
-        const f = new FormData(e.currentTarget)
+        const form = e.currentTarget
+        const f = new FormData(form)
         const phone = String(f.get('phone') ?? '').trim()
         if (phone.replace(/\D/g, '').length < 7) return setError('Укажите телефон, чтобы менеджер мог связаться')
         const qty = Number(f.get('qty') || 0)
+        setError('')
         setDone(
           addRequest({
             kind,
@@ -59,8 +48,25 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
             items: items.map((i) => ({ ...i, qty: qty || i.qty })),
           }),
         )
+        for (const name of ['message', 'qty']) {
+          const el = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null
+          if (el) el.value = ''
+        }
       }}
     >
+      {done && (
+        <div className="alert alert-ok" role="status">
+          <b>Заявка {done.number} принята.</b> Менеджер ответит в рабочее время.{' '}
+          {user ? (
+            <Link className="link" href="/account/requests">
+              Статус в кабинете →
+            </Link>
+          ) : (
+            'Номер пригодится, если будете звонить.'
+          )}{' '}
+          Можно отправить ещё одну заявку
+        </div>
+      )}
       <div className="form-grid">
         {withQty && (
           <div className="field">

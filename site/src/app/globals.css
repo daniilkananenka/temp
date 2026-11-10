@@ -653,3 +653,6 @@ table.data tr:last-child td { border-bottom: 0; }
   .dash { display: block; padding: 0; }
   .doc-sheet { border: 0; padding: 0; }
 }
+
+/* Форма заявки в пустой выдаче каталога */
+.empty-form { width: 100%; max-width: 560px; text-align: left; margin-top: 6px; }

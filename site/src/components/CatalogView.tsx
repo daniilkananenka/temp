@@ -6,6 +6,7 @@ import type { CardItem } from '@/lib/card'
 import { useRegion } from '@/lib/client/region'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
+import { RequestForm } from './RequestForm'
 
 const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
@@ -168,10 +169,13 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
       ) : (
         <div className="panel empty">
           <h3>Ничего не нашлось</h3>
-          <p className="muted">Уберите фильтры или поищите по артикулу. Нужной позиции нет — менеджер подберёт аналог</p>
-          <a className="btn btn-primary" href="/info/custom">
-            Оставить заявку
-          </a>
+          <p className="muted">Попробуйте убрать фильтры или поискать по артикулу</p>
+          <p>
+            <b>Не нашли нужное?</b> Оставьте заявку, и менеджер поможет подобрать товар или аналог
+          </p>
+          <div className="empty-form">
+            <RequestForm kind="quote" subject={q ? `Подбор товара: «${q}»` : 'Подбор товара'} messageLabel="Что ищете: товар, размер, количество" submitLabel="Оставить заявку" />
+          </div>
         </div>
       )}
       {list.length > limit && (
