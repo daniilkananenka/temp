@@ -323,21 +323,30 @@ export function Calculator(props: Props) {
                 <button type="button" className="btn btn-primary btn-block" onClick={toCart}>
                   <Icon name="cart" size={15} /> Добавить всё в корзину
                 </button>
-                <button type="button" className="btn btn-ghost btn-block" onClick={() => setShowForm((v) => !v)} aria-expanded={showForm}>
-                  <Icon name="doc" size={15} /> Отправить расчёт менеджеру
-                </button>
               </div>
-              {showForm && (
-                <div style={{ marginTop: 14 }}>
-                  <RequestForm
-                    kind="calculator"
-                    subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
-                    items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
-                    messageLabel="Что ещё важно: сроки, адрес доставки"
-                    submitLabel="Отправить расчёт"
-                  />
-                </div>
-              )}
+              <div className={`disclosure${showForm ? ' open' : ''}`}>
+                <button type="button" className="disclosure-head" onClick={() => setShowForm((v) => !v)} aria-expanded={showForm} aria-controls="calc-send">
+                  <span className="disclosure-ic">
+                    <Icon name="chat" size={16} />
+                  </span>
+                  <span className="disclosure-text">
+                    <b>Не уверены в расчёте?</b>
+                    <span>Отправьте его менеджеру: проверит, подберёт аналоги и пришлёт счёт</span>
+                  </span>
+                  <Icon name="chev" size={16} className="disclosure-chev" />
+                </button>
+                {showForm && (
+                  <div className="disclosure-body" id="calc-send">
+                    <RequestForm
+                      kind="calculator"
+                      subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
+                      items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
+                      messageLabel="Что ещё важно: сроки, адрес доставки"
+                      submitLabel="Отправить расчёт менеджеру"
+                    />
+                  </div>
+                )}
+              </div>
               <details style={{ marginTop: 14 }}>
                 <summary className="small link" style={{ cursor: 'pointer' }}>
                   Исходные данные расчёта

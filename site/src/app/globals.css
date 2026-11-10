@@ -656,3 +656,26 @@ table.data tr:last-child td { border-bottom: 0; }
 
 /* Форма заявки в пустой выдаче каталога */
 .empty-form { width: 100%; max-width: 560px; text-align: left; margin-top: 6px; }
+
+/* Раскрывающийся блок: видно, что по нажатию откроется форма, а не произойдёт действие */
+.disclosure { margin-top: 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); }
+.disclosure.open { border-color: var(--green); }
+.disclosure-head { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; background: none; border: 0; padding: 12px 14px; }
+.disclosure-head:hover .disclosure-text b { color: var(--green); }
+.disclosure-ic { width: 34px; height: 34px; border-radius: 9px; background: var(--green-050); color: var(--green); display: grid; place-items: center; }
+.disclosure-text { display: flex; flex-direction: column; gap: 2px; }
+.disclosure-text b { font-size: 14px; transition: color 0.15s; }
+.disclosure-text span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.disclosure-chev { color: var(--ink-3); transform: rotate(90deg); }
+.disclosure.open .disclosure-chev { transform: rotate(-90deg); color: var(--green); }
+.disclosure-body { padding: 4px 14px 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+
+.subcats .chip-btn[aria-current='page'] { background: var(--green); border-color: var(--green); color: #fff; }
+@media (min-width: 1101px) { .subcats-top { display: none; } }
+@media (max-width: 760px) {
+  .nav .nav-cat { display: none; }
+  .nav .wrap { justify-content: space-between; }
+  .nav-links { flex: none; }
+  .subcats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .subcats::-webkit-scrollbar { display: none; }
+}

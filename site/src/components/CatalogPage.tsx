@@ -39,22 +39,26 @@ export function CatalogPage({ cat }: { cat?: Category }) {
               </Link>
               {childrenOf(t.slug).map((c) => (
                 <Link key={c.slug} className="child" href={`/catalog/${c.slug}`} aria-current={cat?.slug === c.slug ? 'page' : undefined} prefetch={false}>
-                  {c.title} <span className="n">{count(c.slug)}</span>
+                  {c.short} <span className="n">{count(c.slug)}</span>
                 </Link>
               ))}
             </React.Fragment>
           ))}
         </aside>
         <div>
-          {cat && childrenOf(cat.slug).length > 0 && (
-            <div className="subcats">
-              {childrenOf(cat.slug).map((c) => (
-                <Link key={c.slug} className="chip chip-btn" href={`/catalog/${c.slug}`} prefetch={false}>
-                  {c.title} · {count(c.slug)}
-                </Link>
-              ))}
-            </div>
-          )}
+          {/* Разделы чипами: на телефоне и планшете дерева слева нет */}
+          {(() => {
+            const list = !cat ? topCategories : childrenOf(cat.slug).length ? childrenOf(cat.slug) : parent ? childrenOf(parent.slug) : []
+            return list.length > 0 ? (
+              <div className={`subcats${cat ? '' : ' subcats-top'}`}>
+                {list.map((c) => (
+                  <Link key={c.slug} className="chip chip-btn" href={`/catalog/${c.slug}`} aria-current={c.slug === cat?.slug ? 'page' : undefined} prefetch={false}>
+                    {c.short} · {count(c.slug)}
+                  </Link>
+                ))}
+              </div>
+            ) : null
+          })()}
           <CatalogView items={cardsOf(list)} title={cat ? cat.title : 'Весь каталог'} />
           {cat?.description && <p className="muted small cat-desc">{cat.description}</p>}
         </div>

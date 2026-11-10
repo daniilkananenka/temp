@@ -7,7 +7,7 @@ import { PerRegion, ProductImage } from '@/components/ui'
 import { banners, categories, featured, heroProducts, productsIn, toCard } from '@/lib/catalog'
 import { REGIONS } from '@/lib/regions'
 
-const leafCats = categories.filter((c) => c.parent || !categories.some((x) => x.parent === c.slug))
+const leafCats = categories.filter((c) => !c.parent)
 
 const B2B = [
   { icon: 'building', title: 'Несколько юрлиц в одном кабинете', text: 'Добавьте свои организации и выбирайте, на какую оформить заказ' },

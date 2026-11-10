@@ -15,6 +15,7 @@ npm run build          # статичная сборка в out/ (≈270 стр�
 npm start              # раздать out/ локально, как с CDN
 npm run bench          # Lighthouse по ключевым страницам → benchmarks/summary.md (нужен запущенный npm start)
 npm run data           # пересобрать каталог и картинки из seed-data (нужно только при смене исходников)
+npm run check:catalog  # сверить дерево каталога и раскладку товаров с сайтами Amina → catalog-check.md
 ```
 
 Выкладка: папку `out/` можно отдать с любого статичного хостинга (Vercel, Netlify, Cloudflare Pages,
@@ -47,6 +48,14 @@ nginx). Защитные заголовки — в `vercel.json` и `public/_hea
    «артикул количество» из Excel.
 7. **Три страны.** Переключатель BY/RU/KZ: цены, валюта, склады, телефоны. Юрлицо из другой страны
    при оформлении пересчитывает заказ в свою валюту.
+
+## Каталог
+
+Дерево разделов, названия, порядок и адреса — как в меню amina.by / aminaplast.ru / aminaplast.kz
+(`/catalog/kashpo-tverdye-litye` ↔ `amina.by/kashpo/kashpo-tverdye-litye/`). Каждый товар лежит в том же
+разделе, что на aminaplast.ru. Показываются только разделы, где есть товары демо: в демо позиции из
+калькулятора aminaplast.ru, поэтому декоративных кашпо, сеток, опор, сумок и хозтоваров нет.
+Проверка — `npm run check:catalog`, результат в [catalog-check.md](catalog-check.md).
 
 ## Как устроено
 

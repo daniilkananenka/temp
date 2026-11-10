@@ -110,7 +110,7 @@ function techOf(sp) {
 }
 
 const TR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
-const used = new Set()
+const usedSlugs = new Set()
 function slugOf(s) {
   const base = s
     .toLowerCase()
@@ -122,23 +122,70 @@ function slugOf(s) {
     .slice(0, 80)
   let slug = base
   let i = 2
-  while (used.has(slug)) slug = `${base}-${i++}`
-  used.add(slug)
+  while (usedSlugs.has(slug)) slug = `${base}-${i++}`
+  usedSlugs.add(slug)
   return slug
 }
 
-// ---------- Категории ----------
-const CATEGORIES = [
-  { slug: 'gorshki', title: 'Горшки и контейнеры', sort: 10, description: 'Мягкие формованные и литые горшки собственного производства: от рассадных 0,2 л до контейнеров 80 л' },
-  { slug: 'gorshki-myagkie', parent: 'gorshki', title: 'Горшки мягкие формованные', sort: 11, description: 'Лёгкие горшки для рассады и доращивания: меньше вес, дешевле логистика' },
-  { slug: 'gorshki-litye', parent: 'gorshki', title: 'Горшки литые твёрдые', sort: 12, description: 'Прочные литые горшки и контейнеры для питомников и многократного использования' },
-  { slug: 'kassety', title: 'Кассеты и поддоны', sort: 20, description: 'Кассеты для рассады и транспортные кассеты под ручную и механизированную посадку' },
-  { slug: 'soputstvuyushchie', title: 'Сопутствующие товары', sort: 30, description: 'Грунты, удобрения, агроткань и крепёж, чтобы собрать комплект в одном заказе' },
-  { slug: 'grunt', parent: 'soputstvuyushchie', title: 'Грунты и субстраты', sort: 31, description: 'Торфяные грунты и субстраты для рассады и контейнерной культуры' },
-  { slug: 'udobreniya', parent: 'soputstvuyushchie', title: 'Удобрения', sort: 32, description: 'Пролонгированные удобрения (Осмокот) и водорастворимые удобрения Буйского химзавода' },
-  { slug: 'agrotkan', parent: 'soputstvuyushchie', title: 'Агроткань и укрытие', sort: 33, description: 'Застилочная агроткань под площадки и спанбонд' },
-  { slug: 'krepezh', parent: 'soputstvuyushchie', title: 'Крепёж и аксессуары', sort: 34, description: 'Колышки и скобы для агроткани, усы для кашпо' },
+// ---------- Категории: дерево каталога Amina ----------
+// Слаги, названия и порядок — из меню amina.by / aminaplast.ru / aminaplast.kz (analysis/recon/*/index.html).
+// Адреса разделов совпадают с текущими сайтами: /catalog/<слаг> ↔ amina.by/<родитель>/<слаг>/.
+// short — подпись в дереве под родителем (без повторения названия родителя).
+export const AMINA_TREE = [
+  { slug: 'gorshki-myagkie-formovannye', short: 'Горшки мягкие', title: 'Горшки мягкие (формованные)', description: 'Лёгкие формованные горшки для рассады и доращивания: меньше вес, дешевле логистика' },
+  { slug: 'gorshki-myagkie-kvadratnye', parent: 'gorshki-myagkie-formovannye', title: 'Горшки мягкие - квадратные', short: 'Квадратные' },
+  { slug: 'gorshki-myagkie-kruglye-standartnye', parent: 'gorshki-myagkie-formovannye', title: 'Горшки мягкие - круглые (стандартные)', short: 'Круглые (стандартные)' },
+  { slug: 'gorshki-myagkie-kvadratno-kruglye', parent: 'gorshki-myagkie-formovannye', title: 'Горшки мягкие - квадратно-круглые', short: 'Квадратно-круглые' },
+  { slug: 'gorshki-myagkie-vysokie-roza', parent: 'gorshki-myagkie-formovannye', title: 'Горшки мягкие - высокие (РОЗА)', short: 'Высокие (РОЗА)' },
+  { slug: 'gorshki-litye-tverdye', short: 'Горшки литые', title: 'Горшки литые (твердые)', description: 'Прочные литые горшки и контейнеры до 80 л для питомников и многократного использования' },
+  { slug: 'gorshki-litye-kvadratnye', parent: 'gorshki-litye-tverdye', title: 'Горшки литые - квадратные', short: 'Квадратные' },
+  { slug: 'litye-litye-kruglye-standartnye', parent: 'gorshki-litye-tverdye', title: 'Горшки литые - круглые (стандартные)', short: 'Круглые (стандартные)' },
+  { slug: 'gorshki-litye-kvadratno-kruglye', parent: 'gorshki-litye-tverdye', title: 'Горшки литые - квадратно-круглые', short: 'Квадратно-круглые' },
+  { slug: 'gorshki-litye-vysokie-roza', parent: 'gorshki-litye-tverdye', title: 'Горшки литые - высокие (РОЗА)', short: 'Высокие (РОЗА)' },
+  { slug: 'kashpo', short: 'Кашпо', title: 'Кашпо, декоративные горшки', description: 'Кашпо для цветов и рассады: мягкие формованные и твёрдые литые, усы для подвеса' },
+  { slug: 'dekorativnye-kashpo', parent: 'kashpo', title: 'Декоративные кашпо', short: 'Декоративные кашпо' },
+  { slug: 'kashpo-myagkie-formovannye', parent: 'kashpo', title: 'Кашпо мягкие (формованные)', short: 'Мягкие (формованные)' },
+  { slug: 'kashpo-tverdye-litye', parent: 'kashpo', title: 'Кашпо твердые (литые)', short: 'Твёрдые (литые)' },
+  { slug: 'kassety-dlya-rassady-transportnye-ramki-poddony', short: 'Кассеты и поддоны', title: 'Кассеты для рассады, транспортные рамки, поддоны, минипарники', description: 'Кассеты для рассады и транспортные рамки под ручную и механизированную посадку' },
+  { slug: 'miniparniki-formovannye', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Минипарники формованные', short: 'Минипарники формованные' },
+  { slug: 'kassety-i-poddony-formovannye', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Кассеты и поддоны - формованные', short: 'Кассеты и поддоны формованные' },
+  { slug: 'kassety-dlya-rassady-litye', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Кассеты для рассады - литые', short: 'Кассеты литые' },
+  { slug: 'transportnye-kassety-ramki-formovannye', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Транспортные кассеты (рамки) - формованные', short: 'Транспортные рамки формованные' },
+  { slug: 'transportnye-kassety-ramki-litye', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Транспортные кассеты (рамки) - литые', short: 'Транспортные рамки литые' },
+  { slug: 'kassety-invitro', parent: 'kassety-dlya-rassady-transportnye-ramki-poddony', title: 'Кассеты INVITRO', short: 'Кассеты INVITRO' },
+  { slug: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', short: 'Сопутствующие', title: 'Сопутствующие товары (осмокот, агроткань и т.п.)', description: 'Грунты, удобрения, агроткань и спанбонд, чтобы собрать комплект в одном заказе' },
+  { slug: 'agrotkan', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Агроткань', short: 'Агроткань' },
+  { slug: 'bambukovye-opory', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Бамбуковые опоры', short: 'Бамбуковые опоры' },
+  { slug: 'grunt', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Грунт', short: 'Грунт' },
+  { slug: 'meshkovina', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Мешковина', short: 'Мешковина' },
+  { slug: 'oborudovanie', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Оборудование', short: 'Оборудование' },
+  { slug: 'pochvouluchshiteli-mulcha', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Почвоулучшители, мульча', short: 'Почвоулучшители, мульча' },
+  { slug: 'setka-dlya-komov', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Сетка для комов', short: 'Сетка для комов' },
+  { slug: 'setka-zatenyayushaya', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Сетка затеняющая', short: 'Сетка затеняющая' },
+  { slug: 'spanbond', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Спанбонд', short: 'Спанбонд' },
+  { slug: 'sredstva-zashity-rastenij-szr', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Средства защиты растений - СЗР', short: 'Средства защиты растений' },
+  { slug: 'sredstva-individualnoj-zashity', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Средства индивидуальной защиты', short: 'Средства индивидуальной защиты' },
+  { slug: 'sumki-dlya-rastenij', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Сумки для растений', short: 'Сумки для растений' },
+  { slug: 'tovary-dlya-podvyazki', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Товары для подвязки', short: 'Товары для подвязки' },
+  { slug: 'udobreniya', parent: 'soputstvuyushie-tovary-osmokot-agrotkan-i-tp', title: 'Удобрения', short: 'Удобрения' },
+  { slug: '06-soputstvuyushie-tovary-pod-zakaz', short: 'Под заказ', title: 'Сопутствующие товары (под заказ)' },
+  { slug: 'soputka-prochaya-pod-zakaz', parent: '06-soputstvuyushie-tovary-pod-zakaz', title: 'Сопутка прочая (под заказ)', short: 'Сопутка прочая (под заказ)' },
+  { slug: 'hozyajstvennye-tovary', short: 'Хозяйственные товары', title: 'Хозяйственные товары, специзделия, ящики для грибов' },
+  { slug: 'dekorativnye-gorshki-dlya-cvetov', short: 'Декоративные горшки', title: 'Декоративные горшки для цветов' },
+  { slug: 'sadovye-kashpo-balkonnye-yashiki', parent: 'dekorativnye-gorshki-dlya-cvetov', title: 'Садовые кашпо, балконные ящики', short: 'Садовые кашпо, балконные ящики' },
+  { slug: 'ulichnye-dekorativnye-vazony-dlya-cvetov', parent: 'dekorativnye-gorshki-dlya-cvetov', title: 'Уличные декоративные вазоны для цветов', short: 'Уличные вазоны' },
 ]
+const TREE_SLUGS = new Set(AMINA_TREE.map((c) => c.slug))
+
+/** Раздел Amina по ссылке товара на aminaplast.ru: последний известный сегмент пути. */
+function aminaCategory(sp) {
+  const path = sp.src.split(/aminaplast\.ru\//)[1] ?? ''
+  const segs = path.split('?')[0].split('/').filter(Boolean)
+  const known = segs.filter((x) => TREE_SLUGS.has(x))
+  if (known.length) return known[known.length - 1]
+  // Две позиции на старых адресах вида index.php?route=product — по типу из калькулятора
+  return { udobreniya: 'udobreniya', grunt: 'grunt', agrotkan: 'agrotkan' }[sp.cat] ?? null
+}
 
 // ---------- Картинки ----------
 fs.rmSync(IMG_DIR, { recursive: true, force: true })
@@ -178,11 +225,14 @@ for (const sp of SRC.products) {
   const by = isIC35 ? 10.8 : demoPriceBy(sp)
   const minOrder = MIN_ORDER[sp.cat] ?? 1
   const img = sp.img ? await productImage(sp.img) : null
+  const cat = aminaCategory(sp)
+  if (!cat) throw new Error(`Нет раздела Amina для ${sp.name}: ${sp.src}`)
   products.push({
     slug: slugOf(sp.name),
     name: sp.name,
     sku: sp.code || null,
-    cat: sp.cat,
+    cat,
+    kind: sp.cat,
     img: img ? img.id : null,
     studio: Boolean(sp.img && sp.img.endsWith('.png')),
     price: by == null ? null : { by, ru: isIC35 ? 268.4 : round2(by * RU_K), kz: isIC35 ? 2281 : Math.round(by * KZ_K) },
@@ -200,17 +250,21 @@ for (const sp of SRC.products) {
 
 // Ходовые позиции и первый экран
 const studio = products.filter((p) => p.studio)
-const pick = (cat, k) => studio.filter((x) => x.cat === cat).slice(0, k)
+const pick = (kind, k) => studio.filter((x) => x.kind === kind && !x.cat.startsWith('kashpo')).slice(0, k)
 const featured = [...pick('gorshki-litye', 3), ...pick('gorshki-myagkie', 3), ...pick('kassety', 2)].map((p) => p.slug)
 const ic35 = products.find((p) => p.sku === 'IC-35b')
-const heroSoft = studio.find((x) => x.cat === 'gorshki-myagkie' && x.sku === 'FP-11') ?? pick('gorshki-myagkie', 1)[0]
+const heroSoft = studio.find((x) => x.kind === 'gorshki-myagkie' && x.sku === 'FP-11') ?? pick('gorshki-myagkie', 1)[0]
 const heroCas = pick('kassety', 1)[0]
 const hero = [ic35, heroSoft, heroCas].map((p) => p.slug)
 
-// Обложки категорий
-const categories = CATEGORIES.map((c) => {
-  const cover = c.slug === 'gorshki' ? ic35 : studio.find((x) => x.cat === c.slug) ?? studio.find((x) => CATEGORIES.some((k) => k.parent === c.slug && k.slug === x.cat))
-  return { ...c, parent: c.parent ?? null, image: cover?.img ?? null }
+// Дерево: только разделы, в которых есть товары демо, и их родители. Порядок — как в меню Amina.
+const used = new Set(products.map((p) => p.cat))
+for (const c of AMINA_TREE) if (c.parent && used.has(c.slug)) used.add(c.parent)
+const subtree = (slug) => [slug, ...AMINA_TREE.filter((c) => c.parent === slug).map((c) => c.slug)]
+const categories = AMINA_TREE.filter((c) => used.has(c.slug)).map((c, i) => {
+  const inside = new Set(subtree(c.slug))
+  const cover = c.slug === 'gorshki-litye-tverdye' ? ic35 : studio.find((x) => inside.has(x.cat))
+  return { slug: c.slug, title: c.title, short: c.short ?? c.title, parent: c.parent ?? null, sort: i, description: c.description ?? '', image: cover?.img ?? null }
 })
 
 // Калькулятор: товары по умолчанию
@@ -223,6 +277,7 @@ const fastener = find((x) => x.cat === 'krepezh' && num(x.raw.upak_sht) === 100)
 
 const data = {
   categories,
+  aminaTree: AMINA_TREE,
   products,
   banners,
   featured,

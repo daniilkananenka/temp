@@ -47,7 +47,7 @@ export default async function ProductPage({ params }: Props) {
 
       <div className="pdp">
         <div className="gallery-main">
-          <ProductImage img={p.img} alt={p.name} cat={p.cat} sizes="(max-width: 1100px) 92vw, 600px" eager />
+          <ProductImage img={p.img} alt={p.name} cat={p.kind} sizes="(max-width: 1100px) 92vw, 600px" eager />
         </div>
 
         <div className="pdp-info">

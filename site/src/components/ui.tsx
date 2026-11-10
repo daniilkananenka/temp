@@ -44,6 +44,8 @@ const KIND_BY_CATEGORY: Record<string, string> = {
   udobreniya: 'granules',
   agrotkan: 'roll',
   krepezh: 'pin',
+  'kassety-dlya-rassady-transportnye-ramki-poddony': 'cassette',
+  'soputstvuyushie-tovary-osmokot-agrotkan-i-tp': 'bag',
 }
 
 /** Фото товара: WebP нужного размера через srcset; без фото — честная заглушка по типу товара. */

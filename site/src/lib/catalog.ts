@@ -28,7 +28,10 @@ export type Product = {
   slug: string
   name: string
   sku: string | null
+  /** Раздел каталога Amina (слаг как на текущих сайтах) */
   cat: string
+  /** Тип товара для калькулятора и заглушки фото */
+  kind: string
   img: string | null
   studio: boolean
   price: Prices | null
@@ -43,7 +46,8 @@ export type Product = {
   src: string
 }
 
-export type Category = { slug: string; title: string; parent: string | null; sort: number; description: string; image: string | null }
+export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null }
+export type TreeNode = { slug: string; title: string; parent?: string }
 
 /** Компактная запись для клиента: поиск, корзина, быстрый заказ, кабинет. */
 export type IndexItem = {
@@ -61,6 +65,7 @@ export type IndexItem = {
 
 type Raw = {
   categories: Category[]
+  aminaTree: TreeNode[]
   products: Product[]
   banners: { id: string; title: string; link: string }[]
   featured: string[]
@@ -85,6 +90,9 @@ const data = raw as unknown as Raw
 
 export const categories = [...data.categories].sort((a, b) => a.sort - b.sort)
 export const products = data.products
+/** Полное дерево каталога Amina, включая разделы без товаров в демо (для проверки) */
+export const aminaTree = data.aminaTree
+export const productsOfKind = (kind: string) => products.filter((p) => p.kind === kind)
 export const banners = data.banners
 export const calculatorDefaults = data.calculator
 
@@ -115,7 +123,7 @@ export const toIndex = (p: Product): IndexItem => ({
   s: p.slug,
   n: p.name,
   k: p.sku,
-  c: p.cat,
+  c: p.kind,
   i: p.img,
   p: p.price,
   u: p.unit,
@@ -133,7 +141,7 @@ export const toCard = (p: Product): CardItem => ({
   slug: p.slug,
   name: p.name,
   sku: p.sku,
-  cat: p.cat,
+  cat: p.kind,
   img: p.img,
   price: p.price,
   unit: p.unit,

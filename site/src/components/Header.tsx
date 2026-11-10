@@ -53,15 +53,12 @@ export function Header() {
               <Icon name="grid" size={14} /> Каталог
             </Link>
             {topCategories.map((c) => (
-              <Link key={c.slug} href={`/catalog/${c.slug}`} prefetch={false}>
-                {c.title}
+              <Link key={c.slug} className="nav-cat" href={`/catalog/${c.slug}`} prefetch={false}>
+                {c.short}
               </Link>
             ))}
             <Link href="/calculator" prefetch={false}>
               Калькулятор
-            </Link>
-            <Link href="/info/delivery" prefetch={false}>
-              Доставка и оплата
             </Link>
           </div>
           <div className="nav-side">

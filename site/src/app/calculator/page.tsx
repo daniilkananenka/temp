@@ -3,7 +3,7 @@ import Link from 'next/link'
 import React from 'react'
 import { Calculator } from '@/components/Calculator'
 import type { CalcItem } from '@/lib/calc'
-import { calculatorDefaults as d, productsIn, type Product } from '@/lib/catalog'
+import { calculatorDefaults as d, productsOfKind, type Product } from '@/lib/catalog'
 
 export const metadata: Metadata = {
   title: 'Калькулятор питомниковода',
@@ -20,7 +20,7 @@ const toItem = (p: Product): CalcItem => ({
   minOrder: p.minOrder,
   ...p.tech,
 })
-const load = (slug: string) => productsIn(slug).map(toItem).sort((a, b) => a.name.localeCompare(b.name, 'ru'))
+const load = (kind: string) => productsOfKind(kind).map(toItem).sort((a, b) => a.name.localeCompare(b.name, 'ru'))
 const byVolume = (a: CalcItem, b: CalcItem) => (a.volume ?? 0) - (b.volume ?? 0)
 
 export default function CalculatorPage() {

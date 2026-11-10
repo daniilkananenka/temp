@@ -38,7 +38,7 @@ export function Footer() {
           <h2 className="fh">Каталог</h2>
           {topCategories.map((c) => (
             <Link key={c.slug} href={`/catalog/${c.slug}`} prefetch={false}>
-              {c.title}
+              {c.short}
             </Link>
           ))}
           <Link href="/calculator" prefetch={false}>Калькулятор питомниковода</Link>
