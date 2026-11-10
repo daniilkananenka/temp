@@ -19,7 +19,7 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="wrap header-main">
-        <Link className="logo" href="/" aria-label="Amina — на главную">
+        <Link className="logo" href="/" aria-label="На главную Amina">
           <LogoMark size={36} />
           <span className="logo-text">
             <b>AMINA</b>

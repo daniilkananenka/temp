@@ -170,7 +170,7 @@ function Doc() {
         <div className="doc-sheet">
           <h1>Акт сверки взаимных расчётов</h1>
           <p className="small">
-            за период {date(from)} — {date(Date.now())} между {r.legalEntity} и <Requisites c={c} />
+            за период с {date(from)} по {date(Date.now())} между {r.legalEntity} и <Requisites c={c} />
             {c.contract ? ` по договору ${c.contract}` : ''}
           </p>
           <div className="doc-scroll">

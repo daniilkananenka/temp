@@ -199,7 +199,7 @@ export default function CheckoutPage() {
                           id="naddr"
                           value={newAddress}
                           onChange={(e) => (setNewAddress(e.target.value), setAddrError(false))}
-                          placeholder="Город, улица, дом; для ТК — город терминала"
+                          placeholder="Город, улица, дом; для ТК укажите город терминала"
                           aria-invalid={addrError || undefined}
                           aria-describedby={addrError ? 'naddr-err' : undefined}
                         />

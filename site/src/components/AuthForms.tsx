@@ -99,7 +99,7 @@ export function RegisterForm() {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
           const pass = String(f.get('pass'))
-          if (pass.length < 6) return setError('Пароль — не короче 6 символов')
+          if (pass.length < 6) return setError('Пароль должен быть не короче 6 символов')
           setJustCreated(true)
           const err = register({ email: String(f.get('email')), pass, name: String(f.get('name')), phone: String(f.get('phone')), position: String(f.get('position') ?? '') })
           if (err) {

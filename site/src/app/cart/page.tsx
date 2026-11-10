@@ -27,7 +27,7 @@ export default function CartPage() {
   useEffect(() => {
     if (!idx) return
     const n = pruneCart(idx)
-    if (n) toast({ text: n === 1 ? 'Одной позиции больше нет в каталоге — убрали её из корзины' : `${n} позиций больше нет в каталоге — убрали их из корзины`, key: 'cart-pruned', duration: 6000 })
+    if (n) toast({ text: n === 1 ? 'Убрали из корзины позицию, которой больше нет в каталоге' : `Убрали из корзины позиции, которых больше нет в каталоге: ${n}`, key: 'cart-pruned', duration: 6000 })
   }, [idx])
 
   const rows = useMemo(() => {

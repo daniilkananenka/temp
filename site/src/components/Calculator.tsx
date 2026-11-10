@@ -216,7 +216,7 @@ export function Calculator(props: Props) {
               <Num id="c-share" label="Доля площадки под тарой" value={share} onChange={setShare} step={0.05} hint="С учётом проходов, обычно 0,7–0,8" />
               {tara === 'pot' && (
                 <>
-                  <Num id="c-step" label="Шаг расстановки, см" value={step} onChange={setStep} step={0.5} hint="По умолчанию — диаметр + 2 см" />
+                  <Num id="c-step" label="Шаг расстановки, см" value={step} onChange={setStep} step={0.5} hint="По умолчанию: диаметр + 2 см" />
                   <div className="field full">
                     <span className="label">Расстановка</span>
                     <div className="seg" role="group" aria-label="Расстановка">
@@ -296,7 +296,7 @@ export function Calculator(props: Props) {
         <div className="rbody">
           {!res ? (
             <p className="small muted" style={{ paddingTop: 16 }}>
-              Укажите тару, площадь или количество и шаг расстановки — список позиций появится здесь.
+              Укажите тару, площадь или количество и шаг расстановки, и здесь появится список позиций.
             </p>
           ) : (
             <>
@@ -315,7 +315,7 @@ export function Calculator(props: Props) {
                 <span>Ориентировочно{missing ? '*' : ''}</span>
                 <b>{formatMoney(total, region)}</b>
               </div>
-              {missing && <p className="tiny dim">* часть позиций без цены — рассчитает менеджер.</p>}
+              {missing && <p className="tiny dim">* Часть позиций пока без цены, их рассчитает менеджер.</p>}
               <p className="tiny dim" style={{ margin: '8px 0 14px' }}>
                 {props.disclaimer}
               </p>
@@ -337,14 +337,16 @@ export function Calculator(props: Props) {
                 </button>
                 {/* Тело всегда в DOM: высота плавно раскрывается через grid-template-rows; в закрытом виде inert — без фокуса и для скринридеров скрыто */}
                 <div className="disclosure-wrap" id="calc-send" inert={!showForm}>
-                  <div className="disclosure-body">
-                    <RequestForm
-                      kind="calculator"
-                      subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
-                      items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
-                      messageLabel="Что ещё важно: сроки, адрес доставки"
-                      submitLabel="Отправить расчёт менеджеру"
-                    />
+                  <div className="disclosure-clip">
+                    <div className="disclosure-body">
+                      <RequestForm
+                        kind="calculator"
+                        subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
+                        items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
+                        messageLabel="Что ещё важно: сроки, адрес доставки"
+                        submitLabel="Отправить расчёт менеджеру"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

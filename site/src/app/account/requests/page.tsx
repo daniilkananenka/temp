@@ -38,7 +38,7 @@ export default function RequestsPage() {
                   {r.items.map((i) => (
                     <li key={i.s}>
                       {i.name}
-                      {i.qty ? ` — ${fmtQty(i.qty)} ${i.unit}` : ''}
+                      {i.qty ? `, ${fmtQty(i.qty)} ${i.unit}` : ''}
                       {i.note ? ` (${i.note})` : ''}
                     </li>
                   ))}

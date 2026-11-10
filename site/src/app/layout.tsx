@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Mono, IBM_Plex_Sans, Manrope } from 'next/font/google'
 import React from 'react'
 import { DialogHost } from '@/components/ConfirmDialog'
+import { DisclosureHelper } from '@/components/DisclosureHelper'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { TabBar } from '@/components/TabBar'
@@ -16,7 +17,7 @@ const mono = IBM_Plex_Mono({ subsets: ['latin', 'cyrillic'], weight: ['500'], va
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://amina.by'),
-  title: { default: 'Amina — тара для рассады и питомников оптом', template: '%s — Amina' },
+  title: { default: 'Amina: тара для рассады и питомников оптом', template: '%s · Amina' },
   description: 'Производитель пластиковых горшков, кассет для рассады и кашпо в Гродно. Опт для хозяйств и питомников: кабинет с юрлицами, отсрочка платежа, склады в Беларуси, России и Казахстане.',
   openGraph: { siteName: 'Amina', locale: 'ru_RU', type: 'website' },
   robots: { index: false, follow: false }, // демо не индексируем
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <TabBar />
         <DialogHost />
         <Toaster />
+        <DisclosureHelper />
       </body>
     </html>
   )

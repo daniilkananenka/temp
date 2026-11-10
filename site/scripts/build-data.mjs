@@ -250,7 +250,8 @@ for (const ap of AM.products) {
   const sp = seedByUrl.get(last(ap.url)) ?? (ap.sku ? seedBySku.get(norm(ap.sku)) : undefined)
   if (sp) matched++
   const kind = kindOf(ap.cat, ap.name)
-  const img = ap.imageFile ? await productImage(ap.imageFile) : null
+  // У amina.by товары без фото отдают общую картинку no_image — её не берём, на сайте будет своя заглушка по типу товара
+  const img = ap.imageFile && !/no_image/i.test(ap.image ?? ap.imageFile) ? await productImage(ap.imageFile) : null
   const by = ap.price
   const pallet = fnum(Object.fromEntries(ap.attrs)['Кол-во на паллете, шт.'])
   let slug = last(ap.url)

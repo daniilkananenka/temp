@@ -64,7 +64,7 @@ function CompanyView() {
 
       {params.get('created') === '1' && c.status === 'checking' && (
         <div className="alert alert-ok">
-          <b>Юрлицо добавлено.</b> Менеджер {c.manager.name} проверит реквизиты (в демо — через несколько секунд). Заказ можно оформить уже сейчас:{' '}
+          <b>Юрлицо добавлено.</b> Менеджер {c.manager.name} проверит реквизиты (в демо через несколько секунд). Заказ можно оформить уже сейчас:{' '}
           <Link className="link" href="/catalog">
             перейти в каталог →
           </Link>
@@ -90,14 +90,14 @@ function CompanyView() {
               {c.discount > 0 && <span className="muted"> · скидка {c.discount}%</span>}
             </p>
             <LimitBar fin={f} region={c.country} />
-            {f.overdue > 0 && <div className="alert alert-bad small">Просрочено {money(f.overdue, c.country)} — пока долг не погашен, новые заказы с отсрочкой уходят на согласование</div>}
+            {f.overdue > 0 && <div className="alert alert-bad small">Есть просрочка {money(f.overdue, c.country)}. Пока она не погашена, новые заказы с отсрочкой уходят на согласование</div>}
           </>
         ) : (
           <>
             <p>Предоплата по счёту: менеджер выставляет счёт, отгрузка после оплаты</p>
             {c.termsRequest?.status === 'sent' ? (
               <div className="alert alert-info small">
-                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit, c.country)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо — ответ через ~20 с)
+                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit, c.country)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо ответ придёт через ~20 с)
               </div>
             ) : askTerms ? (
               <form

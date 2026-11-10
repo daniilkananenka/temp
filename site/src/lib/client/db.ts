@@ -110,7 +110,7 @@ export function updateCompany(id: string, patch: Partial<Company>) {
 
 export function removeCompany(id: string): string | null {
   const s = db.get()
-  if (s.orders.some((o) => o.companyId === id)) return 'По юрлицу есть заказы — его нельзя удалить, только перестать использовать'
+  if (s.orders.some((o) => o.companyId === id)) return 'По юрлицу есть заказы, поэтому удалить его нельзя. Его можно просто не выбирать при оформлении'
   db.set({ ...s, companies: s.companies.filter((c) => c.id !== id) })
   return null
 }

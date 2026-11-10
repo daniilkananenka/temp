@@ -149,7 +149,7 @@ function OrderView() {
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => {
-                    const fail = () => toast({ text: 'Не удалось скопировать — реквизиты есть в счёте на оплату', tone: 'error', key: 'copy' })
+                    const fail = () => toast({ text: 'Не удалось скопировать. Реквизиты есть в счёте на оплату', tone: 'error', key: 'copy' })
                     if (!navigator.clipboard) return fail()
                     navigator.clipboard.writeText(payText).then(() => toast({ text: 'Реквизиты для оплаты скопированы', key: 'copy' }), fail)
                   }}
