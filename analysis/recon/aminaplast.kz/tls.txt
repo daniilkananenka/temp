@@ -1,0 +1,6 @@
+issuer=C=US, O=Let's Encrypt, CN=YR2
+subject=CN=aminaplast.kz
+notBefore=Nov  2 11:23:56 2026 GMT
+notAfter=Jan 31 11:23:55 2027 GMT
+X509v3 Subject Alternative Name: 
+    DNS:aminaplast.kz, DNS:webmail.aminaplast.kz, DNS:www.aminaplast.kz

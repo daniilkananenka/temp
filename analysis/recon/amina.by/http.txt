@@ -1,0 +1,8 @@
+### amina.by
+http://amina.by/ -> 200 
+http://www.amina.by/ -> 301 https://amina.by/
+https://www.amina.by/ -> 301 https://amina.by/
+-- security headers on https://amina.by/
+(нет ни одного)
+-- 404 page
+404

@@ -1,0 +1,45 @@
+Whois Server for the .kz and .xn--80ao21a top level domains.
+This server is maintained by the KazNIC, the ccTLD manager for the Republic of Kazakhstan.
+
+Domain Name............: aminaplast.kz
+
+Registrant
+Name...................: Pavel Movshovich
+Organization Name......: LLC PND-Grupp
+Street Address.........: Bez ulicy, D. 16
+City...................: D. Novaya Gozha
+State..................: Grodnenskaya Obl
+Postal Code............: 231741
+Country................: BY
+Phone Number...........: +375.295421258
+Fax Number.............: +375.295421258
+Email Address..........: info@aminaplast.ru
+
+Administrative Contact
+Name...................: Pavel Movshovich
+Organization Name......: LLC PND-Grupp
+Street Address.........: Bez ulicy, D. 16
+City...................: D. Novaya Gozha
+State..................: Grodnenskaya Obl
+Postal Code............: 231741
+Country................: BY
+Phone Number...........: +375.295421258
+Fax Number.............: +375.295421258
+Email Address..........: info@aminaplast.ru
+
+Name Server list
+
+Name Server............: nsb1.goodhost.kz
+IP Address.............: 178.89.187.101
+
+Name Server............: nsb2.goodhost.kz
+IP Address.............: 185.234.114.77
+
+Domain created.........: 2023-05-19 13:34:49 (GMT+0:00)
+Last modified..........: 2023-05-22 09:12:57 (GMT+0:00)
+Expiration date........: 2027-05-19 13:34:49 (GMT+0:00)
+
+Domain status..........: ok - Normal state.
+
+Registrar created......: WEBNAMES
+Current Registrar......: WEBNAMES

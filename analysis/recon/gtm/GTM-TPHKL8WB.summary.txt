@@ -1,0 +1,9 @@
+container gtm/GTM-TPHKL8WB.js version 16
+GA4 ids: ['G-QSPY2JWHKQ']
+TAG __googtag event=None  WHEN {__e} _eq 'gtm.js'
+TAG __lcl event=None  WHEN {__e} _eq 'gtm.js'
+TAG __cl event=None  WHEN {__e} _eq 'gtm.js'
+TAG __gaawe event=phone  WHEN {__v:gtm.elementUrl} _cn 'tel:' AND {__e} _eq 'gtm.linkClick' AND {__v:gtm.triggers} _re '(^$|((^|,)174718771_5($|,)))'
+TAG __gaawe event=form_send  WHEN {__v:gtm.elementId} _cn 'popup-checkout-button' AND {__aev} _cn 'Заказать' AND {__e} _eq 'gtm.click'
+TAG __gaawe event=checkout_success  WHEN {__e} _eq 'gtm.js' AND {__u} _cn 'checkout/success'
+TAG __gaawe event=Verbox_User_gave_contacts_before_chat  WHEN {__e} _cn 'Verbox_User_gave_contacts_before_chat' AND {__e} _eq 'Verbox_User_gave_contacts_before_chat'

@@ -1,0 +1,8 @@
+### aminaplast.kz
+http://aminaplast.kz/ -> 301 https://aminaplast.kz/
+http://www.aminaplast.kz/ -> 301 https://aminaplast.kz/
+https://www.aminaplast.kz/ -> 301 https://aminaplast.kz/
+-- security headers on https://aminaplast.kz/
+(нет ни одного)
+-- 404 page
+404

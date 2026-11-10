@@ -1,0 +1,11 @@
+HTTP/1.1 200 OK
+Server: nginx
+Date: Thu, 05 Nov 2026 18:56:25 GMT
+Content-Type: text/html; charset=utf-8
+X-Powered-By: PHP/7.4.33
+Set-Cookie: OCSESSID=d382980c130b47502ee666694e; path=/
+Set-Cookie: language=ru-ru; Max-Age=2592000; path=/; domain=amina.by
+Set-Cookie: currency=BYN; Max-Age=2592000; path=/; domain=amina.by
+Proxy-Connection: keep-alive
+Content-Length: 149095
+

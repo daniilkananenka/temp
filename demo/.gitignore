@@ -1,0 +1,12 @@
+/node_modules
+/.next
+/media
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+*.log
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo

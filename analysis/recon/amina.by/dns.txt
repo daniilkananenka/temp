@@ -1,0 +1,10 @@
+### amina.by
+-- A: 93.84.119.240 
+-- www: 93.84.119.240 
+-- NS: ns2.domain.by. ns1.domain.by. 
+-- MX: 0 mail.amina.by. 
+-- TXT:
+-- DMARC: 
+-- DKIM selector 'dkim': "v=DKIM1; k=rsa; s=email; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxHIvTGFwlFUGw/PWjK...
+-- DKIM selector 'us': "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCpIsD9ubAhqaDSfEEeUbeMQyCNOr1+mv1...
+-- PTR site IP: s5.domain.by. 

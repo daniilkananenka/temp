@@ -1,0 +1,5 @@
+### aminaplast.kz (DoH cloudflare-dns.com, 2026-11-05)
+TXT: "v=spf1 +a +mx +a:pkz50.goodhost.kz -all"
+DMARC: "v=DMARC1; p=quarantine; adkim=s; aspf=s"
+MX: 10 mail.aminaplast.kz.
+DKIM default: "v=DKIM1; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDcRzLmYvvPimqQ8ES9vMt3xOFDTogw...

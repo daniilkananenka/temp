@@ -1,0 +1,8 @@
+### aminaplast.ru
+-- A: 45.130.41.24 
+-- www: 45.130.41.24 
+-- NS: ns1.beget.pro. ns2.beget.com. ns2.beget.ru. ns1.beget.com. ns1.beget.ru. ns2.beget.pro. 
+-- MX: 20 mx2.beget.com. 10 mx1.beget.com. 
+-- TXT:
+-- DMARC: 
+-- PTR site IP: 

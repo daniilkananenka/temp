@@ -1,0 +1,4 @@
+### aminaplast.ru (DoH cloudflare-dns.com, 2026-11-05)
+TXT: "v=spf1 include:beget.com include:_spf.dashasender.ru ~all" | "google-site-verification=f05Yt9IQJNh226WSr-feafCOG52w3oG_rGIWitQ_As4" | "mailruverify28122021"
+DMARC: —
+MX: 20 mx2.beget.com. | 10 mx1.beget.com.

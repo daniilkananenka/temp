@@ -1,0 +1,22 @@
+% TCI Whois Service. Terms of use:
+% https://tcinet.ru/documents/whois_ru_rf.pdf (in Russian)
+% https://tcinet.ru/documents/whois_su.pdf (in Russian)
+
+domain:        AMINAPLAST.RU
+nserver:       ns1.beget.com.
+nserver:       ns1.beget.pro.
+nserver:       ns1.beget.ru.
+nserver:       ns2.beget.com.
+nserver:       ns2.beget.pro.
+nserver:       ns2.beget.ru.
+state:         REGISTERED, DELEGATED, UNVERIFIED
+person:        Private Person
+registrar:     BEGET-RU
+admin-contact: https://beget.com/ru/domains/contact
+created:       2015-12-19T10:26:08Z
+paid-till:     2026-12-19T10:26:08Z
+free-date:     2027-01-19
+source:        TCI
+
+Last updated on 2026-11-05T18:53:01Z
+

@@ -1,0 +1,6 @@
+### amina.by (DoH cloudflare-dns.com, 2026-11-05)
+TXT: "v=spf1 include:spf.unisender.com ip6:2a02:2208:1:5:1:5:1:1 ip4:93.84.119.240 ip6:2a02:2208:1:5:1:5:1:1 a mx ~all" | "google-site-verification=TV_0V5thkgvYNqGdcSe1KdYF_T_LuDAwYrP-WV5uxd8"
+DMARC: —
+MX: 0 mail.amina.by.
+DKIM dkim: "v=DKIM1; k=rsa; s=email; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxHIvTGFw...
+DKIM us: "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCpIsD9ubAhqaDSfEEeUbeMQ...

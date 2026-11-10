@@ -1,0 +1,17 @@
+Domain name: amina.by
+Registrar: Open Contact, Ltd
+Org: ООО "ПНД-Групп"
+Country: BY
+Address: 231741, Гродненский, д. Новая Гожа, нет, 16, нет
+Registration or other identification number: 590777499
+Phone: +375152610882
+Email: it@amina.by
+Name Server: ns1.domain.by
+Name Server: ns2.domain.by
+Update Date: 2026-07-15
+Creation Date: 2010-08-18
+Expiration Date: 2027-08-25
+
+-------------------------------------------
+Service provided by Belarusian Cloud Technologies LLC
+

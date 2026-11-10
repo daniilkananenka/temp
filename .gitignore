@@ -1,0 +1,27 @@
+# Зависимости и сборка
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Локальные данные и секреты
+.env
+.env.local
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+site/media/
+
+# Записи созвонов — тяжёлые, расшифровки лежат в analysis/transcripts
+analysis/source/recordings/
+*.aac
+*.aac.zip
+
+# Отчёты бенчмарков (генерируются скриптом)
+site/benchmarks/raw/
+
+# Мусор
+.DS_Store
+*.log

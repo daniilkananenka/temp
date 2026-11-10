@@ -1,0 +1,106 @@
+import React from 'react'
+
+const P: Record<string, React.ReactNode> = {
+  search: <path d="M11 11l4 4M7 12.5A5.5 5.5 0 1 0 7 1.5a5.5 5.5 0 0 0 0 11z" />,
+  cart: (
+    <>
+      <path d="M1.5 1.5h2l1.6 9.2a1 1 0 0 0 1 .8h7a1 1 0 0 0 1-.8l1.3-6.2H4.2" />
+      <circle cx="7" cy="14.6" r="1.1" />
+      <circle cx="13.2" cy="14.6" r="1.1" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="8" cy="5.2" r="3" />
+      <path d="M2 15c0-3.3 2.7-5.2 6-5.2s6 1.9 6 5.2" />
+    </>
+  ),
+  calc: (
+    <>
+      <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
+      <path d="M5 5h6M5 8h2M9 8h2M5 11h2M9 11h2" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M1.5 3.5h9v7h-9zM10.5 6h3l1.5 2v2.5h-4.5" />
+      <circle cx="4" cy="12" r="1.4" />
+      <circle cx="12" cy="12" r="1.4" />
+    </>
+  ),
+  shield: <path d="M8 1.5l5.5 2v4c0 4-3 6.5-5.5 7.5C5.5 14 2.5 11.5 2.5 7.5v-4zM5.6 8l1.6 1.6L10.5 6" />,
+  check: <path d="M3 8.5l3.2 3.2L13 4.5" />,
+  chev: <path d="M6 3l5 5-5 5" />,
+  phone: <path d="M3.2 1.8h2.5l1.2 3-1.6 1.1a8 8 0 0 0 4.8 4.8l1.1-1.6 3 1.2v2.5a1.4 1.4 0 0 1-1.5 1.4A12.6 12.6 0 0 1 1.8 3.3a1.4 1.4 0 0 1 1.4-1.5z" />,
+  doc: <path d="M4 1.5h5l3 3v10H4zM9 1.5v3h3M6 8h4M6 11h4" />,
+  bolt: <path d="M9 1.5L3 9h4l-1 5.5L13 7H9z" />,
+  factory: <path d="M1.5 14.5v-7l4 2.5V7.5l4 2.5V7.5l4 2.5v4.5zM1.5 14.5h13" />,
+  grid: <path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z" />,
+  pin: (
+    <>
+      <path d="M8 1.5c2.5 0 4.5 2 4.5 4.5 0 3.5-4.5 8.5-4.5 8.5S3.5 9.5 3.5 6A4.5 4.5 0 0 1 8 1.5z" />
+      <circle cx="8" cy="6" r="1.6" />
+    </>
+  ),
+  box: <path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7" />,
+  mail: <path d="M1.5 3.5h13v9h-13zM1.5 4l6.5 5 6.5-5" />,
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="6.5" />
+      <path d="M8 4.5V8l2.5 1.5" />
+    </>
+  ),
+  logout: <path d="M6 2.5H2.5v11H6M10.5 5L13.5 8l-3 3M13.5 8H6" />,
+  filter: <path d="M2 3h12M4.5 8h7M7 13h2" />,
+  close: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
+  repeat: <path d="M2.5 6.5A5.5 5.5 0 0 1 13 5M13.5 9.5A5.5 5.5 0 0 1 3 11M13 1.5V5H9.5M3 14.5V11h3.5" />,
+}
+
+export function Icon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      {P[name]}
+    </svg>
+  )
+}
+
+export function LogoMark({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="var(--green)" />
+      <path d="M9 13h14l-1.6 10.4a2 2 0 0 1-2 1.6h-6.8a2 2 0 0 1-2-1.6z" fill="#e9f5ee" />
+      <path d="M16 13c0-3 1.6-5 4.4-5.6C20.2 10.4 18.6 12.4 16 13zm0 0c0-2.2-1.2-3.8-3.4-4.3.2 2.3 1.4 3.8 3.4 4.3z" fill="#7fd0a0" />
+    </svg>
+  )
+}
+
+/** Линейные пиктограммы для заглушек фото по типу товара. */
+const KIND: Record<string, React.ReactNode> = {
+  pot: <path d="M14 22h36l-4 30a4 4 0 0 1-4 3.5H22a4 4 0 0 1-4-3.5zM10 16h44v6H10z" />,
+  cassette: <path d="M8 18h48v28H8zM8 32h48M20 18v28M32 18v28M44 18v28" />,
+  bag: <path d="M18 14h28l4 8v30a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V22zM14 22h36M24 34c4 6 12 6 16 0" />,
+  granules: (
+    <>
+      <path d="M20 12h24l2 6v34a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V18zM18 18h28" />
+      <circle cx="27" cy="34" r="2.5" />
+      <circle cx="36" cy="30" r="2.5" />
+      <circle cx="33" cy="41" r="2.5" />
+    </>
+  ),
+  roll: (
+    <>
+      <ellipse cx="18" cy="32" rx="8" ry="16" />
+      <path d="M18 16h30c4.4 0 8 7.2 8 16s-3.6 16-8 16H18" />
+      <ellipse cx="18" cy="32" rx="3" ry="6" />
+    </>
+  ),
+  pin: <path d="M14 18h36M32 18v34M24 18l8-8 8 8" />,
+}
+
+export function KindIcon({ kind }: { kind: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      {KIND[kind] ?? KIND.pot}
+    </svg>
+  )
+}

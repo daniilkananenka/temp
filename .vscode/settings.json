@@ -1,0 +1,23 @@
+{
+  // Не даём VS Code следить и индексировать тяжёлые артефакты сборки демо —
+  // именно они грузят редактор, когда Next.js компилирует проект.
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/media/**": true,
+    "**/*.db": true,
+    "**/*.db-journal": true,
+    "**/*.db-wal": true,
+    "**/*.db-shm": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/media": true,
+    "**/package-lock.json": true
+  },
+  "files.exclude": {
+    "**/.next": true
+  },
+  "typescript.tsserver.maxTsServerMemory": 3072
+}

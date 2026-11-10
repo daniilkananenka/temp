@@ -1,0 +1,8 @@
+### aminaplast.ru
+http://aminaplast.ru/ -> 301 https://aminaplast.ru/
+http://www.aminaplast.ru/ -> 301 https://www.aminaplast.ru/
+https://www.aminaplast.ru/ -> 301 https://aminaplast.ru/
+-- security headers on https://aminaplast.ru/
+(нет ни одного)
+-- 404 page
+404

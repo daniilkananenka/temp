@@ -1,0 +1,9 @@
+### aminaplast.kz
+-- A: 185.234.114.50 
+-- www: aminaplast.kz. 185.234.114.50 
+-- NS: nsb2.goodhost.kz. nsb1.goodhost.kz. 
+-- MX: 10 mail.aminaplast.kz. 
+-- TXT:
+-- DMARC: "v=DMARC1; p=quarantine; adkim=s; aspf=s"
+-- DKIM selector 'default': "v=DKIM1; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDcRzLmYvvPimqQ8ES9vMt3xOFDTogwG0uu0fQ4Bk...
+-- PTR site IP: pkz50.goodhost.kz. 

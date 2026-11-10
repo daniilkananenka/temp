@@ -1,0 +1,119 @@
+PASS | S1 amina.by PHP 7.4.33 | x-powered-by: PHP/7.4.33
+PASS | S2 amina.by OCSESSID без Secure/HttpOnly/SameSite | set-cookie: OCSESSID=d4bbce3f915a0ad83f795368f2; path=/
+PASS | S3 amina.by тема Revolution | 4 упоминаний
+PASS | S4 amina.by модуль Simple | 1
+PASS | S1 aminaplast.ru PHP 7.4.33 | x-powered-by: PHP/7.4.33
+PASS | S2 aminaplast.ru OCSESSID без Secure/HttpOnly/SameSite | set-cookie: OCSESSID=da4e674c45fbe9340feb9e99be; path=/
+PASS | S3 aminaplast.ru тема Revolution | 5 упоминаний
+PASS | S4 aminaplast.ru модуль Simple | 1
+PASS | S1 aminaplast.kz PHP 7.4.33 | x-powered-by: PHP/7.4.33
+PASS | S2 aminaplast.kz OCSESSID без Secure/HttpOnly/SameSite | set-cookie: OCSESSID=6b7008923f61f29fe3aaf20371; path=/
+PASS | S3 aminaplast.kz тема Revolution | 4 упоминаний
+PASS | S4 aminaplast.kz модуль Simple | 1
+PASS | S5 amina.by админка ocStore + подвал Webnet.by | Разработка сайта <a href="https:
+PASS | S5 aminaplast.kz админка ocStore + подвал Webnet.by | Разработка сайта <a href="https:
+PASS | S6 revolution/common.js одинаковый на 3 сайтах | уникальных md5: 1
+PASS | S7 одинаковый product_id у товара на 3 сайтах | product_id=95 
+      materialy-snabzhenie-omts: 255 URL
+      transport: 22 URL
+      10-tovary-v-razrabotke: 8 URL
+PASS | N1a служебные разделы в sitemap .ru | 286 URL
+PASS | N1b amina.by sitemap без служебных разделов | 0
+PASS | N1b aminaplast.kz sitemap без служебных разделов | 0
+PASS | N1c открыто: materialy-snabzhenie-omts/04-rashodnye-materialy/03-etiketki/ | 200 03 Этикетки купить в Москве, цены
+PASS | N1c открыто: materialy-snabzhenie-omts/04-rashodnye-materialy/02-pakety-pod-vb/ | 200 02 Пакеты - под ВБ купить в Москве, цены
+PASS | N1c открыто: materialy-snabzhenie-omts/04-rashodnye-materialy/03-etiketki/termoetiketki-70h100-500-sht/ | 200 Термоэтикетки 70х100 / 500 шт купить в Москве, цена
+PASS | N1c открыто: index.php?route=product/product&product_id=1602 | 200 Удобрение водорастворимое Universol Green (Универсол Зеленый) 2
+PASS | N1d в открытой категории цены скрыты | 'Цену уточняйте' x12
+PASS | N1e transport/kitaj-1/hajtyan… отдаёт 404 | 404
+PASS | N2a .ru товар 1: priceCurrency=BYN | itemprop="priceCurrency" content="BYN" itemprop="price" content="268.4"
+PASS | N2b .ru товар 2 (другой раздел): priceCurrency=BYN | itemprop="priceCurrency" content="BYN" (https://aminaplast.ru/gorshki-myagkie-formovannye/gorshki-myagkie-kruglye-standartnye/gorshok-d9sm-h70mm-obem-03l-formovannyj/)
+PASS | N2c .ru кука currency=BYN | set-cookie: currency=BYN; expires=Sat, 05-Dec-2026 19:20:10 GMT; Max-Age=2592000; path=/; domain=aminaplast.ru
+PASS | N2d .kz для сравнения KZT | itemprop="priceCurrency" content="KZT"
+      (JSON-LD блоков на .ru: 0)
+PASS | N3a pitomnik.html шлёт на formsubmit.co | pochtaZayavok: "info@aminaplast.ru"
+      pitomnik: ссылок на OpenCart/МойСклад в отправке: см. ниже; совпадений route=: 1
+PASS | N3a landshaft.html шлёт на formsubmit.co | pochtaZayavok: "info@aminaplast.ru"
+      landshaft: ссылок на OpenCart/МойСклад в отправке: см. ниже; совпадений route=: 0
+PASS | N3b /pitomnik/ встраивает калькулятор через iframe | 
+FAIL | N3c в GTM нет событий калькулятора | 6 совпадений
+      DoH-c amina.by SPF: v=spf1 include:spf.unisender.com ip6:2a02:2208:1:5:1:5:1:1 ip4:93.84.119.240 ip6:2a02:2208:1:5:1:5:1:1 a mx ~all  DMARC: -
+      DoH-g amina.by SPF: v=spf1 include:spf.unisender.com ip6:2a02:2208:1:5:1:5:1:1 ip4:93.84.119.240 ip6:2a02:2208:1:5:1:5:1:1 a mx ~all   DMARC: -
+      DoH-c aminaplast.ru SPF: v=spf1 include:beget.com include:_spf.dashasender.ru ~all  DMARC: -
+      DoH-g aminaplast.ru SPF: v=spf1 include:beget.com include:_spf.dashasender.ru ~all   DMARC: -
+      DoH-c aminaplast.kz SPF: v=spf1 +a +mx +a:pkz50.goodhost.kz -all  DMARC: "v=DMARC1; p=quarantine; adkim=s; aspf=s"
+      DoH-g aminaplast.kz SPF: v=spf1 +a +mx +a:pkz50.goodhost.kz -all  DMARC: v=DMARC1; p=quarantine; adkim=s; aspf=s
+PASS | N4a SPF есть у всех трёх | 
+PASS | N4b DMARC нет у amina.by | 
+PASS | N4c DMARC нет у aminaplast.ru | 
+PASS | N4d DMARC .kz строгий quarantine | v=DMARC1; p=quarantine; adkim=s; aspf=s
+PASS | N4e SPF .ru содержит dashasender | 
+PASS | N4f SPF .kz -all без unisender | 
+PASS | N4g DKIM .ru не найден на 19 селекторах | найдено: нет
+PASS | N4h us._domainkey.amina.by (Unisender) есть | 
+PASS | N4i us._domainkey.aminaplast.kz нет | 
+PASS | N5a http://amina.by/ без редиректа | 200 
+PASS | N5b http://amina.by/ с -L остаётся на http | http://amina.by/
+PASS | N5c checkout по http открывается | 200
+PASS | N5d http://aminaplast.ru редиректит на https | 301 https://aminaplast.ru/
+PASS | N5d http://aminaplast.kz редиректит на https | 301 https://aminaplast.kz/
+PASS | N5e amina.by нет защитных заголовков | 0
+PASS | N5e aminaplast.ru нет защитных заголовков | 0
+PASS | N5e aminaplast.kz нет защитных заголовков | 0
+PASS | N6a amina.by jQuery 2.1.1 подключён | файл: v2.1.1
+PASS | N6a aminaplast.ru jQuery 2.1.1 подключён | файл: v2.1.1
+PASS | N6a aminaplast.kz jQuery 2.1.1 подключён | файл: v2.1.1
+PASS | N6b amina.by /admin/ открыт | 200
+PASS | N6b aminaplast.kz /admin/ открыт | 200
+PASS | N6c php.net: 7.4 EOL | 28 Nov 2022
+PASS | N7a amina.by использует GTM-TPHKL8WB | 
+PASS | N7a aminaplast.ru использует GTM-TPHKL8WB | 
+PASS | N7b kz использует GTM-TG27L5RL | 
+PASS | N7c GTM .by/.ru → одно GA4 G-QSPY2JWHKQ | 
+PASS | N7d GTM .by/.ru не отслеживает 'viber' | 0
+PASS | N7d GTM .by/.ru не отслеживает 'whatsapp' | 0
+PASS | N7d GTM .by/.ru не отслеживает 'wildberries' | 0
+FAIL | N7d GTM .by/.ru не отслеживает 't.me' | 103
+PASS | N7d GTM .by/.ru не отслеживает 'jivo' | 0
+PASS | N7d GTM .by/.ru не отслеживает 'kaspi' | 0
+PASS | N7e GTM .kz не отслеживает 'kaspi' | 0
+PASS | N7e GTM .kz не отслеживает 'viber' | 0
+PASS | N7f GTM .kz триггер на chat.whatsapp.com | 
+PASS | N7g на .kz нет ссылок chat.whatsapp.com | 
+PASS | N7h опечатка ckeckout_success в GTM .kz | 
+      amina.by: прямой gtag.js=0, Метрика webvisor:true=1
+      aminaplast.ru: прямой gtag.js=0, Метрика webvisor:true=1
+      aminaplast.kz: прямой gtag.js=0, Метрика webvisor:true=1
+PASS | N8a amina.by подключает call-tracking.by | 
+      скрипт call-tracking отвечает: 200 26787B
+PASS | N9a kz главная: 0 tel:-ссылок | tel:=0 whatsapp://=4
+PASS | N9c kz карточка товара: 0 tel: | tel:=0
+PASS | N10 .ru meta description с +7 (777) | <meta name="description" content="Купить горшки и кассеты в интернет-магазине Москва, Краснодар от производителя. ✓ Каталог, цены, фото. ✓ Доставка по всей России. ✓ Звоните +7 (777) 747-36-36." /
+      amina.by: CSS[] HTML[] TTFB медиана из 3: 0.645944s
+PASS | N11a amina.by нет WebP на главной | 0
+      aminaplast.ru: CSS[expires: Thu, 12 Nov 2026 19:21:03 GMT;cache-control: max-age=604800;content-encoding: gzip;] HTML[content-encoding: gzip] TTFB медиана из 3: 0.646600s
+PASS | N11a aminaplast.ru нет WebP на главной | 0
+      aminaplast.kz: CSS[content-encoding: br;] HTML[content-encoding: br] TTFB медиана из 3: 1.098539s
+PASS | N11a aminaplast.kz нет WebP на главной | 0
+PASS | N11b .ru два чата Jivo+Verbox | jivo=1 verbox=1
+PASS | N11c .by Verbox есть | 
+PASS | N11d .kz чатов нет | 
+PASS | N12a amina.by нет hreflang | 0
+PASS | N12a aminaplast.ru нет hreflang | 0
+PASS | N12a aminaplast.kz нет hreflang | 0
+PASS | N12b sitemap .ru без картинок | 0
+PASS | N12c com.aminaplast.ru отдаёт 403 | 403
+PASS | N12d .ru микроразметка InStock | 
+PASS | N13a amina.by: mail на том же IP, что сайт | site=93.84.119.240 mail=93.84.119.240
+PASS | N13a aminaplast.kz: mail на том же IP, что сайт | site=185.234.114.50 mail=185.234.114.50
+      DoH A: by=93.84.119.240 ru=45.130.41.24 kz=185.234.114.50
+      DoH NS: by=ns1.domain.by. | ns2.domain.by. ru=ns1.beget.com. | ns2.beget.com. | ns1.beget.pro. | ns1.beget.ru. | ns2.beget.pro. | ns2.beget.ru. kz=nsb1.goodhost.kz. | nsb2.goodhost.kz.
+      DoH MX: by=0 mail.amina.by. ru=20 mx2.beget.com. | 10 mx1.beget.com. kz=10 mail.aminaplast.kz.
+      IP 93.84.119.240: netname: DATACENTER-2008-8;descr: Beltelecom;country: BY;
+      IP 45.130.41.24: netname: BEGET-NET-89;country: RU;descr: BEGET.RU;
+      IP 185.234.114.50: descr: Goodhost.KZ;netname: KZ-LLCGOODHOSTKZ-20210120;country: KZ;org-name: Goodhost.KZ LLP;
+PASS | N13b .ru сертификат на сервере до 01.12.2026 | notAfter=Dec  1 11:18:17 2026 GMT issuer=C=US, O=Let's Encrypt, CN=YR2 
+      crt.sh: самый поздний выпущенный сертификат aminaplast.ru до: 2026-12-01T11:18:17
+PASS | N13c whois .ru: Private Person, paid-till 2026-12-19 | person: Private Person;paid-till: 2026-12-19T10:26:08Z;free-date: 2027-01-19;
+      whois .by: Org: ООО "ПНД-Групп";Expiration Date: 2027-08-25;
+      whois .kz: Organization Name......: LLC PND-Grupp;Organization Name......: LLC PND-Grupp;
