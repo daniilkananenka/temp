@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { companyTitle, type Company } from '@/lib/model'
 import { fmtQty, roundMoney } from '@/lib/pricing'
-import { REGIONS } from '@/lib/regions'
+import { REGIONS, type RegionCode } from '@/lib/regions'
 
 export default function Page() {
   return (
@@ -30,6 +30,22 @@ function Requisites({ c }: { c: Company }) {
   )
 }
 
+/** Сумма в ячейке таблицы: без символа валюты — она указана в заголовке колонки, как в бумажных документах */
+const amount = (v: number, region: RegionCode) => v.toLocaleString('ru-RU', { minimumFractionDigits: REGIONS[region].digits, maximumFractionDigits: REGIONS[region].digits })
+
+/** Строка подписи как в бланке: сплошные линии под подпись и расшифровку (в печати — тонкая чёрная линия, а не «_____») */
+function Sign({ who }: { who: string }) {
+  return (
+    <div className="sign">
+      <span className="sign-who">{who}</span>
+      <div className="sign-lines">
+        <span className="sign-line">подпись</span>
+        <span className="sign-line">расшифровка подписи</span>
+      </div>
+    </div>
+  )
+}
+
 function Doc() {
   const p = useSearchParams()
   const { orders, companies } = useAccount()
@@ -37,7 +53,6 @@ function Doc() {
 
   const toolbar = (
     <div className="doc-toolbar no-print">
-      <span className="tiny dim">Демо-документ: в рабочей версии формируется в ERP по форме страны</span>
       <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
         <Icon name="print" size={14} /> Печать или PDF
       </button>
@@ -67,64 +82,65 @@ function Doc() {
             {o.po ? `, заявка покупателя № ${o.po}` : ''}
             {c.contract ? `, договор ${c.contract}` : ''}
           </p>
-          <table className="doc-table">
-            <thead>
-              <tr>
-                <th>№</th>
-                <th>Наименование</th>
-                <th>Кол-во</th>
-                <th>Ед.</th>
-                <th>Цена, {r.currency}</th>
-                <th>Сумма, {r.currency}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {o.lines.map((l, i) => (
-                <tr key={l.s}>
-                  <td>{i + 1}</td>
-                  <td>
-                    {l.name}
-                    {l.sku ? ` (${l.sku})` : ''}
+          <div className="doc-scroll">
+              <table className="doc-table">
+              <thead>
+                <tr>
+                  <th>№</th>
+                  <th>Наименование</th>
+                  <th>Кол&#8209;во</th>
+                  <th>Ед.</th>
+                  <th>Цена, {r.currency}</th>
+                  <th>Сумма, {r.currency}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {o.lines.map((l, i) => (
+                  <tr key={l.s}>
+                    <td>{i + 1}</td>
+                    <td>
+                      {l.name}
+                      {l.sku ? ` (${l.sku})` : ''}
+                    </td>
+                    <td className="num">{fmtQty(l.qty)}</td>
+                    <td>{l.unit}</td>
+                    <td className="num">{amount(l.price, o.region)}</td>
+                    <td className="num">{amount(l.total, o.region)}</td>
+                  </tr>
+                ))}
+                {o.discount > 0 && (
+                  <tr>
+                    <td />
+                    <td colSpan={4}>Скидка по договору {o.discountPct}%</td>
+                    <td className="num">−{amount(o.discount, o.region)}</td>
+                  </tr>
+                )}
+                {o.delivery.cost > 0 && (
+                  <tr>
+                    <td />
+                    <td colSpan={4}>Доставка: {o.delivery.title}</td>
+                    <td className="num">{amount(o.delivery.cost, o.region)}</td>
+                  </tr>
+                )}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={5}>Итого к оплате</td>
+                  <td className="num">
+                    <b>{amount(o.total, o.region)}</b>
                   </td>
-                  <td className="num">{fmtQty(l.qty)}</td>
-                  <td>{l.unit}</td>
-                  <td className="num">{money(l.price, o.region)}</td>
-                  <td className="num">{money(l.total, o.region)}</td>
                 </tr>
-              ))}
-              {o.discount > 0 && (
-                <tr>
-                  <td />
-                  <td colSpan={4}>Скидка по договору {o.discountPct}%</td>
-                  <td className="num">−{money(o.discount, o.region)}</td>
-                </tr>
-              )}
-              {o.delivery.cost > 0 && (
-                <tr>
-                  <td />
-                  <td colSpan={4}>Доставка: {o.delivery.title}</td>
-                  <td className="num">{money(o.delivery.cost, o.region)}</td>
-                </tr>
-              )}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={5}>Итого к оплате</td>
-                <td className="num">
-                  <b>{money(o.total, o.region)}</b>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+              </tfoot>
+            </table>
+          </div>
           <p className="small">
             {o.payment === 'deferral'
               ? `Оплата в течение ${o.deferralDays} календарных дней с даты отгрузки${o.invoice.dueAt ? `, до ${date(o.invoice.dueAt)}` : ''}.`
-              : `Счёт действителен до ${o.invoice.dueAt ? date(o.invoice.dueAt) : '—'}. Отгрузка после поступления оплаты.`}{' '}
-            НДС — по данным ERP.
+              : `Счёт действителен до ${o.invoice.dueAt ? date(o.invoice.dueAt) : '—'}. Отгрузка после поступления оплаты.`}
           </p>
           <div className="doc-sign">
-            <span>Руководитель ____________</span>
-            <span>Бухгалтер ____________</span>
+            <Sign who="Руководитель" />
+            <Sign who="Главный бухгалтер" />
           </div>
         </div>
       </div>
@@ -157,43 +173,45 @@ function Doc() {
             за период {date(from)} — {date(Date.now())} между {r.legalEntity} и <Requisites c={c} />
             {c.contract ? ` по договору ${c.contract}` : ''}
           </p>
-          <table className="doc-table">
-            <thead>
-              <tr>
-                <th>Дата</th>
-                <th>Документ</th>
-                <th>Дебет, {r.currency}</th>
-                <th>Кредит, {r.currency}</th>
-                <th>Сальдо</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={4}>Сальдо на начало периода</td>
-                <td className="num">{money(0, c.country)}</td>
-              </tr>
-              {rows.map((x, i) => {
-                bal = roundMoney(bal + x.debit - x.credit, d)
-                return (
-                  <tr key={i}>
-                    <td>{date(x.at)}</td>
-                    <td>{x.doc}</td>
-                    <td className="num">{x.debit ? money(x.debit, c.country) : ''}</td>
-                    <td className="num">{x.credit ? money(x.credit, c.country) : ''}</td>
-                    <td className="num">{money(bal, c.country)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={2}>Обороты за период</td>
-                <td className="num">{money(debit, c.country)}</td>
-                <td className="num">{money(credit, c.country)}</td>
-                <td />
-              </tr>
-            </tfoot>
-          </table>
+          <div className="doc-scroll">
+              <table className="doc-table">
+              <thead>
+                <tr>
+                  <th>Дата</th>
+                  <th>Документ</th>
+                  <th>Дебет, {r.currency}</th>
+                  <th>Кредит, {r.currency}</th>
+                  <th>Сальдо, {r.currency}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td colSpan={4}>Сальдо на начало периода</td>
+                  <td className="num">{amount(0, c.country)}</td>
+                </tr>
+                {rows.map((x, i) => {
+                  bal = roundMoney(bal + x.debit - x.credit, d)
+                  return (
+                    <tr key={i}>
+                      <td>{date(x.at)}</td>
+                      <td>{x.doc}</td>
+                      <td className="num">{x.debit ? amount(x.debit, c.country) : ''}</td>
+                      <td className="num">{x.credit ? amount(x.credit, c.country) : ''}</td>
+                      <td className="num">{amount(bal, c.country)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Обороты за период</td>
+                  <td className="num">{amount(debit, c.country)}</td>
+                  <td className="num">{amount(credit, c.country)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
           <p>
             На {date(Date.now())} задолженность {closing > 0 ? `${companyTitle(c)} перед ${r.legalEntity}` : 'отсутствует'}
             {closing > 0 && (
@@ -203,8 +221,8 @@ function Doc() {
             )}
           </p>
           <div className="doc-sign">
-            <span>От {r.legalEntity} ____________</span>
-            <span>От {companyTitle(c)} ____________</span>
+            <Sign who={`От ${r.legalEntity}`} />
+            <Sign who={`От ${companyTitle(c)}`} />
           </div>
         </div>
       </div>

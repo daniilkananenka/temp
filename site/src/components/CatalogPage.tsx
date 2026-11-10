@@ -2,6 +2,7 @@ import Link from 'next/link'
 import React from 'react'
 import { cardsOf, categories, getCategory, products, productsIn, topCategories, childrenOf, type Category } from '@/lib/catalog'
 import { CatalogView } from './CatalogView'
+import { TreeActiveScroll } from './TreeActiveScroll'
 
 /** Общая раскладка каталога: дерево категорий слева, список с фильтрами справа. */
 export function CatalogPage({ cat }: { cat?: Category }) {
@@ -44,6 +45,7 @@ export function CatalogPage({ cat }: { cat?: Category }) {
               ))}
             </React.Fragment>
           ))}
+          <TreeActiveScroll active={cat?.slug} />
         </aside>
         <div>
           {/* Разделы чипами: на телефоне и планшете дерева слева нет */}

@@ -5,7 +5,6 @@ import React from 'react'
 import { CompanyName, date, dateTime, Empty, LimitBar, money, OrderRow, TermsChip } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { addToCart } from '@/lib/client/cart'
 import { companyTitle, remainingOf } from '@/lib/model'
 
 export default function AccountHome() {
@@ -18,7 +17,6 @@ export default function AccountHome() {
     .flatMap((o) => o.events.filter((e) => e.at <= now).map((e) => ({ ...e, o })))
     .sort((a, b) => b.at - a.at)
     .slice(0, 8)
-  const last = orders.find((o) => o.status !== 'cancelled')
 
   return (
     <div className="stack-lg">
@@ -28,11 +26,6 @@ export default function AccountHome() {
           <p className="muted small">Заказы и оплаты по всем вашим юрлицам</p>
         </div>
         <div className="row">
-          {last && (
-            <button type="button" className="btn btn-ghost" onClick={() => addToCart(last.lines.map((l) => ({ s: l.s, q: l.qty })), 'reorder')}>
-              <Icon name="repeat" size={15} /> Повторить {last.number}
-            </button>
-          )}
           <Link className="btn btn-primary" href="/catalog">
             <Icon name="plus" size={15} /> Новый заказ
           </Link>

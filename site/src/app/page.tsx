@@ -108,7 +108,7 @@ export default function HomePage() {
             <div>
               <div className="eyebrow">Для оптовых клиентов</div>
               <h2>Кабинет, в котором видно всё по заказам и оплатам</h2>
-              <p>Зайдите в демо-кабинет хозяйства с тремя юрлицами: заказы в разных статусах, отсрочка с лимитом, просроченный счёт и акт сверки.</p>
+              <p>Заказы на каждое юрлицо, их статусы, отсрочка с лимитом, счета, долги и акт сверки — в одном месте.</p>
             </div>
           </div>
           <div className="grid cols-4">
@@ -122,7 +122,7 @@ export default function HomePage() {
           </div>
           <div className="row" style={{ marginTop: 22 }}>
             <Link className="btn btn-primary btn-lg" href="/login?demo=1" prefetch={false}>
-              Открыть демо-кабинет
+              Посмотреть кабинет
             </Link>
             <Link className="btn btn-ghost btn-lg" href="/register" prefetch={false}>
               Зарегистрировать своё юрлицо

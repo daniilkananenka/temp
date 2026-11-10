@@ -18,14 +18,6 @@ const phoneOf = (c: 'by' | 'ru' | 'kz') => {
 export function Header() {
   return (
     <header className="site-header">
-      <div className="demo-bar">
-        <div className="wrap">
-          <span>Демо-версия сайта Amina от DivaTech: цены и заказы тестовые</span>
-          <Link href="/login?demo=1" className="demo-bar-link" prefetch={false}>
-            Открыть демо-кабинет →
-          </Link>
-        </div>
-      </div>
       <div className="wrap header-main">
         <Link className="logo" href="/" aria-label="Amina — на главную">
           <LogoMark size={36} />

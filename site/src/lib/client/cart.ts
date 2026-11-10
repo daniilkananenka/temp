@@ -29,3 +29,14 @@ export function setQty(s: string, q: number) {
 }
 
 export const clearCart = () => cartStore.set([])
+
+/** Убрать из корзины позиции, которых больше нет в каталоге (корзина живёт в браузере дольше, чем версия каталога). Возвращает, сколько убрано. */
+export function pruneCart(known: { has: (s: string) => boolean }): number {
+  let removed = 0
+  cartStore.set((prev) => {
+    const next = prev.filter((l) => known.has(l.s))
+    removed = prev.length - next.length
+    return removed ? next : prev
+  })
+  return removed
+}

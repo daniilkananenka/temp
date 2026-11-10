@@ -6,7 +6,7 @@ import { BuyBox } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { ProductGrid } from '@/components/ProductCard'
 import { RequestForm } from '@/components/RequestForm'
-import { PerRegion, ProductImage, R, stockChip } from '@/components/ui'
+import { PerRegion, ProductImage, stockChip } from '@/components/ui'
 import { cardsOf, getCategory, getProduct, products, productsIn } from '@/lib/catalog'
 import { formatMoney, fmtQty, TIERS, unitPrice } from '@/lib/pricing'
 import { REGIONS } from '@/lib/regions'
@@ -57,7 +57,6 @@ export default async function ProductPage({ params }: Props) {
             {stockChip(p)}
             {p.minOrder > 1 && <span className="chip">Мин. партия {p.minOrder} {p.unit}</span>}
             {p.palletQty ? <span className="chip">{p.palletQty} шт на паллете</span> : null}
-            {p.realPrice && <R by={<span className="chip chip-green">цена с amina.by</span>} ru={<span className="chip chip-clay">пересчёт из BYN, демо</span>} kz={<span className="chip chip-clay">пересчёт из BYN, демо</span>} />}
           </div>
 
           {p.price ? (
@@ -134,11 +133,6 @@ export default async function ProductPage({ params }: Props) {
               <p className="small muted desc">{p.description}</p>
             </div>
           )}
-          <p className="tiny dim">
-            <a className="link" href={p.src} target="_blank" rel="noopener noreferrer">
-              Эта позиция на текущем сайте amina.by ↗
-            </a>
-          </p>
         </div>
       </div>
 

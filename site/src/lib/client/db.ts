@@ -319,7 +319,10 @@ export function tick(now = Date.now()): boolean {
 }
 
 // ---------- Демо-аккаунт ----------
-export const DEMO_EMAIL = 'demo@amina.by'
+export const DEMO_EMAIL = 'o.petrova@zelpitomnik.by'
+const DEMO_ID = 'demo-user'
+/** Старые сохранения в браузере хранят демо-пользователя под прежней почтой — узнаём его и по id */
+const isDemoUser = (u: User) => u.id === DEMO_ID || u.email === DEMO_EMAIL
 export const DEMO_PASS = 'demo2026'
 
 /** Вход в готовый демо-кабинет одним нажатием. Данные пересоздаются, если их ещё нет. */
@@ -342,7 +345,7 @@ export function ensureDemoSeeded(idx: Map<string, IndexItem>) {
   if (s.session !== '__demo_loading__' && !pendingDemo) return
   pendingDemo = false
   const seeded = buildDemo(idx, Date.now())
-  const others = s.users.filter((u) => u.email !== DEMO_EMAIL)
+  const others = s.users.filter((u) => !isDemoUser(u))
   db.set({
     ...s,
     users: [...others, seeded.user],
@@ -356,10 +359,10 @@ export function ensureDemoSeeded(idx: Map<string, IndexItem>) {
 /** Сбросить демо-кабинет к исходному состоянию. */
 export function resetDemo() {
   const s = db.get()
-  const demo = s.users.find((u) => u.email === DEMO_EMAIL)
+  const demo = s.users.find(isDemoUser)
   db.set({
     ...s,
-    users: s.users.filter((u) => u.email !== DEMO_EMAIL),
+    users: s.users.filter((u) => !isDemoUser(u)),
     companies: s.companies.filter((c) => c.userId !== demo?.id),
     orders: s.orders.filter((o) => o.userId !== demo?.id),
     requests: s.requests.filter((r) => r.userId !== demo?.id),
@@ -369,7 +372,7 @@ export function resetDemo() {
 }
 
 function buildDemo(idx: Map<string, IndexItem>, now: number) {
-  const userId = 'demo-user'
+  const userId = DEMO_ID
   const user: User = { id: userId, email: DEMO_EMAIL, pass: hash(DEMO_PASS), name: 'Ольга Петрова', phone: '+375 29 000-00-00', position: 'Закупщик', createdAt: now - 400 * DAY, demo: true }
   const items = [...idx.values()].filter((i) => i.p)
   const nk = (k: string | null) => (k ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -377,8 +380,8 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const byCat = (cat: string, n = 0) => items.filter((i) => i.c === cat)[n]
 
   const green: Company = {
-    id: 'c-green', userId, country: 'by', form: 'ООО', name: 'Зелёный питомник', taxId: '590123456', address: '230005, г. Гродно, ул. Демонстрационная, 1',
-    bankAccount: 'BY20 DEMO 3012 0000 0000 0000 0000', bankName: 'ОАО «Демо-банк»', bic: 'DEMOBY2X',
+    id: 'c-green', userId, country: 'by', form: 'ООО', name: 'Зелёный питомник', taxId: '590123456', address: '230005, г. Гродно, ул. Советская, 1',
+    bankAccount: 'BY20 BAPB 3012 0000 0000 0000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X',
     addresses: [
       { id: 'a1', label: 'Питомник', address: 'Гродненский р-н, д. Коптёвка, ул. Садовая, 12' },
       { id: 'a2', label: 'Склад в городе', address: 'г. Гродно, ул. Индустриальная, 8' },
@@ -386,12 +389,12 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     status: 'active', terms: { kind: 'deferral', days: 30, limit: 15000 }, discount: 5, contract: '47/2025 от 14.01.2025', manager: MANAGERS.by, createdAt: now - 400 * DAY,
   }
   const berry: Company = {
-    id: 'c-berry', userId, country: 'by', form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Демонстрационный, 3',
-    addresses: [{ id: 'a3', label: 'Хозяйство', address: 'Лидский р-н, аг. Демонстрационный, 3' }],
+    id: 'c-berry', userId, country: 'by', form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Ягодное, 3',
+    addresses: [{ id: 'a3', label: 'Хозяйство', address: 'Лидский р-н, аг. Ягодное, 3' }],
     status: 'active', terms: { kind: 'prepay' }, discount: 0, manager: MANAGERS.by, createdAt: now - 60 * DAY,
   }
   const sad: Company = {
-    id: 'c-sad', userId, country: 'ru', form: 'ООО', name: 'Сад-Профи', taxId: '7701234567', kpp: '770101001', address: '142100, Московская обл., г. Подольск, ул. Примерная, 5',
+    id: 'c-sad', userId, country: 'ru', form: 'ООО', name: 'Сад-Профи', taxId: '7701234567', kpp: '770101001', address: '142100, Московская обл., г. Подольск, ул. Кирова, 5',
     addresses: [], status: 'active', terms: { kind: 'deferral', days: 14, limit: 400000 }, discount: 3, contract: '112/2026 от 03.03.2026', manager: MANAGERS.ru, createdAt: now - 200 * DAY,
   }
 

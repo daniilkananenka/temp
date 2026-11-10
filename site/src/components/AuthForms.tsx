@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '@/lib/client/auth'
-import { DEMO_EMAIL, DEMO_PASS, login, loginDemo, register } from '@/lib/client/db'
+import { login, loginDemo, register } from '@/lib/client/db'
 import { Icon } from './Icon'
 
 const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/account')
@@ -67,7 +67,6 @@ export function LoginForm() {
       <p className="small center" style={{ marginTop: 16 }}>
         Нет аккаунта? <Link className="link" href={`/register${next !== '/account' ? `?next=${encodeURIComponent(next)}` : ''}`}>Зарегистрироваться</Link>
       </p>
-      <p className="tiny dim center">Демо-доступ: {DEMO_EMAIL} / {DEMO_PASS}</p>
     </div>
   )
 }
@@ -134,7 +133,6 @@ export function RegisterForm() {
         </div>
         {error && <div className="alert alert-error">{error}</div>}
         <button className="btn btn-primary btn-lg">Продолжить</button>
-        <p className="tiny dim">В демо аккаунт хранится только в этом браузере. В рабочей версии e-mail подтверждается кодом</p>
       </form>
       <p className="small center" style={{ marginTop: 16 }}>
         Уже есть аккаунт? <Link className="link" href="/login">Войти</Link>

@@ -1,10 +1,10 @@
 'use client'
 
-import Link from 'next/link'
 import React, { useMemo, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
 import { useRegion } from '@/lib/client/region'
 import { companyTitle, type Req, type RequestItem } from '@/lib/model'
+import { toast } from './Toaster'
 
 type Props = {
   kind: Req['kind']
@@ -22,11 +22,10 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
   const s = useDB()
   const user = s.session ? s.users.find((u) => u.id === s.session) : undefined
   const company = useMemo(() => s.companies.find((c) => c.userId === user?.id), [s.companies, user])
-  const [done, setDone] = useState<Req | null>(null)
   const [error, setError] = useState('')
 
-  // После отправки форма остаётся на месте: сверху подтверждение, поля запроса очищены,
-  // контакты сохранены, чтобы можно было сразу отправить ещё одну заявку
+  // После отправки форма остаётся на месте: подтверждение — тостом (форма не прыгает),
+  // поля запроса очищены, контакты сохранены, чтобы можно было сразу отправить ещё одну заявку
   return (
     <form
       className="stack"
@@ -38,35 +37,26 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
         if (phone.replace(/\D/g, '').length < 7) return setError('Укажите телефон, чтобы менеджер мог связаться')
         const qty = Number(f.get('qty') || 0)
         setError('')
-        setDone(
-          addRequest({
-            kind,
-            subject,
-            region,
-            contact: { name: String(f.get('name') ?? ''), phone, email: String(f.get('email') ?? '') || undefined, company: String(f.get('company') ?? '') || undefined },
-            message: String(f.get('message') ?? '') || undefined,
-            items: items.map((i) => ({ ...i, qty: qty || i.qty })),
-          }),
-        )
+        const req = addRequest({
+          kind,
+          subject,
+          region,
+          contact: { name: String(f.get('name') ?? ''), phone, email: String(f.get('email') ?? '') || undefined, company: String(f.get('company') ?? '') || undefined },
+          message: String(f.get('message') ?? '') || undefined,
+          items: items.map((i) => ({ ...i, qty: qty || i.qty })),
+        })
+        toast({
+          text: user ? `Заявка ${req.number} принята. Менеджер ответит в рабочее время` : `Заявка ${req.number} принята. Менеджер перезвонит в рабочее время`,
+          action: user ? { label: 'Статус в кабинете', href: '/account/requests' } : undefined,
+          key: 'request',
+          duration: 6000,
+        })
         for (const name of ['message', 'qty']) {
           const el = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null
           if (el) el.value = ''
         }
       }}
     >
-      {done && (
-        <div className="alert alert-ok" role="status">
-          <b>Заявка {done.number} принята.</b> Менеджер ответит в рабочее время.{' '}
-          {user ? (
-            <Link className="link" href="/account/requests">
-              Статус в кабинете →
-            </Link>
-          ) : (
-            'Номер пригодится, если будете звонить.'
-          )}{' '}
-          Можно отправить ещё одну заявку
-        </div>
-      )}
       <div className="form-grid">
         {withQty && (
           <div className="field">

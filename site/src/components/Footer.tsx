@@ -59,7 +59,7 @@ export function Footer() {
       </div>
       <div className="copy">
         <div className="wrap">
-          <span>© 2026 Amina. Демонстрационная версия сайта от DivaTech: цены и заказы тестовые</span>
+          <span>© 2026 Amina</span>
           <span>{REGION_LIST.map((r) => r.domain).join(' · ')}</span>
         </div>
       </div>

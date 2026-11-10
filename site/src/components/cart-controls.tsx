@@ -1,11 +1,11 @@
 'use client'
 
-import Link from 'next/link'
 import React, { useEffect, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
 import { useRegion } from '@/lib/client/region'
 import { formatMoney, fmtQty, nextTier, normalizeQty, roundMoney, tierDiscount, type Prices } from '@/lib/pricing'
 import { Icon } from './Icon'
+import { toast } from './Toaster'
 
 export function AddToCartButton({ s, qty, label = 'В корзину', className = 'btn btn-primary btn-block btn-sm' }: { s: string; qty: number; label?: string; className?: string }) {
   const [done, setDone] = useState(false)
@@ -21,6 +21,7 @@ export function AddToCartButton({ s, qty, label = 'В корзину', className
       onClick={() => {
         addToCart([{ s, q: qty }])
         setDone(true)
+        toast({ text: 'Товар добавлен в корзину', action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
       }}
     >
       <Icon name={done ? 'check' : 'cart'} size={14} />
@@ -63,7 +64,6 @@ export function QtyInput({ value, onChange, min, step, size }: { value: number; 
 export function BuyBox({ s, prices, minOrder, step, unit, palletQty }: { s: string; prices: Prices; minOrder: number; step: number; unit: string; palletQty: number | null }) {
   const region = useRegion()
   const [qty, setQty] = useState(minOrder)
-  const [added, setAdded] = useState(0)
   const base = prices[region]
   const disc = tierDiscount(qty)
   const up = roundMoney(base * (1 - disc / 100), region === 'kz' ? 0 : 2)
@@ -79,7 +79,7 @@ export function BuyBox({ s, prices, minOrder, step, unit, palletQty }: { s: stri
           className="btn btn-primary btn-lg buy-btn"
           onClick={() => {
             addToCart([{ s, q: qty }], 'product')
-            setAdded(qty)
+            toast({ text: `Добавлено в корзину: ${fmtQty(qty)} ${unit}`, action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
           }}
         >
           <Icon name="cart" size={16} /> В корзину
@@ -101,15 +101,6 @@ export function BuyBox({ s, prices, minOrder, step, unit, palletQty }: { s: stri
           </div>
         )}
       </div>
-      {added > 0 && (
-        <div className="alert alert-ok row" role="status">
-          <Icon name="check" size={15} /> Добавлено {fmtQty(added)} {unit}
-          <span className="spacer" />
-          <Link className="link" href="/cart">
-            Перейти в корзину →
-          </Link>
-        </div>
-      )}
     </div>
   )
 }

@@ -1,12 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
+import { confirmDialog } from '@/components/ConfirmDialog'
 import { QtyInput } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { QuickAdd } from '@/components/QuickOrder'
+import { toast } from '@/components/Toaster'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { clearCart, setQty, useCart } from '@/lib/client/cart'
+import { clearCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
 import { useRegion } from '@/lib/client/region'
 import { useHydrated } from '@/lib/client/store'
@@ -20,6 +22,13 @@ export default function CartPage() {
   const region = useRegion()
   const user = useSession()
   const d = REGIONS[region].digits
+
+  // Позиции, которых уже нет в каталоге, не показываем «пустой корзиной», а убираем и говорим об этом
+  useEffect(() => {
+    if (!idx) return
+    const n = pruneCart(idx)
+    if (n) toast({ text: n === 1 ? 'Одной позиции больше нет в каталоге — убрали её из корзины' : `${n} позиций больше нет в каталоге — убрали их из корзины`, key: 'cart-pruned', duration: 6000 })
+  }, [idx])
 
   const rows = useMemo(() => {
     if (!idx) return []
@@ -45,7 +54,7 @@ export default function CartPage() {
       <div className="dash-head" style={{ marginTop: 12 }}>
         <h1 className="page-title">Корзина</h1>
         {cart.length > 0 && (
-          <button type="button" className="link-btn" onClick={() => confirm('Очистить корзину?') && clearCart()}>
+          <button type="button" className="link-btn" onClick={async () => (await confirmDialog({ title: 'Очистить корзину?', text: 'Все позиции будут удалены из корзины.', ok: 'Очистить', danger: true })) && clearCart()}>
             Очистить
           </button>
         )}

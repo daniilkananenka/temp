@@ -1,15 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useState } from 'react'
+import React from 'react'
 import { Icon } from '@/components/Icon'
+import { toast } from '@/components/Toaster'
 import { useAuth } from '@/lib/client/auth'
 import { logout, resetDemo, updateUser } from '@/lib/client/db'
 
 export default function ProfilePage() {
   const { user } = useAuth()
   const router = useRouter()
-  const [saved, setSaved] = useState(false)
   if (!user) return null
   return (
     <div className="stack-lg narrow">
@@ -20,7 +20,7 @@ export default function ProfilePage() {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
           updateUser({ name: String(f.get('name')), phone: String(f.get('phone')), position: String(f.get('position')) })
-          setSaved(true)
+          toast({ text: 'Профиль сохранён', key: 'profile' })
         }}
       >
         <div className="form-grid">
@@ -43,11 +43,9 @@ export default function ProfilePage() {
         </div>
         <div className="row">
           <button className="btn btn-primary">Сохранить</button>
-          {saved && <span className="small good">Сохранено</span>}
         </div>
       </form>
       <div className="panel stack">
-        <p className="small muted">Демо-версия хранит аккаунт и заказы только в этом браузере. Другие посетители их не видят</p>
         <div className="row">
           {user.demo && (
             <button

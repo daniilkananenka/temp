@@ -335,8 +335,9 @@ export function Calculator(props: Props) {
                   </span>
                   <Icon name="chev" size={16} className="disclosure-chev" />
                 </button>
-                {showForm && (
-                  <div className="disclosure-body" id="calc-send">
+                {/* Тело всегда в DOM: высота плавно раскрывается через grid-template-rows; в закрытом виде inert — без фокуса и для скринридеров скрыто */}
+                <div className="disclosure-wrap" id="calc-send" inert={!showForm}>
+                  <div className="disclosure-body">
                     <RequestForm
                       kind="calculator"
                       subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
@@ -345,7 +346,7 @@ export function Calculator(props: Props) {
                       submitLabel="Отправить расчёт менеджеру"
                     />
                   </div>
-                )}
+                </div>
               </div>
               <details style={{ marginTop: 14 }}>
                 <summary className="small link" style={{ cursor: 'pointer' }}>

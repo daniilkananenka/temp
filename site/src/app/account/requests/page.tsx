@@ -25,14 +25,14 @@ export default function RequestsPage() {
       {requests.length ? (
         <div className="stack">
           {requests.map((r) => (
-            <div key={r.id} className="panel">
+            <div key={r.id} className="panel req-card">
               <div className="row between">
                 <span>
                   <b className="mono">{r.number}</b> <span className="tiny dim">· {date(r.createdAt)} · {KIND[r.kind]}</span>
                 </span>
                 <span className={`st ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span>
               </div>
-              <p style={{ marginTop: 8 }}>{r.subject}</p>
+              <p>{r.subject}</p>
               {r.items.length > 0 && (
                 <ul className="small muted plain">
                   {r.items.map((i) => (

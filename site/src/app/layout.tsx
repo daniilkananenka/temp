@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Mono, IBM_Plex_Sans, Manrope } from 'next/font/google'
 import React from 'react'
+import { DialogHost } from '@/components/ConfirmDialog'
 import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { TabBar } from '@/components/TabBar'
+import { Toaster } from '@/components/Toaster'
 import { REGION_BOOT } from '@/lib/client/region'
 import './globals.css'
 
@@ -36,6 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main">{children}</main>
         <Footer />
         <TabBar />
+        <DialogHost />
+        <Toaster />
       </body>
     </html>
   )

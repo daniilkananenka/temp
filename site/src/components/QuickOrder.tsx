@@ -1,12 +1,12 @@
 'use client'
 
-import Link from 'next/link'
 import React, { useMemo, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
 import { findBySku, useCatalogIndex } from '@/lib/client/catalog-index'
 import { useRegion } from '@/lib/client/region'
 import { formatMoney, fmtQty, normalizeQty, unitPrice } from '@/lib/pricing'
 import { Icon } from './Icon'
+import { toast } from './Toaster'
 
 /** Строки «артикул количество» — как копируют из Excel, 1С или письма. */
 function parse(text: string) {
@@ -24,7 +24,6 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
   const idx = useCatalogIndex()
   const region = useRegion()
   const [text, setText] = useState('')
-  const [added, setAdded] = useState(0)
   const rows = useMemo(
     () =>
       idx
@@ -47,10 +46,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
           className="input mono"
           rows={compact ? 3 : 7}
           value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            setAdded(0)
-          }}
+          onChange={(e) => setText(e.target.value)}
           placeholder={'IC-35b 700\nFP-11 5000\nIC-1; 2000'}
         />
         <span className="hint">Можно вставить столбцы прямо из Excel. Количество округлится до минимальной партии и кратности упаковки</span>
@@ -87,17 +83,12 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
           disabled={!ok.length}
           onClick={() => {
             addToCart(ok.map((r) => ({ s: r.it!.s, q: r.qty })), 'quick_order')
-            setAdded(ok.length)
+            toast({ text: `Добавлено в корзину: ${ok.length} поз.`, action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
             setText('')
           }}
         >
           <Icon name="cart" size={15} /> Добавить {ok.length ? `${ok.length} поз.` : ''} в корзину
         </button>
-        {added > 0 && (
-          <span className="small good">
-            Добавлено {added} поз. {!compact && <Link className="link" href="/cart">Перейти в корзину →</Link>}
-          </span>
-        )}
       </div>
     </div>
   )

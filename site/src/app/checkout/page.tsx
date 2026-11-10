@@ -7,7 +7,7 @@ import { CompanyName, LimitBar, money, TermsChip } from '@/components/account/bi
 import { Icon } from '@/components/Icon'
 import { useAccount, useAuth, useManagerSim } from '@/lib/client/auth'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { clearCart, useCart } from '@/lib/client/cart'
+import { clearCart, pruneCart, useCart } from '@/lib/client/cart'
 import { addAddress, placeOrder, priceLines } from '@/lib/client/db'
 import { track } from '@/lib/client/analytics'
 import { useRegion } from '@/lib/client/region'
@@ -20,6 +20,9 @@ export default function CheckoutPage() {
   const router = useRouter()
   const cart = useCart()
   const idx = useCatalogIndex()
+  useEffect(() => {
+    if (idx) pruneCart(idx)
+  }, [idx])
   const siteRegion = useRegion()
   useManagerSim()
   const { companies, finance } = useAccount()
@@ -29,6 +32,7 @@ export default function CheckoutPage() {
   const [newAddress, setNewAddress] = useState('')
   const [saveAddress, setSaveAddress] = useState(true)
   const [placing, setPlacing] = useState(false)
+  const [addrError, setAddrError] = useState(false)
 
   useEffect(() => {
     if (ready && !user) router.replace('/login?next=/checkout')
@@ -72,7 +76,11 @@ export default function CheckoutPage() {
     if (!company) return
     const f = new FormData(e.currentTarget)
     const addr = delivery.pickup ? undefined : address?.trim()
-    if (!delivery.pickup && !addr) return alert('Укажите адрес доставки')
+    if (!delivery.pickup && !addr) {
+      setAddrError(true)
+      document.getElementById('naddr')?.focus()
+      return
+    }
     if (!delivery.pickup && saveAddress && addr && !company.addresses.some((a) => a.address === addr)) addAddress(company.id, 'Адрес доставки', addr)
     setPlacing(true)
     const o = placeOrder({
@@ -184,9 +192,22 @@ export default function CheckoutPage() {
                   )}
                   {(addressId === 'new' || company.addresses.length === 0) && (
                     <>
-                      <div className="field">
+                      <div className="field reveal">
                         <label htmlFor="naddr">Новый адрес</label>
-                        <input className="input" id="naddr" value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="Город, улица, дом; для ТК — город терминала" />
+                        <input
+                          className="input"
+                          id="naddr"
+                          value={newAddress}
+                          onChange={(e) => (setNewAddress(e.target.value), setAddrError(false))}
+                          placeholder="Город, улица, дом; для ТК — город терминала"
+                          aria-invalid={addrError || undefined}
+                          aria-describedby={addrError ? 'naddr-err' : undefined}
+                        />
+                        {addrError && (
+                          <span className="hint field-error" id="naddr-err" role="alert">
+                            Укажите адрес доставки, чтобы оформить заказ
+                          </span>
+                        )}
                       </div>
                       <label className="check">
                         <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} /> Сохранить адрес в карточке юрлица

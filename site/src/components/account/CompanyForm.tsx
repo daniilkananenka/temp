@@ -15,9 +15,9 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
 
   const fillExample = (el: HTMLFormElement) => {
     const ex: Record<RegionCode, Record<string, string>> = {
-      by: { name: 'Новый сад', taxId: '192345678', address: '220030, г. Минск, ул. Примерная, 10', bankAccount: 'BY12 DEMO 3012 1234 5678 9000 0000', bankName: 'ОАО «Демо-банк»', bic: 'DEMOBY2X', delivery: 'Минский р-н, д. Тестовая, 4' },
-      ru: { name: 'Агротепличный комплекс', taxId: '5001234567', kpp: '500101001', address: '142100, Московская обл., г. Подольск, ул. Тестовая, 1', bankAccount: '40702810000000000001', bankName: 'ПАО «Демо-банк»', bic: '044525000', delivery: 'Московская обл., г. Подольск, ул. Тестовая, 1' },
-      kz: { name: 'Green Steppe', taxId: '230440012345', address: 'г. Алматы, ул. Тестовая, 5', bankAccount: 'KZ00 000D EMO0 0000 0001', bankName: 'АО «Демо-банк»', bic: 'DEMOKZKA', delivery: 'г. Алматы, ул. Тестовая, 5' },
+      by: { name: 'Новый сад', taxId: '192345678', address: '220030, г. Минск, ул. Тимирязева, 10', bankAccount: 'BY12 BAPB 3012 1234 5678 9000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X', delivery: 'Минский р-н, д. Ратомка, 4' },
+      ru: { name: 'Агротепличный комплекс', taxId: '5001234567', kpp: '500101001', address: '142100, Московская обл., г. Подольск, ул. Комсомольская, 1', bankAccount: '40702810000000000001', bankName: 'ПАО Сбербанк', bic: '044525225', delivery: 'Московская обл., г. Подольск, ул. Комсомольская, 1' },
+      kz: { name: 'Green Steppe', taxId: '230440012345', address: 'г. Алматы, ул. Райымбека, 5', bankAccount: 'KZ58 601A 8710 0000 0001', bankName: 'АО «Народный банк Казахстана»', bic: 'HSBKKZKX', delivery: 'г. Алматы, ул. Райымбека, 5' },
     }
     for (const [k, v] of Object.entries(ex[country])) {
       const input = el.elements.namedItem(k) as HTMLInputElement | null
@@ -27,7 +27,7 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
 
   return (
     <form
-      className="stack"
+      className="stack reveal"
       onSubmit={(e) => {
         e.preventDefault()
         const f = new FormData(e.currentTarget)
@@ -71,7 +71,6 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
         <div className="field">
           <label htmlFor="cf-tax">{r.taxIdLabel}</label>
           <input className="input mono" id="cf-tax" name="taxId" inputMode="numeric" defaultValue={initial?.taxId} placeholder={'0'.repeat(r.taxIdLengths[0])} required />
-          <span className="hint">В рабочей версии реквизиты подтянутся из госреестра по номеру</span>
         </div>
         <div className="field full">
           <label htmlFor="cf-name">{isIp ? 'ФИО предпринимателя' : 'Название без кавычек'}</label>

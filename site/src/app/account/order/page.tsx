@@ -3,10 +3,13 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { Suspense, useEffect, useState } from 'react'
+import { confirmDialog } from '@/components/ConfirmDialog'
+import { toast } from '@/components/Toaster'
 import { CompanyName, date, dateTime, money, OrderProgress, PayBadge, StatusBadge } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { cancelOrder, simulatePayment } from '@/lib/client/db'
 import { DAY, paidOf, remainingOf } from '@/lib/model'
 import { fmtQty } from '@/lib/pricing'
@@ -25,9 +28,8 @@ function OrderView() {
   const id = params.get('id')
   const router = useRouter()
   const { now, orders, companyOf } = useAccount()
+  const idx = useCatalogIndex()
   const o = orders.find((x) => x.id === id)
-  const [copied, setCopied] = useState(false)
-  const [reordered, setReordered] = useState(false)
   const [, force] = useState(0)
   // Обратный отсчёт до следующего действия менеджера в демо
   useEffect(() => {
@@ -147,11 +149,12 @@ function OrderView() {
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => {
-                    navigator.clipboard?.writeText(payText)
-                    setCopied(true)
+                    const fail = () => toast({ text: 'Не удалось скопировать — реквизиты есть в счёте на оплату', tone: 'error', key: 'copy' })
+                    if (!navigator.clipboard) return fail()
+                    navigator.clipboard.writeText(payText).then(() => toast({ text: 'Реквизиты для оплаты скопированы', key: 'copy' }), fail)
                   }}
                 >
-                  <Icon name={copied ? 'check' : 'copy'} size={14} /> {copied ? 'Скопировано' : 'Реквизиты для оплаты'}
+                  <Icon name="copy" size={14} /> Реквизиты для оплаты
                 </button>
               )}
             </div>
@@ -258,7 +261,7 @@ function OrderView() {
             <span className="mono">{money(o.total, o.region)}</span>
           </div>
         </div>
-        {o.comment && <p className="small muted">Комментарий: {o.comment}</p>}
+        {o.comment && <p className="small muted" style={{ marginTop: 14 }}>Комментарий: {o.comment}</p>}
       </div>
 
       <div className="panel">
@@ -284,24 +287,28 @@ function OrderView() {
           type="button"
           className="btn btn-ghost"
           onClick={() => {
-            addToCart(o.lines.map((l) => ({ s: l.s, q: l.qty })), 'reorder')
-            setReordered(true)
+            // Повторяем только то, что есть в каталоге сейчас
+            const lines = idx ? o.lines.filter((l) => idx.has(l.s)) : o.lines
+            const skipped = o.lines.length - lines.length
+            if (!lines.length) return toast({ text: 'Этих товаров больше нет в каталоге', tone: 'error', key: 'cart' })
+            addToCart(lines.map((l) => ({ s: l.s, q: l.qty })), 'reorder')
+            toast({
+              text: skipped ? `Добавлено ${lines.length} из ${o.lines.length} поз.: остальных больше нет в каталоге` : `Товары заказа ${o.number} добавлены в корзину`,
+              action: { label: 'Перейти в корзину', href: '/cart' },
+              key: 'cart',
+            })
           }}
         >
           <Icon name="repeat" size={15} /> Повторить заказ
         </button>
-        {reordered && (
-          <Link className="link small" href="/cart">
-            Товары в корзине →
-          </Link>
-        )}
         <span className="spacer" />
         {canCancel && (
           <button
             type="button"
             className="link-btn"
-            onClick={() => {
-              if (confirm(`Отменить заказ ${o.number}?`)) {
+            onClick={async () => {
+              const ok = await confirmDialog({ title: `Отменить заказ ${o.number}?`, text: 'Менеджер увидит отмену в истории заказа. Если передумаете, заказ можно будет повторить.', ok: 'Отменить заказ', cancel: 'Не отменять', danger: true })
+              if (ok) {
                 cancelOrder(o.id)
                 router.refresh()
               }

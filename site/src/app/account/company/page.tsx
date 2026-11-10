@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import React, { Suspense, useState } from 'react'
+import { confirmDialog } from '@/components/ConfirmDialog'
 import { date, LimitBar, money, OrderRow, TermsChip } from '@/components/account/bits'
 import { CompanyForm } from '@/components/account/CompanyForm'
 import { Icon } from '@/components/Icon'
@@ -70,7 +71,7 @@ function CompanyView() {
         </div>
       )}
 
-      <div className="panel">
+      <div className="panel stack">
         <div className="sub-head">
           <h2 className="h3">Условия оплаты</h2>
           {c.terms.kind === 'deferral' && (
@@ -89,7 +90,7 @@ function CompanyView() {
               {c.discount > 0 && <span className="muted"> · скидка {c.discount}%</span>}
             </p>
             <LimitBar fin={f} region={c.country} />
-            {f.overdue > 0 && <div className="alert alert-bad small">Просрочено {money(f.overdue, c.country)}. Пока долг не погашен, новые заказы с отсрочкой уходят на согласование</div>}
+            {f.overdue > 0 && <div className="alert alert-bad small">Просрочено {money(f.overdue, c.country)} — пока долг не погашен, новые заказы с отсрочкой уходят на согласование</div>}
           </>
         ) : (
           <>
@@ -100,7 +101,7 @@ function CompanyView() {
               </div>
             ) : askTerms ? (
               <form
-                className="form-grid terms-form"
+                className="form-grid terms-form reveal"
                 onSubmit={(e) => {
                   e.preventDefault()
                   const fd = new FormData(e.currentTarget)
@@ -167,7 +168,7 @@ function CompanyView() {
         </ul>
         {addr && (
           <form
-            className="form-grid"
+            className="form-grid reveal"
             onSubmit={(e) => {
               e.preventDefault()
               const fd = new FormData(e.currentTarget)
@@ -255,8 +256,9 @@ function CompanyView() {
           <button
             type="button"
             className="link-btn danger"
-            onClick={() => {
-              if (!confirm(`Удалить ${companyTitle(c)}?`)) return
+            onClick={async () => {
+              const ok = await confirmDialog({ title: 'Удалить юрлицо?', text: `${companyTitle(c)} пропадёт из кабинета вместе с сохранёнными адресами доставки.`, ok: 'Удалить', danger: true })
+              if (!ok) return
               const err = removeCompany(c.id)
               if (err) setError(err)
               else router.push('/account/companies')
