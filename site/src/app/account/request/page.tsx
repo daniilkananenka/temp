@@ -157,7 +157,18 @@ function RequestView() {
   )
 }
 
-/** Файл заявки: превью картинки, открыть и скачать. Файл хранится в этом браузере. */
+/**
+ * Что браузер покажет сам: картинки и PDF. Остальное (DOCX, DWG, STEP, ZIP…) он может только скачать —
+ * «Открыть» для таких файлов скачало бы их под случайным именем, поэтому там только «Скачать».
+ */
+function viewable(f: ReqFile): 'image' | 'pdf' | null {
+  const ext = f.name.toLowerCase().split('.').pop() ?? ''
+  if (/^image\/(jpeg|png|webp|gif)$/.test(f.type) || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return 'image'
+  if (f.type === 'application/pdf' || ext === 'pdf') return 'pdf'
+  return null
+}
+
+/** Файл заявки: превью картинки, открыть (картинки и PDF) и скачать. Файл хранится в этом браузере. */
 function FileItem({ f }: { f: ReqFile }) {
   const [url, setUrl] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
@@ -175,20 +186,30 @@ function FileItem({ f }: { f: ReqFile }) {
       if (made) URL.revokeObjectURL(made)
     }
   }, [f.id])
-  const image = f.type.startsWith('image/')
+  const kind = viewable(f)
   return (
     <li className="req-file">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <span className="req-file-thumb">{image && url ? <img src={url} alt="" /> : <Icon name="doc" size={20} />}</span>
+      {kind === 'image' && url ? (
+        <a className="req-file-thumb" href={url} target="_blank" rel="noopener" aria-label={`Открыть ${f.name}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt="" />
+        </a>
+      ) : (
+        <span className="req-file-thumb">
+          <Icon name="doc" size={20} />
+        </span>
+      )}
       <span className="req-file-body">
         <b className="files-name">{f.name}</b>
         <span className="tiny dim">{missing ? 'Файл сохранён в другом браузере или данные браузера очищены' : fileSize(f.size)}</span>
       </span>
       {url && (
         <span className="row">
-          <a className="btn btn-ghost btn-sm" href={url} target="_blank" rel="noopener">
-            Открыть
-          </a>
+          {kind && (
+            <a className="btn btn-ghost btn-sm" href={url} target="_blank" rel="noopener">
+              Открыть
+            </a>
+          )}
           <a className="btn btn-ghost btn-sm" href={url} download={f.name}>
             Скачать
           </a>
