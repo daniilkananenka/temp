@@ -59,16 +59,19 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
               ))}
             </div>
           ))}
-          <div className="cmenu-col cmenu-extra">
-            <Link className="cmenu-top" href="/catalog" onClick={() => setOpen(false)}>
-              Весь каталог
+          {/* Служебные ссылки — отдельной строкой под разделами, чтобы не выглядели ещё одним разделом */}
+          <div className="cmenu-foot">
+            <Link className="cmenu-all" href="/catalog" onClick={() => setOpen(false)}>
+              Весь каталог <Icon name="chev" size={12} />
             </Link>
-            <Link href="/calculator" prefetch={false} onClick={() => setOpen(false)}>
-              Калькулятор питомниковода
-            </Link>
-            <Link href="/quick-order" prefetch={false} onClick={() => setOpen(false)}>
-              Быстрый заказ по артикулам
-            </Link>
+            <span className="cmenu-tools">
+              <Link href="/calculator" prefetch={false} onClick={() => setOpen(false)}>
+                <Icon name="calc" size={14} /> Калькулятор питомниковода
+              </Link>
+              <Link href="/quick-order" prefetch={false} onClick={() => setOpen(false)}>
+                <Icon name="list" size={14} /> Быстрый заказ по артикулам
+              </Link>
+            </span>
           </div>
         </div>
       </div>

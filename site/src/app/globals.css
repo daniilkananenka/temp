@@ -183,7 +183,11 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .nav .cmenu-col a.cmenu-top { font-weight: 700; color: var(--ink); margin-bottom: 2px; }
 .nav .cmenu-col a:hover { color: var(--green); background: var(--green-050); }
 .cmenu-col .n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); flex: none; }
-.cmenu-extra { padding-left: 20px; border-left: 1px solid var(--line); }
+.cmenu-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.cmenu-tools { display: flex; gap: 4px 20px; flex-wrap: wrap; }
+.nav .cmenu-foot a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 8px; font-size: 13.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.nav .cmenu-foot a.cmenu-all { color: var(--green); }
+.nav .cmenu-foot a:hover { color: var(--green); background: var(--green-050); }
 
 /* Нижняя панель на телефоне */
 .tabbar { display: none; }

@@ -69,7 +69,7 @@ test.describe('навигация', () => {
     await expect(panel).toBeHidden()
     await page.locator('.nav-catalog').click()
     await expect(panel).toBeVisible()
-    await expect(panel.locator('.cmenu-col').filter({ has: page.locator('.cmenu-top') })).toHaveCount(tops.length + 1)
+    await expect(panel.locator('.cmenu-col').filter({ has: page.locator('.cmenu-top') })).toHaveCount(tops.length)
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
     await page.locator('.nav-catalog').click()
