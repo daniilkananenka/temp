@@ -16,7 +16,7 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.(
  * Фильтры и сортировка — в браузере по уже загруженному списку, без запросов к серверу:
  * ответ мгновенный даже на слабом телефоне. Первые 24 карточки приходят готовой разметкой.
  */
-export function CatalogView({ items, title }: { items: CardItem[]; title: string }) {
+export function CatalogView({ items, title, description }: { items: CardItem[]; title: string; description?: string }) {
   const [q, setQ] = useState('')
   const [shape, setShape] = useState('')
   const [material, setMaterial] = useState('')
@@ -47,6 +47,10 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
   // Материал показываем, только если в разделе есть и формованные, и литые
   const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
   const hasVolume = items.some((i) => i.volume)
+  // Галочка нужна, только если в разделе есть и товары с ценой, и без неё
+  const mixedPrices = items.some((i) => !i.price) && items.some((i) => i.price)
+  // Панель фильтров — только когда есть что выбирать
+  const hasFilters = shapes.length > 1 || materials.length > 1 || hasVolume
 
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean)
@@ -77,7 +81,7 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
     return out.sort(cmp[sort])
   }, [items, q, shape, material, vmin, vmax, priced, sort])
 
-  const active = [shape, material, vmin, vmax, priced ? '1' : ''].filter(Boolean).length
+  const active = [shape, material, vmin, vmax].filter(Boolean).length
   const reset = () => {
     setShape('')
     setMaterial('')
@@ -96,13 +100,16 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
       <div className="section-head" style={{ marginBottom: 12 }}>
         <div>
           <h1 className="page-title">{q ? `Поиск: «${q}»` : title}</h1>
+          {description && !q && <p className="muted cat-lead">{description}</p>}
         </div>
       </div>
       <div className="toolbar">
-        <button type="button" className="btn btn-ghost btn-sm filters-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <Icon name="filter" size={15} /> Фильтры{active ? ` · ${active}` : ''}
-        </button>
-        <span className="small muted">
+        {hasFilters && (
+          <button type="button" className="btn btn-ghost btn-sm filters-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            <Icon name="filter" size={15} /> Фильтры{active ? ` · ${active}` : ''}
+          </button>
+        )}
+        <span className="small muted found">
           Найдено: <b className="mono">{list.length}</b>
         </span>
         {q && (
@@ -118,6 +125,11 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
           </button>
         )}
         <span className="spacer" />
+        {mixedPrices && (
+          <label className="fitem fitem-tool">
+            <input type="checkbox" checked={priced} onChange={(e) => setPriced(e.target.checked)} /> Только с ценой
+          </label>
+        )}
         <select
           aria-label="Сортировка"
           value={sort}
@@ -134,48 +146,48 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
         </select>
       </div>
 
-      <div className="filters-inline" data-open={open}>
-        <label className="fitem">
-          <input type="checkbox" checked={priced} onChange={(e) => setPriced(e.target.checked)} /> Только с ценой
-        </label>
-        {shapes.length > 1 && (
-          <div className="seg seg-sm" role="group" aria-label="Форма">
-            <button type="button" aria-pressed={!shape} onClick={() => (setShape(''), setParam('shape', ''))}>
-              Любая форма
+      {hasFilters && (
+        <div className="filters-inline" data-open={open}>
+          {/* Кнопки — переключатели: повторное нажатие снимает выбор, без отдельной «любой» */}
+          {shapes.length > 1 && (
+            <div className="fgroup">
+              <span className="small muted">Форма</span>
+              <div className="seg seg-sm" role="group" aria-label="Форма">
+                {shapes.map((s) => (
+                  <button key={s} type="button" aria-pressed={shape === s} onClick={() => { const v = shape === s ? '' : s; setShape(v); setParam('shape', v) }}>
+                    {SHAPES[s] ?? s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {materials.length > 1 && (
+            <div className="fgroup">
+              <span className="small muted">Материал</span>
+              <div className="seg seg-sm" role="group" aria-label="Материал">
+                {materials.map((m) => (
+                  <button key={m} type="button" aria-pressed={material === m} onClick={() => { const v = material === m ? '' : m; setMaterial(v); setParam('material', v) }}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {hasVolume && (
+            <div className="range" aria-label="Объём, л">
+              <span className="small muted">Объём, л</span>
+              <input aria-label="Объём от" inputMode="decimal" placeholder="от" value={vmin} onChange={(e) => setVmin(e.target.value)} />
+              <span>–</span>
+              <input aria-label="Объём до" inputMode="decimal" placeholder="до" value={vmax} onChange={(e) => setVmax(e.target.value)} />
+            </div>
+          )}
+          {active > 0 && (
+            <button type="button" className="link-btn" onClick={reset}>
+              Сбросить
             </button>
-            {shapes.map((s) => (
-              <button key={s} type="button" aria-pressed={shape === s} onClick={() => (setShape(s), setParam('shape', s))}>
-                {SHAPES[s] ?? s}
-              </button>
-            ))}
-          </div>
-        )}
-        {materials.length > 1 && (
-          <div className="seg seg-sm" role="group" aria-label="Материал">
-            <button type="button" aria-pressed={!material} onClick={() => (setMaterial(''), setParam('material', ''))}>
-              Любой материал
-            </button>
-            {materials.map((m) => (
-              <button key={m} type="button" aria-pressed={material === m} onClick={() => (setMaterial(m), setParam('material', m))}>
-                {m}
-              </button>
-            ))}
-          </div>
-        )}
-        {hasVolume && (
-          <div className="range" aria-label="Объём, л">
-            <span className="small muted">Объём, л</span>
-            <input aria-label="Объём от" inputMode="decimal" placeholder="от" value={vmin} onChange={(e) => setVmin(e.target.value)} />
-            <span>–</span>
-            <input aria-label="Объём до" inputMode="decimal" placeholder="до" value={vmax} onChange={(e) => setVmax(e.target.value)} />
-          </div>
-        )}
-        {active > 0 && (
-          <button type="button" className="link-btn" onClick={reset}>
-            Сбросить
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {list.length ? (
         <div className="grid cols-3 pgrid">

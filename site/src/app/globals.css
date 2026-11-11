@@ -319,15 +319,19 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .cat-card-subs a { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 2px; font-size: 13.5px; color: var(--ink-2); }
 .cat-card-subs a:hover { color: var(--green); }
 .cat-card-subs .n { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
-.cat-desc { margin-top: 24px; max-width: 70ch; }
+.cat-lead { margin-top: 6px; max-width: 70ch; font-size: 14.5px; }
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .toolbar select, .input-sm, .input.input-sm { height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background-color: var(--surface); padding: 0 12px; font-size: 13.5px; }
 .input-sm { min-width: 0; flex: 1 1 200px; max-width: 280px; }
 .toolbar > .seg-sm { align-self: center; }
-.filters-inline { display: flex; gap: 14px 18px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+/* Одна высота во всех разделах: строка контролов 38px + отступы */
+.filters-inline { display: flex; gap: 14px 18px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; padding: 10px 12px; min-height: 60px; box-sizing: border-box; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .filters-toggle { display: none; }
 .fitem { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
 .fitem input { accent-color: var(--green); width: 17px; height: 17px; }
+/* Галочка у сортировки: отделена от «Найдено», чтобы не читалась как его часть */
+.fitem-tool { margin-right: 8px; }
+.fgroup { display: inline-flex; gap: 8px; align-items: center; }
 .range { display: inline-flex; gap: 6px; align-items: center; }
 .range input { width: 64px; height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); padding: 0 8px; font-family: var(--font-mono); font-size: 13px; }
 .more { display: flex; justify-content: center; margin-top: 24px; }
@@ -701,6 +705,10 @@ table.data tr:last-child td { border-bottom: 0; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  /* Перенос строки: «Фильтры» и «Найдено» сверху, сортировка и галочка снизу — галочка не читается как часть «Найдено» */
+  .toolbar .spacer { flex-basis: 100%; height: 0; }
+  .toolbar .fitem-tool { order: 1; margin-right: 0; }
+  .fgroup { flex-direction: column; align-items: flex-start; gap: 6px; }
   .input.input-sm { font-size: 16px; } /* iOS не зумит поле при фокусе */
   :root { --tabbar: calc(58px + env(safe-area-inset-bottom, 0px)); }
   body { font-size: 15px; }

@@ -126,8 +126,7 @@ export function CatalogPage({ cat }: { cat: Category }) {
               ))}
             </div>
           )}
-          <CatalogView items={cardsOf(productsIn(cat.slug))} title={cat.title} />
-          {cat.description && <p className="muted small cat-desc">{cat.description}</p>}
+          <CatalogView items={cardsOf(productsIn(cat.slug))} title={cat.title} description={cat.description} />
         </div>
       </div>
     </div>
