@@ -55,7 +55,7 @@ export default function AccountHome() {
                   Просрочена оплата {money(remainingOf(o))} по счёту {o.invoice!.number}
                 </b>
                 <span className="small">
-                  {companyTitle(companyOf(o)!)} · срок был {date(o.invoice!.dueAt!)}. Пока долг не погашен, новые заказы с отсрочкой не согласуют
+                  {companyTitle(companyOf(o)!)} · срок был {date(o.invoice!.dueAt!)}. Пока долг не погашен, новые заказы с отсрочкой не согласуют
                 </span>
               </div>
               <Link className="btn btn-sm btn-bad" href={`/account/order?id=${o.id}`}>

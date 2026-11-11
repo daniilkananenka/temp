@@ -433,6 +433,8 @@ select.input, .toolbar select { padding-right: 36px; }
 @media (max-width: 760px) { .overdue-list li { grid-template-columns: minmax(0, 1fr) auto; } .overdue-list li .small { grid-column: 1 / -1; grid-row: 2; } }
 .action-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .action-alert > div { display: flex; flex-direction: column; gap: 2px; }
+/* Текст плашки — ровными строками, без одинокого слова на последней */
+.action-alert > div > span { text-wrap: balance; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); }
 .check input { margin-top: 2px; accent-color: var(--green); width: 17px; height: 17px; }
 .divider { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12px; margin: 18px 0; }

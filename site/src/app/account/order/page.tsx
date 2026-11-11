@@ -97,8 +97,7 @@ function OrderView() {
           <div>
             <b>Согласование начнётся после погашения просрочки: {money(blockSum)}</b>
             <span className="small">
-              {blockers.length === 1 ? `Счёт ${blockers[0].invoice!.number}, срок был ${date(blockers[0].invoice!.dueAt!)}` : `Просроченных счетов: ${blockers.length}`}. Пока долг не погашен, руководитель
-              отдела продаж не согласует отгрузку с отсрочкой
+              {blockers.length === 1 ? `Счёт ${blockers[0].invoice!.number}, срок был ${date(blockers[0].invoice!.dueAt!)}` : `Просроченных счетов: ${blockers.length}`}. Пока долг не погашен, отгрузку с отсрочкой не согласуют
             </span>
           </div>
           <Link className="btn btn-sm btn-bad" href={`/account/finance?company=${o.companyId}`}>
