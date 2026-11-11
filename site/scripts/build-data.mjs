@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
+import { buildMapping, materialOf, REDIRECT_TO_CATALOG, TAXONOMY } from './taxonomy.mjs'
 
 const ROOT = process.cwd()
 const SRC = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-data/products.json'), 'utf8'))
@@ -242,6 +243,7 @@ const HIDE_ATTR = new Set(['Поставщик'])
 
 const products = []
 let matched = 0
+const TO_NEW = buildMapping()
 for (const ap of AM.products) {
   const sp = seedByUrl.get(last(ap.url)) ?? (ap.sku ? seedBySku.get(norm(ap.sku)) : undefined)
   if (sp) matched++
@@ -256,8 +258,12 @@ for (const ap of AM.products) {
     slug,
     name: ap.name,
     sku: ap.sku,
-    cat: ap.cat,
-    also: ap.alsoIn ?? [],
+    // Раздел демо (scripts/taxonomy.mjs); исходный раздел amina.by — для проверки каталога и редиректов
+    cat: TO_NEW.get(ap.cat) ?? ap.cat,
+    also: [],
+    aminaCat: ap.cat,
+    aminaAlso: ap.alsoIn ?? [],
+    material: materialOf(ap.cat),
     kind,
     img: img ? img.id : null,
     studio: Boolean(ap.imageFile?.endsWith('.png')),
@@ -285,17 +291,38 @@ const heroSoft = studio.find((x) => norm(x.sku) === 'fp11') ?? pick('gorshki-mya
 const heroCas = pick('kassety', 1)[0]
 const hero = [ic35, heroSoft, heroCas].filter(Boolean).map((p) => p.slug)
 
-// Дерево — как на amina.by: разделы с товарами и их родители, в порядке меню
-const SHORT = new Map(AMINA_TREE.map((c) => [c.slug, c]))
-const used = new Set(products.map((p) => p.cat))
-for (const t of AM.tree) if (t.parent && used.has(t.slug)) used.add(t.parent)
-const subtree = (slug) => [slug, ...AM.tree.filter((c) => c.parent === slug).map((c) => c.slug)]
-const categories = AM.tree.filter((c) => used.has(c.slug)).map((c, i) => {
-  const inside = new Set(subtree(c.slug))
-  const cover = c.slug === 'gorshki-litye-tverdye' ? ic35 : studio.find((x) => inside.has(x.cat)) ?? products.find((x) => x.img && inside.has(x.cat))
-  const k = SHORT.get(c.slug)
-  return { slug: c.slug, title: c.title, short: k?.short ?? c.title, parent: c.parent ?? null, sort: i, description: k?.description ?? '', image: cover?.img ?? null, notInMenu: Boolean(c.notInMenu) }
+// Разделы демо — своя группировка (scripts/taxonomy.mjs), товары те же, что на amina.by
+const flat = TAXONOMY.flatMap((t) => [{ ...t, parent: null }, ...t.children.map((c) => ({ ...c, parent: t.slug }))])
+const categories = flat.map((c, i) => {
+  const inside = new Set(c.parent ? [c.slug] : [c.slug, ...flat.filter((x) => x.parent === c.slug).map((x) => x.slug)])
+  const preferIc35 = (c.slug === 'gorshki-i-kontejnery' || c.slug === 'gorshki-litye') && ic35
+  const cover = preferIc35 ? ic35 : studio.find((x) => x.img && inside.has(x.cat)) ?? products.find((x) => x.img && inside.has(x.cat))
+  return { slug: c.slug, title: c.title, short: c.short, parent: c.parent, sort: i, description: c.description ?? '', image: cover?.img ?? null }
 })
+
+// Редиректы со старых адресов: раздел amina.by → новый раздел демо (таблица redirects.md и firebase.json)
+{
+  const titleOf = new Map(flat.map((c) => [c.slug, c.title]))
+  const rows = AMINA_TREE.map((a) => {
+    const to = REDIRECT_TO_CATALOG.has(a.slug) ? '/catalog' : `/catalog/${TO_NEW.get(a.slug)}`
+    const n = new Set(products.filter((p) => p.aminaCat === a.slug || p.aminaAlso.includes(a.slug) || AMINA_TREE.some((x) => x.parent === a.slug && (p.aminaCat === x.slug))).map((p) => p.slug)).size
+    const amina = `https://amina.by/${a.parent ? `${a.parent}/` : ''}${a.slug}/`
+    return { a, from: `/catalog/${a.slug}`, to, toTitle: to === '/catalog' ? 'Каталог' : titleOf.get(TO_NEW.get(a.slug)), amina, n }
+  })
+  let md = '# Редиректы разделов каталога\n\n'
+  md += 'Каталог демо сгруппирован по-своему (scripts/taxonomy.mjs): 7 разделов по задаче покупателя вместо дерева amina.by. '
+  md += 'Товары те же. Таблица — план редиректов со старых адресов разделов; для демо они же заданы в firebase.json. '
+  md += 'Генерируется `npm run data`.\n\n'
+  md += '| Раздел amina.by | Старый адрес | Новый адрес | Новый раздел | Товаров |\n|---|---|---|---|---|\n'
+  for (const r of rows) md += `| ${r.a.parent ? '↳ ' : ''}${r.a.title} | [${r.amina.replace('https://', '')}](${r.amina}) | \`${r.to}\` | ${r.toTitle} | ${r.n} |\n`
+  fs.writeFileSync(path.join(ROOT, 'redirects.md'), md)
+  // В демо адреса разделов повторяли слаги amina.by: старые /catalog/<слаг> ведём на новые (кроме совпавших)
+  const fbPath = path.join(ROOT, 'firebase.json')
+  const fb = JSON.parse(fs.readFileSync(fbPath, 'utf8'))
+  const newSlugs = new Set(flat.map((c) => c.slug))
+  fb.hosting.redirects = rows.filter((r) => !newSlugs.has(r.a.slug)).map((r) => ({ source: r.from, destination: r.to, type: 301 }))
+  fs.writeFileSync(fbPath, JSON.stringify(fb, null, 2) + '\n')
+}
 
 // Калькулятор: товары по умолчанию
 const ofKind = (k) => products.filter((p) => p.kind === k && p.price)

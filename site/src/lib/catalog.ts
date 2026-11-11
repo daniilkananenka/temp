@@ -27,10 +27,15 @@ export type Product = {
   slug: string
   name: string
   sku: string | null
-  /** Раздел каталога Amina (слаг как на текущих сайтах) */
+  /** Подраздел каталога демо (scripts/taxonomy.mjs) */
   cat: string
-  /** Другие разделы, где товар тоже показывается на amina.by */
+  /** Другие разделы демо, где товар тоже показывается */
   also: string[]
+  /** Исходный раздел на amina.by — для проверки каталога и редиректов */
+  aminaCat: string
+  aminaAlso: string[]
+  /** Формованные или литые: на amina.by это были разные разделы, у нас — фильтр */
+  material?: string
   /** Тип товара для калькулятора и заглушки фото */
   kind: string
   img: string | null
@@ -49,7 +54,7 @@ export type Product = {
   src: string
 }
 
-export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null; notInMenu?: boolean }
+export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null }
 export type TreeNode = { slug: string; title: string; parent?: string | null; broken?: string; notInMenu?: boolean; count?: number }
 
 /** Компактная запись для клиента: поиск, корзина, быстрый заказ, кабинет. */
@@ -162,6 +167,7 @@ export const toCard = (p: Product): CardItem => ({
   chips: cardChips(p).map(([, v]) => v),
   volume: p.tech.volume,
   shape: p.tech.shape,
+  material: p.material,
   rank: rank.get(p.slug) ?? 999,
 })
 export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

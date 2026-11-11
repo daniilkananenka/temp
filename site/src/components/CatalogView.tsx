@@ -19,6 +19,7 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.(
 export function CatalogView({ items, title }: { items: CardItem[]; title: string }) {
   const [q, setQ] = useState('')
   const [shape, setShape] = useState('')
+  const [material, setMaterial] = useState('')
   const [vmin, setVmin] = useState('')
   const [vmax, setVmax] = useState('')
   const [priced, setPriced] = useState(false)
@@ -30,6 +31,7 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
   const onQuery = (p: URLSearchParams) => {
     setQ(p.get('q') ?? '')
     setShape(p.get('shape') ?? '')
+    setMaterial(p.get('material') ?? '')
     setSort((p.get('sort') as Sort) || 'popular')
     setLimit(PAGE)
   }
@@ -42,6 +44,8 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
   }
 
   const shapes = useMemo(() => Array.from(new Set(items.map((i) => i.shape).filter(Boolean))) as string[], [items])
+  // Материал показываем, только если в разделе есть и формованные, и литые
+  const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
   const hasVolume = items.some((i) => i.volume)
 
   const list = useMemo(() => {
@@ -56,6 +60,7 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
         if (!(compact && sku.includes(compact)) && !words.every((w) => norm(i.name).includes(w))) return false
       }
       if (shape && i.shape !== shape) return false
+      if (material && i.material !== material) return false
       if (priced && !i.price) return false
       if (lo != null && (i.volume ?? -1) < lo) return false
       if (hi != null && (i.volume ?? Infinity) > hi) return false
@@ -70,15 +75,17 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     }
     return out.sort(cmp[sort])
-  }, [items, q, shape, vmin, vmax, priced, sort])
+  }, [items, q, shape, material, vmin, vmax, priced, sort])
 
-  const active = [shape, vmin, vmax, priced ? '1' : ''].filter(Boolean).length
+  const active = [shape, material, vmin, vmax, priced ? '1' : ''].filter(Boolean).length
   const reset = () => {
     setShape('')
+    setMaterial('')
     setVmin('')
     setVmax('')
     setPriced(false)
     setParam('shape', '')
+    setParam('material', '')
   }
 
   return (
@@ -139,6 +146,18 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
             {shapes.map((s) => (
               <button key={s} type="button" aria-pressed={shape === s} onClick={() => (setShape(s), setParam('shape', s))}>
                 {SHAPES[s] ?? s}
+              </button>
+            ))}
+          </div>
+        )}
+        {materials.length > 1 && (
+          <div className="seg seg-sm" role="group" aria-label="Материал">
+            <button type="button" aria-pressed={!material} onClick={() => (setMaterial(''), setParam('material', ''))}>
+              Любой материал
+            </button>
+            {materials.map((m) => (
+              <button key={m} type="button" aria-pressed={material === m} onClick={() => (setMaterial(m), setParam('material', m))}>
+                {m}
               </button>
             ))}
           </div>

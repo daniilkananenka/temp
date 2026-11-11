@@ -11,5 +11,6 @@ export type CardItem = {
   chips: string[]
   volume?: number
   shape?: string
+  material?: string
   rank: number
 }

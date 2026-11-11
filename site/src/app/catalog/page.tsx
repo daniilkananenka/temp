@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { CatalogPage } from '@/components/CatalogPage'
+import { CatalogIndex } from '@/components/CatalogPage'
 
-export const metadata: Metadata = { title: 'Каталог', description: 'Горшки, кассеты, грунты, удобрения и агроткань оптом от производителя' }
+export const metadata: Metadata = { title: 'Каталог', description: 'Горшки, кассеты, кашпо, грунты, удобрения и укрывные материалы оптом от производителя' }
 
 export default function Page() {
-  return <CatalogPage />
+  return <CatalogIndex />
 }

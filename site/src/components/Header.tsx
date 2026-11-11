@@ -1,11 +1,19 @@
 import Link from 'next/link'
 import React from 'react'
-import { topCategories } from '@/lib/catalog'
+import { childrenOf, productsIn, topCategories } from '@/lib/catalog'
+import { CatalogMenu, type MenuSection } from './CatalogMenu'
 import { contactHref, SITE } from '@/lib/site'
 import { AccountLink, CartLink, SearchBox } from './header-client'
 import { Icon, LogoMark } from './Icon'
 
 const phone = SITE.phones[0]
+
+const sections: MenuSection[] = topCategories.map((t) => ({
+  slug: t.slug,
+  title: t.title,
+  count: productsIn(t.slug).length,
+  children: childrenOf(t.slug).map((c) => ({ slug: c.slug, title: c.short, count: productsIn(c.slug).length })),
+}))
 
 export function Header() {
   return (
@@ -33,16 +41,18 @@ export function Header() {
       <nav className="nav" aria-label="Каталог">
         <div className="wrap">
           <div className="nav-links">
-            <Link className="nav-catalog" href="/catalog">
-              <Icon name="grid" size={14} /> Каталог
-            </Link>
-            {topCategories.map((c) => (
-              <Link key={c.slug} className="nav-cat" href={`/catalog/${c.slug}`} prefetch={false}>
-                {c.short}
-              </Link>
-            ))}
-            <Link href="/calculator" prefetch={false}>
+            <CatalogMenu sections={sections} />
+            <Link className="nav-cat" href="/calculator" prefetch={false}>
               Калькулятор
+            </Link>
+            <Link className="nav-cat" href="/info/delivery" prefetch={false}>
+              Доставка и оплата
+            </Link>
+            <Link className="nav-cat" href="/info/b2b" prefetch={false}>
+              Отсрочка платежа
+            </Link>
+            <Link className="nav-cat" href="/info/custom" prefetch={false}>
+              Изготовление на заказ
             </Link>
           </div>
           <div className="nav-side">

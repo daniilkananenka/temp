@@ -15,7 +15,7 @@ const ic35 = catalog.products.find((p) => (p.sku ?? '').toLowerCase().replace(/[
 const PAGES = [
   ['Главная', '/'],
   ['Каталог (все позиции)', '/catalog'],
-  ['Категория', '/catalog/gorshki-litye-tverdye'],
+  ['Категория', '/catalog/gorshki-litye'],
   ['Карточка товара IC35B', `/product/${ic35}`],
   ['Калькулятор', '/calculator'],
   ['Вход', '/login'],

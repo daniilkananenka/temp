@@ -56,6 +56,133 @@
           }
         ]
       }
+    ],
+    "redirects": [
+      {
+        "source": "/catalog/gorshki-myagkie-formovannye",
+        "destination": "/catalog/gorshki-myagkie",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-myagkie-kvadratnye",
+        "destination": "/catalog/gorshki-myagkie",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-myagkie-kruglye-standartnye",
+        "destination": "/catalog/gorshki-myagkie",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-myagkie-kvadratno-kruglye",
+        "destination": "/catalog/gorshki-myagkie",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-myagkie-vysokie-roza",
+        "destination": "/catalog/gorshki-myagkie",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-litye-tverdye",
+        "destination": "/catalog/gorshki-litye",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-litye-kvadratnye",
+        "destination": "/catalog/gorshki-litye",
+        "type": 301
+      },
+      {
+        "source": "/catalog/litye-litye-kruglye-standartnye",
+        "destination": "/catalog/gorshki-litye",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-litye-kvadratno-kruglye",
+        "destination": "/catalog/gorshki-litye",
+        "type": 301
+      },
+      {
+        "source": "/catalog/gorshki-litye-vysokie-roza",
+        "destination": "/catalog/gorshki-litye",
+        "type": 301
+      },
+      {
+        "source": "/catalog/dekorativnye-kashpo",
+        "destination": "/catalog/kashpo",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kashpo-myagkie-formovannye",
+        "destination": "/catalog/kashpo",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kashpo-tverdye-litye",
+        "destination": "/catalog/kashpo",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kassety-dlya-rassady-transportnye-ramki-poddony",
+        "destination": "/catalog/kassety-poddony-ramki",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kassety-i-poddony-formovannye",
+        "destination": "/catalog/kassety-i-poddony",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kassety-dlya-rassady-litye",
+        "destination": "/catalog/kassety-i-poddony",
+        "type": 301
+      },
+      {
+        "source": "/catalog/transportnye-kassety-ramki-formovannye",
+        "destination": "/catalog/transportnye-ramki",
+        "type": 301
+      },
+      {
+        "source": "/catalog/transportnye-kassety-ramki-litye",
+        "destination": "/catalog/transportnye-ramki",
+        "type": 301
+      },
+      {
+        "source": "/catalog/kassety-invitro",
+        "destination": "/catalog/kassety-i-poddony",
+        "type": 301
+      },
+      {
+        "source": "/catalog/soputstvuyushie-tovary-osmokot-agrotkan-i-tp",
+        "destination": "/catalog",
+        "type": 301
+      },
+      {
+        "source": "/catalog/sredstva-zashity-rastenij-szr",
+        "destination": "/catalog/udobreniya",
+        "type": 301
+      },
+      {
+        "source": "/catalog/06-soputstvuyushie-tovary-pod-zakaz",
+        "destination": "/catalog",
+        "type": 301
+      },
+      {
+        "source": "/catalog/soputka-prochaya-pod-zakaz",
+        "destination": "/catalog",
+        "type": 301
+      },
+      {
+        "source": "/catalog/hozyajstvennye-tovary",
+        "destination": "/catalog/instrument-i-hoztovary",
+        "type": 301
+      },
+      {
+        "source": "/catalog/dekorativnye-gorshki-dlya-cvetov",
+        "destination": "/catalog/kashpo-i-vazony",
+        "type": 301
+      }
     ]
   }
 }

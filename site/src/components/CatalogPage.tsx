@@ -1,68 +1,133 @@
 import Link from 'next/link'
 import React from 'react'
-import { cardsOf, categories, getCategory, products, productsIn, topCategories, childrenOf, type Category } from '@/lib/catalog'
+import { cardsOf, categories, childrenOf, featured, getCategory, productsIn, topCategories, type Category } from '@/lib/catalog'
 import { CatalogView } from './CatalogView'
-import { TreeActiveScroll } from './TreeActiveScroll'
+import { Icon } from './Icon'
+import { ProductGrid } from './ProductCard'
+import { ProductImage } from './ui'
 
-/** Общая раскладка каталога: дерево категорий слева, список с фильтрами справа. */
-export function CatalogPage({ cat }: { cat?: Category }) {
-  const list = cat ? productsIn(cat.slug) : products
-  const parent = cat?.parent ? getCategory(cat.parent) : undefined
-  const count = (slug: string) => productsIn(slug).length
+const count = (slug: string) => productsIn(slug).length
+
+/** Хлебные крошки каталога */
+function Crumbs({ cat, parent }: { cat?: Category; parent?: Category }) {
+  return (
+    <nav className="crumbs" aria-label="Навигация">
+      <Link href="/">Главная</Link>
+      <span>/</span>
+      {cat ? <Link href="/catalog">Каталог</Link> : <span>Каталог</span>}
+      {parent && (
+        <>
+          <span>/</span>
+          <Link href={`/catalog/${parent.slug}`}>{parent.title}</Link>
+        </>
+      )}
+      {cat && (
+        <>
+          <span>/</span>
+          <span>{cat.title}</span>
+        </>
+      )}
+    </nav>
+  )
+}
+
+/**
+ * Вход в каталог: плитки разделов с подразделами. Покупатель сразу выбирает раздел,
+ * а не листает все товары или всё дерево. Ниже — ходовые позиции.
+ */
+export function CatalogIndex() {
   return (
     <div className="wrap">
-      <nav className="crumbs" aria-label="Навигация">
-        <Link href="/">Главная</Link>
-        <span>/</span>
-        {cat ? <Link href="/catalog">Каталог</Link> : <span>Каталог</span>}
-        {parent && (
-          <>
-            <span>/</span>
-            <Link href={`/catalog/${parent.slug}`}>{parent.title}</Link>
-          </>
-        )}
-        {cat && (
-          <>
-            <span>/</span>
-            <span>{cat.title}</span>
-          </>
-        )}
-      </nav>
-      <div className="catalog">
-        <aside className="filters cat-tree" aria-label="Категории">
-          <Link href="/catalog" aria-current={!cat ? 'page' : undefined}>
-            Все товары <span className="n">{products.length}</span>
-          </Link>
-          {topCategories.map((t) => (
-            <React.Fragment key={t.slug}>
-              <Link href={`/catalog/${t.slug}`} aria-current={cat?.slug === t.slug ? 'page' : undefined} prefetch={false}>
-                {t.title} <span className="n">{count(t.slug)}</span>
-              </Link>
+      <Crumbs />
+      <h1 className="page-title">Каталог</h1>
+      <div className="cat-index">
+        {topCategories.map((t) => (
+          <section key={t.slug} className="cat-card">
+            <Link className="cat-card-head" href={`/catalog/${t.slug}`} prefetch={false}>
+              <span className="cover">
+                <ProductImage img={t.image} alt="" cat={t.slug} sizes="120px" />
+              </span>
+              <span className="cat-card-title">
+                <b>{t.title}</b>
+                <span className="count">{count(t.slug)} позиций</span>
+              </span>
+            </Link>
+            <ul className="cat-card-subs">
               {childrenOf(t.slug).map((c) => (
-                <Link key={c.slug} className="child" href={`/catalog/${c.slug}`} aria-current={cat?.slug === c.slug ? 'page' : undefined} prefetch={false}>
-                  {c.short} <span className="n">{count(c.slug)}</span>
+                <li key={c.slug}>
+                  <Link href={`/catalog/${c.slug}`} prefetch={false}>
+                    {c.short} <span className="n">{count(c.slug)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <section className="section" style={{ paddingBottom: 0 }}>
+        <div className="section-head">
+          <h2>Ходовые позиции</h2>
+          <Link className="btn btn-ghost" href="/calculator" prefetch={false}>
+            Рассчитать комплект <Icon name="chev" size={14} />
+          </Link>
+        </div>
+        <ProductGrid items={cardsOf(featured)} />
+      </section>
+    </div>
+  )
+}
+
+/**
+ * Раздел каталога: слева только его ветка (раздел и подразделы), остальные разделы — одной строкой каждый;
+ * справа список с фильтрами.
+ */
+export function CatalogPage({ cat }: { cat: Category }) {
+  const parent = cat.parent ? getCategory(cat.parent) : undefined
+  const top = parent ?? cat
+  const subs = childrenOf(top.slug)
+  return (
+    <div className="wrap">
+      <Crumbs cat={cat} parent={parent} />
+      <div className="catalog">
+        <aside className="filters cat-tree" aria-label="Разделы каталога">
+          <Link className="cat-back" href="/catalog">
+            <Icon name="back" size={13} /> Весь каталог
+          </Link>
+          <Link className="cat-top" href={`/catalog/${top.slug}`} aria-current={cat.slug === top.slug ? 'page' : undefined} prefetch={false}>
+            {top.title} <span className="n">{count(top.slug)}</span>
+          </Link>
+          {subs.map((c) => (
+            <Link key={c.slug} className="child" href={`/catalog/${c.slug}`} aria-current={cat.slug === c.slug ? 'page' : undefined} prefetch={false}>
+              {c.short} <span className="n">{count(c.slug)}</span>
+            </Link>
+          ))}
+          <div className="cat-others">
+            <span className="tiny dim">Другие разделы</span>
+            {topCategories
+              .filter((t) => t.slug !== top.slug)
+              .map((t) => (
+                <Link key={t.slug} href={`/catalog/${t.slug}`} prefetch={false}>
+                  {t.short} <span className="n">{count(t.slug)}</span>
                 </Link>
               ))}
-            </React.Fragment>
-          ))}
-          <TreeActiveScroll active={cat?.slug} />
+          </div>
         </aside>
         <div>
-          {/* Разделы чипами: на телефоне и планшете дерева слева нет */}
-          {(() => {
-            const list = !cat ? topCategories : childrenOf(cat.slug).length ? childrenOf(cat.slug) : parent ? childrenOf(parent.slug) : []
-            return list.length > 0 ? (
-              <div className={`subcats${cat ? '' : ' subcats-top'}`}>
-                {list.map((c) => (
-                  <Link key={c.slug} className="chip chip-btn" href={`/catalog/${c.slug}`} aria-current={c.slug === cat?.slug ? 'page' : undefined} prefetch={false}>
-                    {c.short} · {count(c.slug)}
-                  </Link>
-                ))}
-              </div>
-            ) : null
-          })()}
-          <CatalogView items={cardsOf(list)} title={cat ? cat.title : 'Весь каталог'} />
-          {cat?.description && <p className="muted small cat-desc">{cat.description}</p>}
+          {/* Подразделы чипами: на телефоне и планшете колонки слева нет */}
+          {subs.length > 0 && (
+            <div className="subcats">
+              <Link className="chip chip-btn" href={`/catalog/${top.slug}`} aria-current={cat.slug === top.slug ? 'page' : undefined} prefetch={false}>
+                Все · {count(top.slug)}
+              </Link>
+              {subs.map((c) => (
+                <Link key={c.slug} className="chip chip-btn" href={`/catalog/${c.slug}`} aria-current={c.slug === cat.slug ? 'page' : undefined} prefetch={false}>
+                  {c.short} · {count(c.slug)}
+                </Link>
+              ))}
+            </div>
+          )}
+          <CatalogView items={cardsOf(productsIn(cat.slug))} title={cat.title} />
+          {cat.description && <p className="muted small cat-desc">{cat.description}</p>}
         </div>
       </div>
     </div>

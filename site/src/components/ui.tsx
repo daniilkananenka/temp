@@ -12,17 +12,36 @@ export function Price({ price, qty, unit, className = 'price' }: { price: number
   )
 }
 
+/** Заглушка фото: по типу товара (kind) или по разделу каталога (плитки разделов) */
 const KIND_BY_CATEGORY: Record<string, string> = {
+  // типы товаров
   'gorshki-myagkie': 'pot',
   'gorshki-litye': 'pot',
   gorshki: 'pot',
+  kashpo: 'pot',
   kassety: 'cassette',
   grunt: 'bag',
   udobreniya: 'granules',
   agrotkan: 'roll',
   krepezh: 'pin',
-  'kassety-dlya-rassady-transportnye-ramki-poddony': 'cassette',
-  'soputstvuyushie-tovary-osmokot-agrotkan-i-tp': 'bag',
+  // разделы каталога
+  'gorshki-i-kontejnery': 'pot',
+  'sumki-dlya-rastenij': 'bag',
+  'kassety-poddony-ramki': 'cassette',
+  'kassety-i-poddony': 'cassette',
+  'transportnye-ramki': 'cassette',
+  'miniparniki-formovannye': 'cassette',
+  'kashpo-i-vazony': 'pot',
+  'grunty-i-udobreniya': 'bag',
+  'pochvouluchshiteli-mulcha': 'bag',
+  'ukryvnye-materialy': 'roll',
+  spanbond: 'roll',
+  'setka-zatenyayushaya': 'roll',
+  'setka-dlya-komov': 'roll',
+  meshkovina: 'roll',
+  'opory-i-upakovka-koma': 'pin',
+  'bambukovye-opory': 'pin',
+  'tovary-dlya-podvyazki': 'pin',
 }
 
 /** Фото товара: WebP нужного размера через srcset; без фото — честная заглушка по типу товара. */
