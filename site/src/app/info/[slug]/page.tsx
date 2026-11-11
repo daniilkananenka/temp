@@ -4,25 +4,24 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 import { Icon } from '@/components/Icon'
 import { RequestForm } from '@/components/RequestForm'
-import { PerRegion } from '@/components/ui'
 import { formatMoney } from '@/lib/pricing'
-import { REGIONS, type RegionCode } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 type Page = { title: string; lead: string; body: React.ReactNode; aside?: React.ReactNode }
 
-function Terms({ c }: { c: RegionCode }) {
-  const r = REGIONS[c]
+function Terms() {
+  const r = SITE
   return (
     <div className="stack">
       <div className="panel">
-        <h3>Получение · {r.name}</h3>
+        <h3>Получение</h3>
         <div className="stack">
           {r.delivery.map((d) => (
             <div key={d.code}>
               <b>{d.title}</b>
               <div className="small muted">
                 {d.note}
-                {!d.pickup && ` · от ${formatMoney(d.baseCost, c, 0)} + ${formatMoney(d.perKg, c)} за кг`}
+                {!d.pickup && ` · от ${formatMoney(d.baseCost, 0)} + ${formatMoney(d.perKg)} за кг`}
               </div>
             </div>
           ))}
@@ -45,7 +44,7 @@ function Terms({ c }: { c: RegionCode }) {
 const PAGES: Record<string, Page> = {
   about: {
     title: 'О производстве',
-    lead: 'Производим пластиковую тару для рассады и питомников в Гродно и поставляем её в Беларусь, Россию и Казахстан',
+    lead: 'Производим пластиковую тару для рассады и питомников в Гродно и поставляем её по всей Беларуси',
     body: (
       <>
         <h2>Что производим</h2>
@@ -69,7 +68,7 @@ const PAGES: Record<string, Page> = {
   },
   delivery: {
     title: 'Доставка и оплата',
-    lead: 'Самовывоз со складов или доставка перевозчиком. Юрлица платят по счёту или с отсрочкой по договору',
+    lead: 'Самовывоз со склада в Гродно или доставка перевозчиком. Юрлица платят по счёту или с отсрочкой по договору',
     body: (
       <>
         <h2>Как оформить заказ</h2>
@@ -86,7 +85,7 @@ const PAGES: Record<string, Page> = {
         <p>При оформлении сайт считает стоимость по весу заказа. Точную сумму по тарифам перевозчика подтверждает менеджер</p>
       </>
     ),
-    aside: <PerRegion as="div" render={(c) => <Terms c={c} />} />,
+    aside: <Terms />,
   },
   b2b: {
     title: 'Отсрочка платежа для оптовых клиентов',

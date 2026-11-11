@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
-import { useRegion } from '@/lib/client/region'
 import { companyTitle, type Req, type RequestItem } from '@/lib/model'
 import { toast } from './Toaster'
 
@@ -18,7 +17,6 @@ type Props = {
 
 /** Заявка менеджеру (запрос цены, изготовление на заказ, расчёт калькулятора). Видна в кабинете. */
 export function RequestForm({ kind, subject, items = [], withQty, unit, messageLabel = 'Комментарий', submitLabel = 'Отправить заявку' }: Props) {
-  const region = useRegion()
   const s = useDB()
   const user = s.session ? s.users.find((u) => u.id === s.session) : undefined
   const company = useMemo(() => s.companies.find((c) => c.userId === user?.id), [s.companies, user])
@@ -40,7 +38,6 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
         const req = addRequest({
           kind,
           subject,
-          region,
           contact: { name: String(f.get('name') ?? ''), phone, email: String(f.get('email') ?? '') || undefined, company: String(f.get('company') ?? '') || undefined },
           message: String(f.get('message') ?? '') || undefined,
           items: items.map((i) => ({ ...i, qty: qty || i.qty })),

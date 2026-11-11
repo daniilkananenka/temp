@@ -6,7 +6,6 @@
 import raw from '@/data/catalog.json'
 import { unitWeightKg } from './pricing'
 import type { CardItem } from './card'
-import type { Prices } from './pricing'
 
 export type Tech = {
   volume?: number
@@ -36,7 +35,8 @@ export type Product = {
   kind: string
   img: string | null
   studio: boolean
-  price: Prices | null
+  /** Цена за единицу, BYN */
+  price: number | null
   realPrice: boolean
   unit: string
   minOrder: number
@@ -59,7 +59,7 @@ export type IndexItem = {
   k: string | null
   c: string
   i: string | null
-  p: Prices | null
+  p: number | null
   u: string
   m: number
   st: number

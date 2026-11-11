@@ -1,19 +1,11 @@
 import Link from 'next/link'
 import React from 'react'
 import { topCategories } from '@/lib/catalog'
-import { contactHref, REGIONS } from '@/lib/regions'
-import { AccountLink, CartLink, RegionSwitch, SearchBox } from './header-client'
+import { contactHref, SITE } from '@/lib/site'
+import { AccountLink, CartLink, SearchBox } from './header-client'
 import { Icon, LogoMark } from './Icon'
-import { R } from './ui'
 
-const phoneOf = (c: 'by' | 'ru' | 'kz') => {
-  const ph = REGIONS[c].phones[0]
-  return (
-    <a className="nav-phone" href={contactHref(ph)}>
-      {ph.display}
-    </a>
-  )
-}
+const phone = SITE.phones[0]
 
 export function Header() {
   return (
@@ -54,10 +46,9 @@ export function Header() {
             </Link>
           </div>
           <div className="nav-side">
-            <span className="hide-sm">
-              <R by={phoneOf('by')} ru={phoneOf('ru')} kz={phoneOf('kz')} />
-            </span>
-            <RegionSwitch />
+            <a className="nav-phone hide-sm" href={contactHref(phone)}>
+              {phone.display}
+            </a>
           </div>
         </div>
       </nav>

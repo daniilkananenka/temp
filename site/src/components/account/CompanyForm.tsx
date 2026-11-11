@@ -2,24 +2,20 @@
 
 import React, { useState } from 'react'
 import { validTaxId, type Company } from '@/lib/model'
-import { REGION_LIST, REGIONS, type RegionCode } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 import type { CompanyInput } from '@/lib/client/db'
 
-/** Реквизиты юрлица. Набор полей зависит от страны: УНП (BY), ИНН/КПП (RU), БИН (KZ). */
-export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, withDelivery }: { initial?: Company; defaultCountry: RegionCode; submitLabel: string; onSubmit: (v: CompanyInput) => void; withDelivery?: boolean }) {
-  const [country, setCountry] = useState<RegionCode>(initial?.country ?? defaultCountry)
-  const [form, setForm] = useState(initial?.form ?? REGIONS[defaultCountry].forms[0])
+/** Реквизиты белорусского юрлица: УНП, юридический адрес, банк. */
+export function CompanyForm({ initial, submitLabel, onSubmit, withDelivery }: { initial?: Company; submitLabel: string; onSubmit: (v: CompanyInput) => void; withDelivery?: boolean }) {
+  const r = SITE
+  // Сохранённая форма могла остаться от старых данных — показываем её, только если она есть в списке
+  const [form, setForm] = useState(initial && r.forms.includes(initial.form) ? initial.form : r.forms[0])
   const [error, setError] = useState('')
-  const r = REGIONS[country]
   const isIp = form === 'ИП'
 
   const fillExample = (el: HTMLFormElement) => {
-    const ex: Record<RegionCode, Record<string, string>> = {
-      by: { name: 'Новый сад', taxId: '192345678', address: '220030, г. Минск, ул. Тимирязева, 10', bankAccount: 'BY12 BAPB 3012 1234 5678 9000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X', delivery: 'Минский р-н, д. Ратомка, 4' },
-      ru: { name: 'Агротепличный комплекс', taxId: '5001234567', kpp: '500101001', address: '142100, Московская обл., г. Подольск, ул. Комсомольская, 1', bankAccount: '40702810000000000001', bankName: 'ПАО Сбербанк', bic: '044525225', delivery: 'Московская обл., г. Подольск, ул. Комсомольская, 1' },
-      kz: { name: 'Green Steppe', taxId: '230440012345', address: 'г. Алматы, ул. Райымбека, 5', bankAccount: 'KZ58 601A 8710 0000 0001', bankName: 'АО «Народный банк Казахстана»', bic: 'HSBKKZKX', delivery: 'г. Алматы, ул. Райымбека, 5' },
-    }
-    for (const [k, v] of Object.entries(ex[country])) {
+    const ex: Record<string, string> = { name: 'Новый сад', taxId: '192345678', address: '220030, г. Минск, ул. Тимирязева, 10', bankAccount: 'BY12 BAPB 3012 1234 5678 9000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X', delivery: 'Минский р-н, д. Ратомка, 4' }
+    for (const [k, v] of Object.entries(ex)) {
       const input = el.elements.namedItem(k) as HTMLInputElement | null
       if (input) input.value = v
     }
@@ -33,32 +29,12 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
         const f = new FormData(e.currentTarget)
         const v = (k: string) => String(f.get(k) ?? '').trim()
         if (!v('name')) return setError(isIp ? 'Укажите ФИО предпринимателя' : 'Укажите название организации')
-        if (!validTaxId(country, v('taxId'))) return setError(`${r.taxIdLabel}: ${r.taxIdLengths.join(' или ')} цифр`)
+        if (!validTaxId(v('taxId'))) return setError(`${r.taxIdLabel}: ${r.taxIdLengths.join(' или ')} цифр`)
         if (!v('address')) return setError('Укажите юридический адрес')
         setError('')
-        onSubmit({ country, form, name: v('name'), taxId: v('taxId'), kpp: v('kpp'), address: v('address'), bankAccount: v('bankAccount'), bankName: v('bankName'), bic: v('bic'), delivery: v('delivery') })
+        onSubmit({ form, name: v('name'), taxId: v('taxId'), address: v('address'), bankAccount: v('bankAccount'), bankName: v('bankName'), bic: v('bic'), delivery: v('delivery') })
       }}
     >
-      <div className="field">
-        <span className="label">Страна регистрации</span>
-        <div className="seg" role="group">
-          {REGION_LIST.map((x) => (
-            <button
-              key={x.code}
-              type="button"
-              aria-pressed={country === x.code}
-              disabled={!!initial}
-              onClick={() => {
-                setCountry(x.code)
-                setForm(x.forms[0])
-              }}
-            >
-              {x.name}
-            </button>
-          ))}
-        </div>
-        <span className="hint">Определяет валюту, цены и склад для заказов на это юрлицо</span>
-      </div>
       <div className="form-grid">
         <div className="field">
           <label htmlFor="cf-form">Форма</label>
@@ -76,18 +52,12 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
           <label htmlFor="cf-name">{isIp ? 'ФИО предпринимателя' : 'Название без кавычек'}</label>
           <input className="input" id="cf-name" name="name" defaultValue={initial?.name} placeholder={isIp ? 'Иванов Иван Иванович' : 'Зелёный питомник'} required />
         </div>
-        {country === 'ru' && !isIp && (
-          <div className="field">
-            <label htmlFor="cf-kpp">КПП</label>
-            <input className="input mono" id="cf-kpp" name="kpp" inputMode="numeric" defaultValue={initial?.kpp} />
-          </div>
-        )}
         <div className="field full">
           <label htmlFor="cf-addr">Юридический адрес</label>
           <input className="input" id="cf-addr" name="address" defaultValue={initial?.address} required />
         </div>
         <div className="field">
-          <label htmlFor="cf-acc">Расчётный счёт {country === 'ru' ? '' : '(IBAN)'}</label>
+          <label htmlFor="cf-acc">Расчётный счёт (IBAN)</label>
           <input className="input mono" id="cf-acc" name="bankAccount" defaultValue={initial?.bankAccount} />
         </div>
         <div className="field">

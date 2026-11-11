@@ -3,7 +3,7 @@
  * Условия оплаты (предоплата или отсрочка с лимитом) живут у юрлица, потому что договор
  * заключается с юрлицом. Дебиторка считается по каждому юрлицу отдельно.
  */
-import { REGIONS, type RegionCode } from './regions'
+import { SITE } from './site'
 import { roundMoney } from './pricing'
 
 export const DAY = 86_400_000
@@ -17,11 +17,9 @@ export type Address = { id: string; label: string; address: string }
 export type Company = {
   id: string
   userId: string
-  country: RegionCode
   form: string
   name: string
   taxId: string
-  kpp?: string
   address: string
   bankAccount?: string
   bankName?: string
@@ -49,7 +47,6 @@ export type Order = {
   number: string
   userId: string
   companyId: string
-  region: RegionCode
   createdAt: number
   status: OrderStatus
   lines: OrderLine[]
@@ -80,7 +77,6 @@ export type Req = {
   userId?: string
   kind: 'calculator' | 'quote' | 'custom' | 'callback'
   subject: string
-  region: RegionCode
   contact: { name: string; phone: string; email?: string; company?: string }
   message?: string
   items: RequestItem[]
@@ -90,7 +86,8 @@ export type Req = {
 }
 
 export type DB = {
-  v: 2
+  /** 3 — сайт только для Беларуси: без стран у юрлиц, заказов и заявок */
+  v: 3
   users: User[]
   session: string | null
   companies: Company[]
@@ -133,8 +130,8 @@ export const termsLabel = (t: Terms) => (t.kind === 'prepay' ? 'Предопла
 export const companyTitle = (c: Pick<Company, 'form' | 'name'>) => (c.form === 'ИП' ? `ИП ${c.name}` : `${c.form} «${c.name}»`)
 
 // ---------- Деньги по заказу ----------
-export const paidOf = (o: Order) => roundMoney(o.payments.reduce((s, p) => s + p.amount, 0), REGIONS[o.region].digits)
-export const remainingOf = (o: Order) => Math.max(0, roundMoney(o.total - paidOf(o), REGIONS[o.region].digits))
+export const paidOf = (o: Order) => roundMoney(o.payments.reduce((s, p) => s + p.amount, 0))
+export const remainingOf = (o: Order) => Math.max(0, roundMoney(o.total - paidOf(o)))
 
 export type PayState = 'none' | 'awaiting' | 'partial' | 'paid' | 'overdue' | 'due'
 export function payStateOf(o: Order, now: number): PayState {
@@ -200,15 +197,14 @@ export function financeOf(c: Company, orders: Order[], now: number): Finance {
     }
   }
   const limit = c.terms.kind === 'deferral' ? c.terms.limit : 0
-  const d = REGIONS[c.country].digits
   return {
     limit,
-    debt: roundMoney(debt, d),
-    overdue: roundMoney(overdue, d),
+    debt: roundMoney(debt),
+    overdue: roundMoney(overdue),
     overdueDays,
-    reserved: roundMoney(reserved, d),
-    available: roundMoney(Math.max(0, limit - debt - reserved), d),
-    toPay: roundMoney(toPay, d),
+    reserved: roundMoney(reserved),
+    available: roundMoney(Math.max(0, limit - debt - reserved)),
+    toPay: roundMoney(toPay),
     nextDue,
   }
 }
@@ -238,4 +234,4 @@ export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: nu
   return { payment: 'deferral', status: 'review', tone: 'good', title: `Отсрочка ${t.days} дней`, text: `Оплатить нужно в течение ${t.days} дней после отгрузки. После заказа в лимите останется ${fmt(fin.available - total)}` }
 }
 
-export const validTaxId = (country: RegionCode, v: string) => /^\d+$/.test(v) && REGIONS[country].taxIdLengths.includes(v.length)
+export const validTaxId = (v: string) => /^\d+$/.test(v) && SITE.taxIdLengths.includes(v.length)

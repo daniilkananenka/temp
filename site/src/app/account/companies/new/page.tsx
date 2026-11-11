@@ -6,7 +6,6 @@ import React, { Suspense } from 'react'
 import { CompanyForm } from '@/components/account/CompanyForm'
 import { Icon } from '@/components/Icon'
 import { addCompany } from '@/lib/client/db'
-import { useRegion } from '@/lib/client/region'
 import { useCart } from '@/lib/client/cart'
 
 export default function Page() {
@@ -20,7 +19,6 @@ export default function Page() {
 function NewCompany() {
   const router = useRouter()
   const params = useSearchParams()
-  const region = useRegion()
   const cart = useCart()
   const onboarding = params.get('onboarding') === '1'
   const next = params.get('next')
@@ -45,7 +43,6 @@ function NewCompany() {
       </div>
       <div className="panel">
         <CompanyForm
-          defaultCountry={region}
           withDelivery
           submitLabel="Сохранить юрлицо"
           onSubmit={(v) => {

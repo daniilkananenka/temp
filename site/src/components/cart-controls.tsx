@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
-import { useRegion } from '@/lib/client/region'
-import { formatMoney, fmtQty, nextTier, normalizeQty, roundMoney, tierDiscount, type Prices } from '@/lib/pricing'
+import { formatMoney, fmtQty, nextTier, normalizeQty, roundMoney, tierDiscount } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
@@ -61,12 +60,11 @@ export function QtyInput({ value, onChange, min, step, size }: { value: number; 
 }
 
 /** Блок покупки в карточке товара: живая опт-цена, подсказка до следующей скидки, паллета. */
-export function BuyBox({ s, prices, minOrder, step, unit, palletQty }: { s: string; prices: Prices; minOrder: number; step: number; unit: string; palletQty: number | null }) {
-  const region = useRegion()
+export function BuyBox({ s, price, minOrder, step, unit, palletQty }: { s: string; price: number; minOrder: number; step: number; unit: string; palletQty: number | null }) {
   const [qty, setQty] = useState(minOrder)
-  const base = prices[region]
+  const base = price
   const disc = tierDiscount(qty)
-  const up = roundMoney(base * (1 - disc / 100), region === 'kz' ? 0 : 2)
+  const up = roundMoney(base * (1 - disc / 100))
   const next = nextTier(qty)
   const pallets = palletQty ? qty / palletQty : 0
 
@@ -93,11 +91,11 @@ export function BuyBox({ s, prices, minOrder, step, unit, palletQty }: { s: stri
         </div>
       ) : null}
       <div className="line-total">
-        {fmtQty(qty)} {unit} × {formatMoney(up, region)}
-        {disc > 0 && <span className="chip chip-green">−{disc}% за объём</span>} = <b>{formatMoney(roundMoney(up * qty, region === 'kz' ? 0 : 2), region)}</b>
+        {fmtQty(qty)} {unit} × {formatMoney(up)}
+        {disc > 0 && <span className="chip chip-green">−{disc}% за объём</span>} = <b>{formatMoney(roundMoney(up * qty))}</b>
         {next && (
           <div className="tiny dim">
-            От {fmtQty(next.minQty)} {unit} скидка {next.discount}%: {formatMoney(roundMoney(base * (1 - next.discount / 100), region === 'kz' ? 0 : 2), region)} за {unit}
+            От {fmtQty(next.minQty)} {unit} скидка {next.discount}%: {formatMoney(roundMoney(base * (1 - next.discount / 100)))} за {unit}
           </div>
         )}
       </div>

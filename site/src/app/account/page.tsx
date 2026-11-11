@@ -52,7 +52,7 @@ export default function AccountHome() {
               <Icon name="alert" size={18} />
               <div>
                 <b>
-                  Просрочена оплата {money(remainingOf(o), o.region)} по счёту {o.invoice!.number}
+                  Просрочена оплата {money(remainingOf(o))} по счёту {o.invoice!.number}
                 </b>
                 <span className="small">
                   {companyTitle(companyOf(o)!)} · срок был {date(o.invoice!.dueAt!)}. Пока долг не погашен, новые заказы с отсрочкой уходят на согласование
@@ -68,7 +68,7 @@ export default function AccountHome() {
               <Icon name="doc" size={18} />
               <div>
                 <b>
-                  Счёт {o.invoice?.number} на {money(o.total, o.region)} ждёт оплаты
+                  Счёт {o.invoice?.number} на {money(o.total)} ждёт оплаты
                 </b>
                 <span className="small">
                   {companyTitle(companyOf(o)!)} · заказ {o.number} отгрузим после поступления оплаты
@@ -125,13 +125,13 @@ export default function AccountHome() {
                     <TermsChip c={c} />
                   </div>
                   {c.terms.kind === 'deferral' ? (
-                    <LimitBar fin={f} region={c.country} />
+                    <LimitBar fin={f} />
                   ) : (
-                    <p className="small muted">{f.toPay > 0 ? `К оплате по счетам: ${money(f.toPay, c.country)}` : 'Неоплаченных счетов нет'}</p>
+                    <p className="small muted">{f.toPay > 0 ? `К оплате по счетам: ${money(f.toPay)}` : 'Неоплаченных счетов нет'}</p>
                   )}
                   {f.nextDue && f.overdue === 0 && (
                     <p className="small">
-                      Ближайший платёж: <b>{money(f.nextDue.amount, c.country)}</b> до {date(f.nextDue.at)}
+                      Ближайший платёж: <b>{money(f.nextDue.amount)}</b> до {date(f.nextDue.at)}
                     </p>
                   )}
                   <p className="tiny dim">Менеджер: {c.manager.name}</p>

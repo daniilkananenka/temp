@@ -3,9 +3,9 @@ import React from 'react'
 import { BannerStrip } from '@/components/BannerStrip'
 import { Icon } from '@/components/Icon'
 import { ProductGrid } from '@/components/ProductCard'
-import { PerRegion, ProductImage } from '@/components/ui'
+import { ProductImage } from '@/components/ui'
 import { banners, categories, featured, heroProducts, productsIn, toCard } from '@/lib/catalog'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 const leafCats = categories.filter((c) => !c.parent)
 
@@ -53,8 +53,8 @@ export default function HomePage() {
           <div className="t">
             <span className="ic"><Icon name="truck" size={22} /></span>
             <div>
-              <b>Склады рядом</b>
-              <span><PerRegion render={(c) => REGIONS[c].warehouses.map((w) => w.city).join(', ')} /></span>
+              <b>Склад в Гродно</b>
+              <span>Самовывоз или доставка по Беларуси</span>
             </div>
           </div>
           <div className="t">
@@ -170,43 +170,33 @@ export default function HomePage() {
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="wrap">
-          <PerRegion
-            as="div"
-            render={(c) => {
-              const r = REGIONS[c]
-              return (
-                <>
-                  <div className="section-head">
-                    <div>
-                      <div className="eyebrow">{r.name}</div>
-                      <h2>Склады и самовывоз</h2>
-                    </div>
-                    <Link className="btn btn-ghost" href="/info/delivery" prefetch={false}>
-                      Доставка и оплата <Icon name="chev" size={14} />
-                    </Link>
-                  </div>
-                  <div className="wh">
-                    {r.warehouses.map((w) => (
-                      <div className="panel" key={w.address}>
-                        <b>{w.title}</b>
-                        <span className="iline small"><Icon name="pin" size={14} /><span>{w.address}</span></span>
-                        <span className="iline small muted"><Icon name="clock" size={14} /><span>{w.hours}</span></span>
-                      </div>
-                    ))}
-                    <div className="panel">
-                      <b>{r.legalEntity}</b>
-                      <span className="small muted">{r.legalDetails}</span>
-                      {r.emails.map((e) => (
-                        <a className="iline small link" key={e.email} href={`mailto:${e.email}`}>
-                          <Icon name="mail" size={14} /> {e.email}
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )
-            }}
-          />
+          <div className="section-head">
+            <div>
+              <div className="eyebrow">{SITE.name}</div>
+              <h2>Склады и самовывоз</h2>
+            </div>
+            <Link className="btn btn-ghost" href="/info/delivery" prefetch={false}>
+              Доставка и оплата <Icon name="chev" size={14} />
+            </Link>
+          </div>
+          <div className="wh">
+            {SITE.warehouses.map((w) => (
+              <div className="panel" key={w.address}>
+                <b>{w.title}</b>
+                <span className="iline small"><Icon name="pin" size={14} /><span>{w.address}</span></span>
+                <span className="iline small muted"><Icon name="clock" size={14} /><span>{w.hours}</span></span>
+              </div>
+            ))}
+            <div className="panel">
+              <b>{SITE.legalEntity}</b>
+              <span className="small muted">{SITE.legalDetails}</span>
+              {SITE.emails.map((e) => (
+                <a className="iline small link" key={e.email} href={`mailto:${e.email}`}>
+                  <Icon name="mail" size={14} /> {e.email}
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
     </>

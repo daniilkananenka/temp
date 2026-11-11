@@ -13,7 +13,7 @@ import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { cancelOrder, simulatePayment } from '@/lib/client/db'
 import { DAY, paidOf, remainingOf } from '@/lib/model'
 import { fmtQty } from '@/lib/pricing'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 export default function Page() {
   return (
@@ -49,7 +49,7 @@ function OrderView() {
     )
   }
   const c = companyOf(o)!
-  const r = REGIONS[o.region]
+  const r = SITE
   const rem = remainingOf(o)
   const paid = paidOf(o)
   const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
@@ -57,7 +57,7 @@ function OrderView() {
   const cancelled = o.status === 'cancelled'
   const canPay = !!o.invoice && rem > 0 && !cancelled
   const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
-  const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem, o.region)}`
+  const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem)}`
 
   return (
     <div className="stack-lg">
@@ -112,12 +112,12 @@ function OrderView() {
             <dt>Счёт</dt>
             <dd>{cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
             <dt>Сумма</dt>
-            <dd className="mono">{money(o.total, o.region)}</dd>
+            <dd className="mono">{money(o.total)}</dd>
             {paid > 0 && (
               <>
                 <dt>Оплачено</dt>
                 <dd className="mono">
-                  {money(paid, o.region)}
+                  {money(paid)}
                   {o.payments.map((p) => (
                     <span key={p.doc} className="tiny dim block">
                       {p.doc} от {date(p.at)}
@@ -130,7 +130,7 @@ function OrderView() {
               <>
                 <dt>Осталось</dt>
                 <dd className={`mono ${overdueDays ? 'bad' : ''}`}>
-                  <b>{money(rem, o.region)}</b>
+                  <b>{money(rem)}</b>
                 </dd>
                 <dt>Срок</dt>
                 <dd className={overdueDays ? 'bad' : ''}>
@@ -163,7 +163,7 @@ function OrderView() {
           {canPay && (
             <div className="demo-action">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => simulatePayment(o.id)}>
-                Провести оплату {money(rem, o.region)}
+                Провести оплату {money(rem)}
               </button>
               <span className="tiny dim">Демо: в жизни оплату отмечает бухгалтерия по выписке банка, и статус меняется сам</span>
             </div>
@@ -235,8 +235,8 @@ function OrderView() {
                   <td className="num mono">
                     {fmtQty(l.qty)} {l.unit}
                   </td>
-                  <td className="num mono">{money(l.price, o.region)}</td>
-                  <td className="num mono">{money(l.total, o.region)}</td>
+                  <td className="num mono">{money(l.price)}</td>
+                  <td className="num mono">{money(l.total)}</td>
                 </tr>
               ))}
             </tbody>
@@ -245,21 +245,21 @@ function OrderView() {
         <div className="totals">
           <div>
             <span>Товары</span>
-            <span className="mono">{money(o.subtotal, o.region)}</span>
+            <span className="mono">{money(o.subtotal)}</span>
           </div>
           {o.discount > 0 && (
             <div>
               <span>Скидка по договору {o.discountPct}%</span>
-              <span className="mono good">−{money(o.discount, o.region)}</span>
+              <span className="mono good">−{money(o.discount)}</span>
             </div>
           )}
           <div>
             <span>Доставка</span>
-            <span className="mono">{o.delivery.cost ? money(o.delivery.cost, o.region) : 'бесплатно'}</span>
+            <span className="mono">{o.delivery.cost ? money(o.delivery.cost) : 'бесплатно'}</span>
           </div>
           <div className="total">
             <span>Итого</span>
-            <span className="mono">{money(o.total, o.region)}</span>
+            <span className="mono">{money(o.total)}</span>
           </div>
         </div>
         {o.comment && <p className="small muted" style={{ marginTop: 14 }}>Комментарий: {o.comment}</p>}

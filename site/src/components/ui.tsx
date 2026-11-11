@@ -1,35 +1,12 @@
 import React from 'react'
 import type { Product } from '@/lib/catalog'
-import { formatMoney, unitPrice, type Prices } from '@/lib/pricing'
-import { REGION_CODES, type RegionCode } from '@/lib/regions'
+import { formatMoney, unitPrice } from '@/lib/pricing'
 import { KindIcon } from './Icon'
 
-/**
- * Содержимое, зависящее от страны, в статичной разметке: все три варианта,
- * лишние скрывает CSS по html[data-region]. Страница не ждёт JS и не мигает.
- */
-export function R({ by, ru, kz, as: Tag = 'span' }: Record<RegionCode, React.ReactNode> & { as?: 'span' | 'div' }) {
-  const v = { by, ru, kz }
-  return (
-    <>
-      {REGION_CODES.map((c) => (
-        <Tag key={c} data-r={c}>
-          {v[c]}
-        </Tag>
-      ))}
-    </>
-  )
-}
-
-/** Одинаковый рендер для всех стран через функцию. */
-export function PerRegion({ render, as }: { render: (c: RegionCode) => React.ReactNode; as?: 'span' | 'div' }) {
-  return <R by={render('by')} ru={render('ru')} kz={render('kz')} as={as} />
-}
-
-export function Price({ price, qty, unit, className = 'price' }: { price: Prices; qty?: number; unit?: string; className?: string }) {
+export function Price({ price, qty, unit, className = 'price' }: { price: number; qty?: number; unit?: string; className?: string }) {
   return (
     <span className={className}>
-      <PerRegion render={(c) => formatMoney(qty ? unitPrice(price[c], qty, c) : price[c], c)} />
+      {formatMoney(qty ? unitPrice(price, qty) : price)}
       {unit && <small> / {unit}</small>}
     </span>
   )

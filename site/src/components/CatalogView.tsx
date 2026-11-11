@@ -3,7 +3,6 @@
 import { useSearchParams } from 'next/navigation'
 import React, { Suspense, useEffect, useMemo, useState } from 'react'
 import type { CardItem } from '@/lib/card'
-import { useRegion } from '@/lib/client/region'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
 import { RequestForm } from './RequestForm'
@@ -18,7 +17,6 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.(
  * ответ мгновенный даже на слабом телефоне. Первые 24 карточки приходят готовой разметкой.
  */
 export function CatalogView({ items, title }: { items: CardItem[]; title: string }) {
-  const region = useRegion()
   const [q, setQ] = useState('')
   const [shape, setShape] = useState('')
   const [vmin, setVmin] = useState('')
@@ -63,16 +61,16 @@ export function CatalogView({ items, title }: { items: CardItem[]; title: string
       if (hi != null && (i.volume ?? Infinity) > hi) return false
       return true
     })
-    const price = (i: CardItem) => i.price?.[region] ?? Infinity
+    const price = (i: CardItem) => i.price ?? Infinity
     const cmp: Record<Sort, (a: CardItem, b: CardItem) => number> = {
       popular: (a, b) => a.rank - b.rank,
       price: (a, b) => price(a) - price(b),
-      '-price': (a, b) => (b.price?.[region] ?? -1) - (a.price?.[region] ?? -1),
+      '-price': (a, b) => (b.price ?? -1) - (a.price ?? -1),
       volume: (a, b) => (a.volume ?? Infinity) - (b.volume ?? Infinity),
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     }
     return out.sort(cmp[sort])
-  }, [items, q, shape, vmin, vmax, priced, sort, region])
+  }, [items, q, shape, vmin, vmax, priced, sort])
 
   const active = [shape, vmin, vmax, priced ? '1' : ''].filter(Boolean).length
   const reset = () => {

@@ -3,7 +3,7 @@
  * Запуск: npm run data (результат лежит в репозитории, повторять только при смене исходников).
  *
  * Источники: каталог калькулятора aminaplast.ru (233 позиции), фото и баннеры amina.by.
- * Демо: цены (кроме IC35B — реальная точка 10,80 BYN / 268,40 ₽ / 2281 ₸), минимальные партии, наличие.
+ * Цены в BYN — с amina.by. Демо: минимальные партии, наличие.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -16,7 +16,6 @@ const OUT_JSON = path.join(ROOT, 'src/data/catalog.json')
 const IMG_DIR = path.join(ROOT, 'public/img')
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
-const round2 = (v) => Math.round(v * 100) / 100
 
 function specsOf(sp) {
   const r = sp.raw
@@ -239,9 +238,6 @@ function techFrom(ap, kind, sp) {
   return Object.fromEntries(Object.entries(t).filter(([, v]) => v !== undefined && v !== null))
 }
 
-const IC = AM.products.find((p) => norm(p.sku) === 'ic35b')
-const RU_K = 268.4 / (IC?.price ?? 10.8)
-const KZ_K = 2281 / (IC?.price ?? 10.8)
 const HIDE_ATTR = new Set(['Поставщик'])
 
 const products = []
@@ -252,7 +248,6 @@ for (const ap of AM.products) {
   const kind = kindOf(ap.cat, ap.name)
   // У amina.by товары без фото отдают общую картинку no_image — её не берём, на сайте будет своя заглушка по типу товара
   const img = ap.imageFile && !/no_image/i.test(ap.image ?? ap.imageFile) ? await productImage(ap.imageFile) : null
-  const by = ap.price
   const pallet = fnum(Object.fromEntries(ap.attrs)['Кол-во на паллете, шт.'])
   let slug = last(ap.url)
   while (usedSlugs.has(slug)) slug += '-2'
@@ -266,8 +261,8 @@ for (const ap of AM.products) {
     kind,
     img: img ? img.id : null,
     studio: Boolean(ap.imageFile?.endsWith('.png')),
-    price: by == null ? null : { by, ru: round2(by * RU_K), kz: Math.round(by * KZ_K) },
-    realPrice: by != null,
+    price: ap.price ?? null,
+    realPrice: ap.price != null,
     unit: sp?.unit ?? 'шт',
     minOrder: ap.minOrder,
     step: 1,

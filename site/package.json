@@ -12,7 +12,9 @@
     "start": "node scripts/serve.mjs out",
     "typecheck": "tsc --noEmit",
     "bench": "node scripts/bench.mjs",
-    "check:catalog": "node scripts/check-catalog.mjs"
+    "check:catalog": "node scripts/check-catalog.mjs",
+    "test": "next build && playwright test",
+    "test:only": "playwright test"
   },
   "dependencies": {
     "next": "16.4.2",
@@ -20,6 +22,7 @@
     "react-dom": "19.2.9"
   },
   "devDependencies": {
+    "@playwright/test": "1.62.1",
     "@types/node": "22.19.9",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.7",

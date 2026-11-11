@@ -2,7 +2,8 @@
 
 import type { IndexItem } from '../catalog'
 import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type Req, type Terms, type User, assessOrder, financeOf, remainingOf } from '../model'
-import { REGIONS, type RegionCode } from '../regions'
+import { DEMO_LOADING, DEMO_USER_ID, emptyDB, sanitizeDB } from '../sanitize'
+import { SITE } from '../site'
 import { formatMoney, roundMoney, unitPrice } from '../pricing'
 import { track } from './analytics'
 import { createStore } from './store'
@@ -12,9 +13,8 @@ import { createStore } from './store'
  * Действия менеджера (подтверждение, счёт, отгрузка, согласование) имитируются по таймеру,
  * чтобы клиент увидел, как меняются статусы. В рабочей версии их делает Битрикс24/ERP.
  */
-const empty = (): DB => ({ v: 2, users: [], session: null, companies: [], orders: [], requests: [], seq: { order: 220, invoice: 220, request: 40 } })
-
-export const db = createStore<DB>('amina-db', empty, (v) => (v && (v as DB).v === 2 ? (v as DB) : null))
+/** Сохранение проверяется при каждом чтении: юрлица других стран и битые записи отбрасываются (см. sanitize.ts) */
+export const db = createStore<DB>('amina-db', emptyDB, sanitizeDB)
 
 export const useDB = db.use
 export const useSession = () => db.use((s) => (s.session ? s.users.find((u) => u.id === s.session) ?? null : null))
@@ -31,11 +31,7 @@ const hash = (s: string) => {
 /** Задержки имитации действий менеджера, мс */
 export const SIM = { verify: 8_000, confirm: 12_000, approve: 20_000, ship: 25_000, terms: 20_000, request: 15_000 }
 
-const MANAGERS: Record<RegionCode, { name: string; phone: string }> = {
-  by: { name: 'Ирина Ковалёва', phone: '+375 29 286-80-60' },
-  ru: { name: 'Максим Орлов', phone: '+7 995 888-08-70' },
-  kz: { name: 'Айгерим Сапарова', phone: '+7 777 747-36-55' },
-}
+const MANAGER = { name: 'Ирина Ковалёва', phone: '+375 29 286-80-60' }
 
 // ---------- Учётные записи ----------
 export function register(input: { email: string; pass: string; name: string; phone: string; position?: string }): string | null {
@@ -74,7 +70,7 @@ export function updateUser(patch: Partial<Pick<User, 'name' | 'phone' | 'positio
 }
 
 // ---------- Юрлица ----------
-export type CompanyInput = Pick<Company, 'country' | 'form' | 'name' | 'taxId' | 'kpp' | 'address' | 'bankAccount' | 'bankName' | 'bic'> & { delivery?: string }
+export type CompanyInput = Pick<Company, 'form' | 'name' | 'taxId' | 'address' | 'bankAccount' | 'bankName' | 'bic'> & { delivery?: string }
 
 export function addCompany(input: CompanyInput): Company {
   const now = Date.now()
@@ -82,11 +78,9 @@ export function addCompany(input: CompanyInput): Company {
   const c: Company = {
     id: uid(),
     userId: s.session!,
-    country: input.country,
     form: input.form,
     name: input.name.trim().replace(/^["«]|["»]$/g, ''),
     taxId: input.taxId.trim(),
-    kpp: input.kpp?.trim() || undefined,
     address: input.address.trim(),
     bankAccount: input.bankAccount?.trim() || undefined,
     bankName: input.bankName?.trim() || undefined,
@@ -95,12 +89,12 @@ export function addCompany(input: CompanyInput): Company {
     status: 'checking',
     terms: { kind: 'prepay' },
     discount: 0,
-    manager: MANAGERS[input.country],
+    manager: MANAGER,
     createdAt: now,
     next: { at: now + SIM.verify, step: 'verify' },
   }
   db.set({ ...s, companies: [...s.companies, c] })
-  track('company_added', { country: c.country })
+  track('company_added')
   return c
 }
 
@@ -144,33 +138,30 @@ export type PlaceOrderInput = {
   wantedDate?: string
 }
 
-export function priceLines(lines: { item: IndexItem; qty: number }[], region: RegionCode) {
-  const d = REGIONS[region].digits
+export function priceLines(lines: { item: IndexItem; qty: number }[]) {
   const out: OrderLine[] = []
   let subtotal = 0
   let weight = 0
   for (const { item, qty } of lines) {
     if (!item.p) continue
-    const price = unitPrice(item.p[region], qty, region)
-    const total = roundMoney(price * qty, d)
+    const price = unitPrice(item.p, qty)
+    const total = roundMoney(price * qty)
     subtotal += total
     weight += item.w * qty
     out.push({ s: item.s, name: item.n, sku: item.k, qty, unit: item.u, price, total })
   }
-  return { lines: out, subtotal: roundMoney(subtotal, d), weight: Math.round(weight) }
+  return { lines: out, subtotal: roundMoney(subtotal), weight: Math.round(weight) }
 }
 
 export function placeOrder(input: PlaceOrderInput): Order {
   const now = Date.now()
   const s = db.get()
   const c = s.companies.find((x) => x.id === input.companyId)!
-  const region = c.country
-  const d = REGIONS[region].digits
-  const priced = priceLines(input.lines, region)
-  const discount = roundMoney((priced.subtotal * c.discount) / 100, d)
-  const total = roundMoney(priced.subtotal - discount + input.delivery.cost, d)
+  const priced = priceLines(input.lines)
+  const discount = roundMoney((priced.subtotal * c.discount) / 100)
+  const total = roundMoney(priced.subtotal - discount + input.delivery.cost)
   const fin = financeOf(c, s.orders, now)
-  const a = assessOrder(c, total, fin, (v) => formatMoney(v, region))
+  const a = assessOrder(c, total, fin, (v) => formatMoney(v))
   const events: OrderEvent[] = [{ at: now, text: 'Заказ оформлен на сайте и передан менеджеру', who: 'Вы' }]
   if (a.status === 'approval') events.push({ at: now + 1, text: `Отправлен на согласование: ${a.reason?.toLowerCase()}`, tone: 'warn' })
   const o: Order = {
@@ -178,7 +169,6 @@ export function placeOrder(input: PlaceOrderInput): Order {
     number: `AM-${yy()}-${pad(s.seq.order)}`,
     userId: s.session!,
     companyId: c.id,
-    region,
     createdAt: now,
     status: a.status,
     lines: priced.lines,
@@ -199,7 +189,7 @@ export function placeOrder(input: PlaceOrderInput): Order {
     next: { at: now + (a.status === 'approval' ? SIM.approve : SIM.confirm), step: a.status === 'approval' ? 'approve' : 'confirm' },
   }
   db.set({ ...s, orders: [o, ...s.orders], seq: { ...s.seq, order: s.seq.order + 1 } })
-  track('order_placed', { value: total, currency: REGIONS[region].currency, payment: a.payment })
+  track('order_placed', { value: total, currency: SITE.currency, payment: a.payment })
   return o
 }
 
@@ -215,9 +205,9 @@ export function simulatePayment(id: string) {
     const amount = remainingOf(o)
     if (amount <= 0) return o
     const payments = [...o.payments, { at: now, amount, doc: `п/п № ${Math.floor(100 + Math.random() * 900)}` }]
-    const events = [...o.events, { at: now, text: `Поступила оплата ${formatMoney(amount, o.region)}`, who: 'Банк', tone: 'good' as const }]
+    const events = [...o.events, { at: now, text: `Поступила оплата ${formatMoney(amount)}`, who: 'Банк', tone: 'good' as const }]
     if (o.status === 'invoiced') {
-      return { ...o, payments, status: 'assembling', events: [...events, { at: now + 1, text: 'Заказ передан на склад для сборки', who: o.region === 'by' ? 'Склад Гродно' : 'Склад' }], next: { at: now + SIM.ship, step: 'ship' } }
+      return { ...o, payments, status: 'assembling', events: [...events, { at: now + 1, text: 'Заказ передан на склад для сборки', who: 'Склад Гродно' }], next: { at: now + SIM.ship, step: 'ship' } }
     }
     if (o.status === 'shipped') return { ...o, payments, status: 'done', events: [...events, { at: now + 1, text: 'Заказ закрыт', tone: 'good' as const }] }
     return { ...o, payments, events }
@@ -323,7 +313,7 @@ export function tick(now = Date.now()): boolean {
 
 // ---------- Демо-аккаунт ----------
 export const DEMO_EMAIL = 'o.petrova@zelpitomnik.by'
-const DEMO_ID = 'demo-user'
+const DEMO_ID = DEMO_USER_ID
 /** Старые сохранения в браузере хранят демо-пользователя под прежней почтой — узнаём его и по id */
 const isDemoUser = (u: User) => u.id === DEMO_ID || u.email === DEMO_EMAIL
 export const DEMO_PASS = 'demo2026'
@@ -337,7 +327,7 @@ export function loginDemo(): null {
     return null
   }
   pendingDemo = true
-  db.set({ ...s, session: '__demo_loading__' })
+  db.set({ ...s, session: DEMO_LOADING })
   return null
 }
 
@@ -345,7 +335,7 @@ let pendingDemo = false
 /** Вызывается кабинетом, когда индекс каталога загружен: собирает демо-данные из реальных позиций и цен. */
 export function ensureDemoSeeded(idx: Map<string, IndexItem>) {
   const s = db.get()
-  if (s.session !== '__demo_loading__' && !pendingDemo) return
+  if (s.session !== DEMO_LOADING && !pendingDemo) return
   pendingDemo = false
   const seeded = buildDemo(idx, Date.now())
   const others = s.users.filter((u) => !isDemoUser(u))
@@ -369,7 +359,7 @@ export function resetDemo() {
     companies: s.companies.filter((c) => c.userId !== demo?.id),
     orders: s.orders.filter((o) => o.userId !== demo?.id),
     requests: s.requests.filter((r) => r.userId !== demo?.id),
-    session: '__demo_loading__',
+    session: DEMO_LOADING,
   })
   pendingDemo = true
 }
@@ -383,22 +373,24 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const byCat = (cat: string, n = 0) => items.filter((i) => i.c === cat)[n]
 
   const green: Company = {
-    id: 'c-green', userId, country: 'by', form: 'ООО', name: 'Зелёный питомник', taxId: '590123456', address: '230005, г. Гродно, ул. Советская, 1',
+    id: 'c-green', userId, form: 'ООО', name: 'Зелёный питомник', taxId: '590123456', address: '230005, г. Гродно, ул. Советская, 1',
     bankAccount: 'BY20 BAPB 3012 0000 0000 0000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X',
     addresses: [
       { id: 'a1', label: 'Питомник', address: 'Гродненский р-н, д. Коптёвка, ул. Садовая, 12' },
       { id: 'a2', label: 'Склад в городе', address: 'г. Гродно, ул. Индустриальная, 8' },
     ],
-    status: 'active', terms: { kind: 'deferral', days: 30, limit: 15000 }, discount: 5, contract: '47/2025 от 14.01.2025', manager: MANAGERS.by, createdAt: now - 400 * DAY,
+    status: 'active', terms: { kind: 'deferral', days: 30, limit: 15000 }, discount: 5, contract: '47/2025 от 14.01.2025', manager: MANAGER, createdAt: now - 400 * DAY,
   }
   const berry: Company = {
-    id: 'c-berry', userId, country: 'by', form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Ягодное, 3',
+    id: 'c-berry', userId, form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Ягодное, 3',
     addresses: [{ id: 'a3', label: 'Хозяйство', address: 'Лидский р-н, аг. Ягодное, 3' }],
-    status: 'active', terms: { kind: 'prepay' }, discount: 0, manager: MANAGERS.by, createdAt: now - 60 * DAY,
+    status: 'active', terms: { kind: 'prepay' }, discount: 0, manager: MANAGER, createdAt: now - 60 * DAY,
   }
   const sad: Company = {
-    id: 'c-sad', userId, country: 'ru', form: 'ООО', name: 'Сад-Профи', taxId: '7701234567', kpp: '770101001', address: '142100, Московская обл., г. Подольск, ул. Кирова, 5',
-    addresses: [], status: 'active', terms: { kind: 'deferral', days: 14, limit: 400000 }, discount: 3, contract: '112/2026 от 03.03.2026', manager: MANAGERS.ru, createdAt: now - 200 * DAY,
+    id: 'c-sadprofi', userId, form: 'ЧУП', name: 'Сад-Профи', taxId: '192345678', address: '220089, г. Минск, ул. Железнодорожная, 33',
+    bankAccount: 'BY86 ALFA 3012 0000 0000 0000 0000', bankName: 'ЗАО «Альфа-Банк»', bic: 'ALFABY2X',
+    addresses: [{ id: 'a4', label: 'Садовый центр', address: 'Минский р-н, д. Боровляны, ул. Лесная, 5' }],
+    status: 'active', terms: { kind: 'deferral', days: 14, limit: 12000 }, discount: 3, contract: '112/2026 от 03.03.2026', manager: MANAGER, createdAt: now - 200 * DAY,
   }
 
   let n = 141
@@ -410,26 +402,25 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     o: Partial<Order> & { shippedDaysAgo?: number; paidShare?: number; paidDaysAgo?: number },
   ): Order => {
     const created = now - daysAgo * DAY
-    const priced = priceLines(raw.filter((x) => x[0]).map(([item, qty]) => ({ item: item!, qty })), c.country)
-    const d = REGIONS[c.country].digits
-    const discount = roundMoney((priced.subtotal * c.discount) / 100, d)
-    const delivery = o.delivery ?? { code: 'pickup', title: REGIONS[c.country].delivery[0].title, cost: 0, pickup: true }
-    const total = roundMoney(priced.subtotal - discount + delivery.cost, d)
+    const priced = priceLines(raw.filter((x) => x[0]).map(([item, qty]) => ({ item: item!, qty })))
+    const discount = roundMoney((priced.subtotal * c.discount) / 100)
+    const delivery = o.delivery ?? { code: 'pickup', title: SITE.delivery[0].title, cost: 0, pickup: true }
+    const total = roundMoney(priced.subtotal - discount + delivery.cost)
     const payment = c.terms.kind === 'deferral' ? 'deferral' : 'prepay'
     const days = c.terms.kind === 'deferral' ? c.terms.days : 3
     const shippedAt = o.shippedDaysAgo != null ? now - o.shippedDaysAgo * DAY : undefined
     const invoice = { number: `СЧ-${yy()}-${pad(inv++)}`, issuedAt: created + DAY / 4, amount: total, dueAt: payment === 'deferral' ? (shippedAt ? shippedAt + days * DAY : undefined) : created + 3 * DAY }
-    const paidAmt = o.paidShare ? roundMoney(total * o.paidShare, d) : 0
+    const paidAmt = o.paidShare ? roundMoney(total * o.paidShare) : 0
     const payments = paidAmt ? [{ at: now - (o.paidDaysAgo ?? 0) * DAY, amount: paidAmt, doc: `п/п № ${300 + n}` }] : []
     const events: OrderEvent[] = [
       { at: created, text: 'Заказ оформлен на сайте и передан менеджеру', who: 'Ольга Петрова' },
       { at: created + DAY / 4, text: payment === 'deferral' ? `Заказ подтверждён: отгрузка с отсрочкой ${days} дней` : 'Наличие подтверждено, выставлен счёт на оплату', who: c.manager.name, tone: 'info' },
     ]
-    if (payment === 'prepay' && paidAmt) events.push({ at: payments[0].at, text: `Поступила оплата ${formatMoney(paidAmt, c.country)}`, who: 'Банк', tone: 'good' })
+    if (payment === 'prepay' && paidAmt) events.push({ at: payments[0].at, text: `Поступила оплата ${formatMoney(paidAmt)}`, who: 'Банк', tone: 'good' })
     if (shippedAt) events.push({ at: shippedAt, text: delivery.pickup ? 'Заказ собран и выдан со склада' : `Отгружен перевозчиком «${delivery.title}»`, who: 'Склад', tone: 'good' })
-    if (payment === 'deferral' && paidAmt) events.push({ at: payments[0].at, text: `Поступила оплата ${formatMoney(paidAmt, c.country)}`, who: 'Банк', tone: 'good' })
+    if (payment === 'deferral' && paidAmt) events.push({ at: payments[0].at, text: `Поступила оплата ${formatMoney(paidAmt)}`, who: 'Банк', tone: 'good' })
     return {
-      id: `o-${n}`, number: `AM-${yy()}-${pad(n++)}`, userId, companyId: c.id, region: c.country, createdAt: created, status: 'review', lines: priced.lines,
+      id: `o-${n}`, number: `AM-${yy()}-${pad(n++)}`, userId, companyId: c.id, createdAt: created, status: 'review', lines: priced.lines,
       subtotal: priced.subtotal, discountPct: c.discount, discount, delivery, total, weight: priced.weight, payment, deferralDays: payment === 'deferral' ? days : undefined,
       invoice: o.status === 'review' || o.status === 'approval' ? undefined : invoice, payments, shippedAt, ttn: shippedAt ? String(4_810_000 + n * 37) : undefined, events, ...o,
     }
@@ -454,10 +445,10 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     mk(green, 40, [[ic35, 350], [cover, 4]], { status: 'shipped', shippedDaysAgo: 37, paidShare: 0.45, paidDaysAgo: 10, po: 'ЗК-118' }),
     // Отгружен, срок оплаты впереди
     mk(green, 13, [[ic1, 2000], [fert, 6]], { status: 'shipped', shippedDaysAgo: 11, delivery: { ...autolight, cost: 52, address: green.addresses[1].address }, po: 'ЗК-131' }),
-    // Россия: отгружен и оплачен
+    // Минск: отгружен и оплачен
     mk(sad, 25, [[ic35, 700], [cas2, 500]], { status: 'done', shippedDaysAgo: 22, paidShare: 1, paidDaysAgo: 9 }),
-    // Россия: собирается в счёт лимита
-    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', delivery: { code: 'tk', title: 'Транспортная компания', cost: 4800, address: 'г. Тула, терминал ТК' } }),
+    // Минск: собирается в счёт лимита, доставка Европочтой
+    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', delivery: { code: 'europost', title: 'Европочта', cost: 38, address: sad.addresses[0].address } }),
     // Предоплата: счёт выставлен, ждёт оплаты
     mk(berry, 1, [[cas, 600], [soil, 10]], { status: 'invoiced' }),
   ]
@@ -470,7 +461,7 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
 
   const requests: Req[] = [
     {
-      id: 'r-1', number: `ЗАП-${yy()}-0038`, userId, kind: 'calculator', subject: 'Расчёт под площадку 500 м², горшки 1 л', region: 'by',
+      id: 'r-1', number: `ЗАП-${yy()}-0038`, userId, kind: 'calculator', subject: 'Расчёт под площадку 500 м², горшки 1 л',
       contact: { name: 'Ольга Петрова', phone: user.phone, company: 'ООО «Зелёный питомник»' }, message: 'Хотим перейти на литые горшки, нужен расчёт на сезон.',
       items: ic1 ? [{ s: ic1.s, name: ic1.n, qty: 4166, unit: 'шт', note: 'шаг 30 см' }] : [], status: 'offer_sent', createdAt: now - 9 * DAY,
     },

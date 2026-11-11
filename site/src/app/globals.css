@@ -43,14 +43,6 @@
   color-scheme: light;
 }
 
-/* Страна: статичная разметка содержит варианты всех стран, видимым оставляем один */
-html:not([data-region]) [data-r]:not([data-r='by']),
-html[data-region='by'] [data-r]:not([data-r='by']),
-html[data-region='ru'] [data-r]:not([data-r='ru']),
-html[data-region='kz'] [data-r]:not([data-r='kz']) {
-  display: none !important;
-}
-
 *, *::before, *::after { box-sizing: border-box; }
 /* Отступ прокрутки под закреплённую шапку (якоря, scrollIntoView) */
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--hdr) - 22px); }
@@ -179,9 +171,6 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .nav a:not(.nav-phone):hover { color: var(--green); background: var(--green-050); }
 .nav a.nav-catalog { color: #fff; background: var(--green); display: inline-flex; gap: 8px; align-items: center; }
 .nav a.nav-catalog:hover { background: var(--green-700); color: #fff; }
-.region-switch { display: flex; gap: 2px; background: var(--surface); border: 1px solid var(--line); padding: 2px; border-radius: 8px; }
-.region-switch button { background: transparent; border: 0; color: var(--ink-2); padding: 4px 9px; border-radius: 6px; font-weight: 600; font-size: 12px; min-height: 28px; }
-.region-switch button[aria-pressed='true'] { background: var(--green); color: #fff; }
 
 /* Нижняя панель на телефоне */
 .tabbar { display: none; }

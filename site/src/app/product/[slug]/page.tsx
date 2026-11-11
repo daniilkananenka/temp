@@ -6,10 +6,10 @@ import { BuyBox } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { ProductGrid } from '@/components/ProductCard'
 import { RequestForm } from '@/components/RequestForm'
-import { PerRegion, ProductImage, stockChip } from '@/components/ui'
+import { ProductImage, stockChip } from '@/components/ui'
 import { cardsOf, getCategory, getProduct, products, productsIn } from '@/lib/catalog'
 import { formatMoney, fmtQty, TIERS, unitPrice } from '@/lib/pricing'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -62,11 +62,11 @@ export default async function ProductPage({ params }: Props) {
           {p.price ? (
             <>
               <div className="pdp-price">
-                <PerRegion render={(c) => formatMoney(p.price![c], c)} />
+                {formatMoney(p.price)}
                 <small> / {p.unit}</small>
               </div>
               <p className="tiny dim">
-                <PerRegion render={(c) => `Цена для ${REGIONS[c].nameIn} в ${REGIONS[c].currency} без доставки. Скидка по договору вашего юрлица применится при оформлении`} />
+                Цена в {SITE.currency} без доставки. Скидка по договору вашего юрлица применится при оформлении
               </p>
               <table className="tiers" aria-label="Цена от объёма">
                 <thead>
@@ -80,18 +80,18 @@ export default async function ProductPage({ params }: Props) {
                   <tr>
                     <td>от {fmtQty(p.minOrder)}</td>
                     <td>—</td>
-                    <td className="mono"><PerRegion render={(c) => formatMoney(p.price![c], c)} /></td>
+                    <td className="mono">{formatMoney(p.price)}</td>
                   </tr>
                   {tiers.map((t) => (
                     <tr key={t.minQty}>
                       <td>от {fmtQty(t.minQty)}</td>
                       <td className="good">−{t.discount}%</td>
-                      <td className="mono"><PerRegion render={(c) => formatMoney(unitPrice(p.price![c], t.minQty, c), c)} /></td>
+                      <td className="mono">{formatMoney(unitPrice(p.price!, t.minQty))}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <BuyBox s={p.slug} prices={p.price} minOrder={p.minOrder} step={p.step} unit={p.unit} palletQty={p.palletQty} />
+              <BuyBox s={p.slug} price={p.price} minOrder={p.minOrder} step={p.step} unit={p.unit} palletQty={p.palletQty} />
               <div className="note">
                 <Icon name="shield" size={15} />
                 <span>Заказ оформляется на ваше юрлицо: оплата по счёту или с отсрочкой по договору, счёт и накладные в личном кабинете</span>

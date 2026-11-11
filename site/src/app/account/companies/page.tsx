@@ -5,7 +5,7 @@ import React from 'react'
 import { CompanyName, Empty, LimitBar, money, TermsChip } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 export default function CompaniesPage() {
   const { companies, finance, orders } = useAccount()
@@ -38,14 +38,14 @@ export default function CompaniesPage() {
                       <CompanyName c={c} />
                     </b>
                     <span className="tiny dim block">
-                      {REGIONS[c.country].taxIdLabel} {c.taxId} · {n} заказов{c.contract ? ` · договор ${c.contract}` : ''}
+                      {SITE.taxIdLabel} {c.taxId} · {n} заказов{c.contract ? ` · договор ${c.contract}` : ''}
                     </span>
                   </span>
                   <span className="spacer" />
                   <TermsChip c={c} />
                   <Icon name="chev" size={14} />
                 </div>
-                {c.terms.kind === 'deferral' ? <LimitBar fin={f} region={c.country} /> : f.toPay > 0 ? <p className="small">К оплате: {money(f.toPay, c.country)}</p> : null}
+                {c.terms.kind === 'deferral' ? <LimitBar fin={f} /> : f.toPay > 0 ? <p className="small">К оплате: {money(f.toPay)}</p> : null}
               </Link>
             )
           })}

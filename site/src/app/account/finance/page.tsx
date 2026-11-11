@@ -53,27 +53,27 @@ function Finance() {
         <div className="kpi">
           <span>Условия</span>
           <b>{c.status === 'checking' ? 'Проверка' : termsLabel(c.terms)}</b>
-          {c.terms.kind === 'deferral' && <span>лимит {money(c.terms.limit, c.country)}</span>}
+          {c.terms.kind === 'deferral' && <span>лимит {money(c.terms.limit)}</span>}
         </div>
         <div className="kpi">
           <span>Долг</span>
-          <b className="mono">{money(f.debt, c.country)}</b>
+          <b className="mono">{money(f.debt)}</b>
           <span>за отгруженное</span>
         </div>
         <div className={`kpi ${f.overdue > 0 ? 'kpi-bad' : ''}`}>
           <span>Просрочено</span>
-          <b className="mono">{money(f.overdue, c.country)}</b>
+          <b className="mono">{money(f.overdue)}</b>
           <span>{f.overdue > 0 ? `до ${f.overdueDays} дн.` : 'просрочек нет'}</span>
         </div>
         <div className="kpi">
           <span>{c.terms.kind === 'deferral' ? 'Доступно для заказов' : 'К оплате по счетам'}</span>
-          <b className="mono">{money(c.terms.kind === 'deferral' ? f.available : f.toPay, c.country)}</b>
+          <b className="mono">{money(c.terms.kind === 'deferral' ? f.available : f.toPay)}</b>
           <span>{f.nextDue ? `ближайший срок ${date(f.nextDue.at)}` : 'сроков нет'}</span>
         </div>
       </div>
       {c.terms.kind === 'deferral' && (
         <div className="panel">
-          <LimitBar fin={f} region={c.country} />
+          <LimitBar fin={f} />
           <p className="tiny dim" style={{ marginTop: 10 }}>
             Лимит занимают неоплаченные отгрузки и подтверждённые заказы с отсрочкой. Если есть просрочка или заказ больше доступного остатка, заказ всё равно принимается и уходит менеджеру на согласование
           </p>
@@ -112,8 +112,8 @@ function Finance() {
                           {o.number}
                         </Link>
                       </td>
-                      <td className="num mono">{money(o.total, o.region)}</td>
-                      <td className="num mono">{money(paidOf(o), o.region)}</td>
+                      <td className="num mono">{money(o.total)}</td>
+                      <td className="num mono">{money(paidOf(o))}</td>
                       <td className={late ? 'bad' : ''}>
                         {due ? date(due) : 'после отгрузки'}
                         {late && <span className="tiny block">просрочка {Math.floor((now - due) / DAY)} дн.</span>}
@@ -140,7 +140,7 @@ function Finance() {
               <li key={p.doc + p.at} className="good">
                 <span className="tiny dim mono">{date(p.at)}</span>
                 <span>
-                  <b className="mono">{money(p.amount, p.o.region)}</b> · {p.doc} · по счёту {p.o.invoice?.number}
+                  <b className="mono">{money(p.amount)}</b> · {p.doc} · по счёту {p.o.invoice?.number}
                 </span>
               </li>
             ))}

@@ -29,3 +29,7 @@ seed-data/.cache/
 
 # Генерирует next dev (Next 16)
 site/AGENTS.md
+
+# Результаты тестов Playwright
+site/test-results/
+site/playwright-report/

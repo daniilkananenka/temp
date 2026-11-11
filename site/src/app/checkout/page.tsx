@@ -10,10 +10,9 @@ import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { clearCart, pruneCart, useCart } from '@/lib/client/cart'
 import { addAddress, placeOrder, priceLines } from '@/lib/client/db'
 import { track } from '@/lib/client/analytics'
-import { useRegion } from '@/lib/client/region'
 import { assessOrder } from '@/lib/model'
 import { fmtQty, formatMoney, roundMoney } from '@/lib/pricing'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 export default function CheckoutPage() {
   const { ready, user } = useAuth()
@@ -23,7 +22,6 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (idx) pruneCart(idx)
   }, [idx])
-  const siteRegion = useRegion()
   useManagerSim()
   const { companies, finance } = useAccount()
   const [companyId, setCompanyId] = useState('')
@@ -39,14 +37,12 @@ export default function CheckoutPage() {
   }, [ready, user, router])
   useEffect(() => track('begin_checkout'), [])
 
-  // По умолчанию — первое юрлицо страны сайта
-  const company = companies.find((c) => c.id === companyId) ?? companies.find((c) => c.country === siteRegion) ?? companies[0]
-  const region = company?.country ?? siteRegion
-  const r = REGIONS[region]
-  const delivery = r.delivery.find((x) => x.code === deliveryCode) ?? r.delivery[0]
+  // По умолчанию — первое юрлицо
+  const company = companies.find((c) => c.id === companyId) ?? companies[0]
+  const delivery = SITE.delivery.find((x) => x.code === deliveryCode) ?? SITE.delivery[0]
 
   const lines = useMemo(() => (idx ? cart.map((l) => ({ item: idx.get(l.s)!, qty: l.q })).filter((x) => x.item?.p) : []), [cart, idx])
-  const priced = useMemo(() => priceLines(lines, region), [lines, region])
+  const priced = useMemo(() => priceLines(lines), [lines])
   const noPrice = idx ? cart.filter((l) => !idx.get(l.s)?.p).length : 0
 
   if (!ready || !user || (cart.length > 0 && !idx)) return <div className="wrap"><div className="skeleton" style={{ height: 480, marginTop: 24 }} /></div>
@@ -64,11 +60,11 @@ export default function CheckoutPage() {
     )
   }
 
-  const discount = company ? roundMoney((priced.subtotal * company.discount) / 100, r.digits) : 0
-  const shipCost = delivery.pickup ? 0 : roundMoney(delivery.baseCost + delivery.perKg * priced.weight, r.digits)
-  const total = roundMoney(priced.subtotal - discount + shipCost, r.digits)
+  const discount = company ? roundMoney((priced.subtotal * company.discount) / 100) : 0
+  const shipCost = delivery.pickup ? 0 : roundMoney(delivery.baseCost + delivery.perKg * priced.weight)
+  const total = roundMoney(priced.subtotal - discount + shipCost)
   const fin = company ? finance.get(company.id) : undefined
-  const assessment = company && fin ? assessOrder(company, total, fin, (v) => formatMoney(v, region)) : null
+  const assessment = company && fin ? assessOrder(company, total, fin, (v) => formatMoney(v)) : null
   const address = company?.addresses.find((a) => a.id === addressId)?.address ?? (addressId === 'new' || !company?.addresses.length ? newAddress : company?.addresses[0]?.address)
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -134,8 +130,8 @@ export default function CheckoutPage() {
                         </span>
                         {c.terms.kind === 'deferral' && (
                           <span className="small">
-                            Доступно {money(f.available, c.country)} из {money(c.terms.limit, c.country)}
-                            {f.overdue > 0 && <span className="bad"> · просрочено {money(f.overdue, c.country)}</span>}
+                            Доступно {money(f.available)} из {money(c.terms.limit)}
+                            {f.overdue > 0 && <span className="bad"> · просрочено {money(f.overdue)}</span>}
                           </span>
                         )}
                         {c.discount > 0 && <span className="small good">Скидка по договору {c.discount}%</span>}
@@ -148,11 +144,6 @@ export default function CheckoutPage() {
                 </Link>
               </div>
             )}
-            {company && company.country !== siteRegion && (
-              <div className="alert alert-info small" style={{ marginTop: 12 }}>
-                Юрлицо зарегистрировано в стране «{r.name}»: цены пересчитаны в {r.currency}
-              </div>
-            )}
           </section>
 
           {company && (
@@ -161,8 +152,8 @@ export default function CheckoutPage() {
                 <span className="step-n">2</span> Получение
               </h2>
               <div className="opt-list">
-                {r.delivery.map((dm) => {
-                  const cost = dm.pickup ? 0 : roundMoney(dm.baseCost + dm.perKg * priced.weight, r.digits)
+                {SITE.delivery.map((dm) => {
+                  const cost = dm.pickup ? 0 : roundMoney(dm.baseCost + dm.perKg * priced.weight)
                   return (
                     <label key={dm.code} className="opt">
                       <input type="radio" name="delivery" checked={delivery.code === dm.code} onChange={() => setDeliveryCode(dm.code)} />
@@ -170,7 +161,7 @@ export default function CheckoutPage() {
                         <b>{dm.title}</b>
                         <span className="small muted">{dm.note}</span>
                       </span>
-                      <span className="op">{cost ? `≈ ${formatMoney(cost, region)}` : 'бесплатно'}</span>
+                      <span className="op">{cost ? `≈ ${formatMoney(cost)}` : 'бесплатно'}</span>
                     </label>
                   )
                 })}
@@ -238,9 +229,9 @@ export default function CheckoutPage() {
                   <p className="small">{assessment.text}</p>
                 </div>
               </div>
-              {company.terms.kind === 'deferral' && fin && <LimitBar fin={fin} region={company.country} />}
+              {company.terms.kind === 'deferral' && fin && <LimitBar fin={fin} />}
               <p className="tiny dim" style={{ marginTop: 10 }}>
-                Оплата картой для юрлиц не нужна: условия берутся из договора. {r.paymentNote}
+                Оплата картой для юрлиц не нужна: условия берутся из договора. {SITE.paymentNote}
               </p>
               {company.terms.kind === 'prepay' && company.status === 'active' && (
                 <p className="tiny" style={{ marginTop: 6 }}>
@@ -280,31 +271,31 @@ export default function CheckoutPage() {
                 <span>
                   {l.name}
                   <span className="tiny dim block">
-                    {fmtQty(l.qty)} {l.unit} × {formatMoney(l.price, region)}
+                    {fmtQty(l.qty)} {l.unit} × {formatMoney(l.price)}
                   </span>
                 </span>
-                <span className="mono">{formatMoney(l.total, region)}</span>
+                <span className="mono">{formatMoney(l.total)}</span>
               </li>
             ))}
           </ul>
           {noPrice > 0 && <p className="tiny bad">Позиции без цены ({noPrice}) не войдут в заказ: запросите цену в карточке товара</p>}
           <div className="line">
             <span>Товары</span>
-            <span className="mono">{formatMoney(priced.subtotal, region)}</span>
+            <span className="mono">{formatMoney(priced.subtotal)}</span>
           </div>
           {discount > 0 && (
             <div className="line good">
               <span>Скидка по договору {company?.discount}%</span>
-              <span className="mono">−{formatMoney(discount, region)}</span>
+              <span className="mono">−{formatMoney(discount)}</span>
             </div>
           )}
           <div className="line">
             <span>Доставка</span>
-            <span className="mono">{shipCost ? `≈ ${formatMoney(shipCost, region)}` : 'бесплатно'}</span>
+            <span className="mono">{shipCost ? `≈ ${formatMoney(shipCost)}` : 'бесплатно'}</span>
           </div>
           <div className="line total">
             <span>Итого</span>
-            <span className="mono">{formatMoney(total, region)}</span>
+            <span className="mono">{formatMoney(total)}</span>
           </div>
           <button className="btn btn-primary btn-lg btn-block" disabled={!company || placing || priced.lines.length === 0}>
             {assessment?.status === 'approval' ? 'Отправить на согласование' : 'Оформить заказ'}

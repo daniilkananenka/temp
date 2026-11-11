@@ -7,7 +7,7 @@ import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { companyTitle, type Company } from '@/lib/model'
 import { fmtQty, roundMoney } from '@/lib/pricing'
-import { REGIONS, type RegionCode } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 export default function Page() {
   return (
@@ -18,11 +18,9 @@ export default function Page() {
 }
 
 function Requisites({ c }: { c: Company }) {
-  const r = REGIONS[c.country]
   return (
     <>
-      <b>{companyTitle(c)}</b>, {r.taxIdLabel} {c.taxId}
-      {c.kpp ? `, КПП ${c.kpp}` : ''}, {c.address}
+      <b>{companyTitle(c)}</b>, {SITE.taxIdLabel} {c.taxId}, {c.address}
       {c.bankAccount ? `, р/с ${c.bankAccount}` : ''}
       {c.bankName ? ` в ${c.bankName}` : ''}
       {c.bic ? `, БИК ${c.bic}` : ''}
@@ -31,7 +29,7 @@ function Requisites({ c }: { c: Company }) {
 }
 
 /** Сумма в ячейке таблицы: без символа валюты — она указана в заголовке колонки, как в бумажных документах */
-const amount = (v: number, region: RegionCode) => v.toLocaleString('ru-RU', { minimumFractionDigits: REGIONS[region].digits, maximumFractionDigits: REGIONS[region].digits })
+const amount = (v: number) => v.toLocaleString('ru-RU', { minimumFractionDigits: SITE.digits, maximumFractionDigits: SITE.digits })
 
 /** Строка подписи как в бланке: сплошные линии под подпись и расшифровку (в печати — тонкая чёрная линия, а не «_____») */
 function Sign({ who }: { who: string }) {
@@ -63,7 +61,7 @@ function Doc() {
     const o = orders.find((x) => x.id === p.get('id'))
     const c = o && companies.find((x) => x.id === o.companyId)
     if (!o || !o.invoice || !c) return <p className="muted">Счёт не найден</p>
-    const r = REGIONS[o.region]
+    const r = SITE
     return (
       <div className="doc">
         {toolbar}
@@ -104,22 +102,22 @@ function Doc() {
                     </td>
                     <td className="num">{fmtQty(l.qty)}</td>
                     <td>{l.unit}</td>
-                    <td className="num">{amount(l.price, o.region)}</td>
-                    <td className="num">{amount(l.total, o.region)}</td>
+                    <td className="num">{amount(l.price)}</td>
+                    <td className="num">{amount(l.total)}</td>
                   </tr>
                 ))}
                 {o.discount > 0 && (
                   <tr>
                     <td />
                     <td colSpan={4}>Скидка по договору {o.discountPct}%</td>
-                    <td className="num">−{amount(o.discount, o.region)}</td>
+                    <td className="num">−{amount(o.discount)}</td>
                   </tr>
                 )}
                 {o.delivery.cost > 0 && (
                   <tr>
                     <td />
                     <td colSpan={4}>Доставка: {o.delivery.title}</td>
-                    <td className="num">{amount(o.delivery.cost, o.region)}</td>
+                    <td className="num">{amount(o.delivery.cost)}</td>
                   </tr>
                 )}
               </tbody>
@@ -127,7 +125,7 @@ function Doc() {
                 <tr>
                   <td colSpan={5}>Итого к оплате</td>
                   <td className="num">
-                    <b>{amount(o.total, o.region)}</b>
+                    <b>{amount(o.total)}</b>
                   </td>
                 </tr>
               </tfoot>
@@ -150,8 +148,7 @@ function Doc() {
   if (kind === 'act') {
     const c = companies.find((x) => x.id === p.get('company'))
     if (!c) return <p className="muted">Юрлицо не найдено</p>
-    const r = REGIONS[c.country]
-    const d = r.digits
+    const r = SITE
     const rows = orders
       .filter((o) => o.companyId === c.id && o.status !== 'cancelled')
       .flatMap((o) => [
@@ -163,7 +160,7 @@ function Doc() {
     const from = rows[0]?.at ?? Date.now()
     const debit = rows.reduce((s, x) => s + x.debit, 0)
     const credit = rows.reduce((s, x) => s + x.credit, 0)
-    const closing = roundMoney(debit - credit, d)
+    const closing = roundMoney(debit - credit)
     return (
       <div className="doc">
         {toolbar}
@@ -187,17 +184,17 @@ function Doc() {
               <tbody>
                 <tr>
                   <td colSpan={4}>Сальдо на начало периода</td>
-                  <td className="num">{amount(0, c.country)}</td>
+                  <td className="num">{amount(0)}</td>
                 </tr>
                 {rows.map((x, i) => {
-                  bal = roundMoney(bal + x.debit - x.credit, d)
+                  bal = roundMoney(bal + x.debit - x.credit)
                   return (
                     <tr key={i}>
                       <td>{date(x.at)}</td>
                       <td>{x.doc}</td>
-                      <td className="num">{x.debit ? amount(x.debit, c.country) : ''}</td>
-                      <td className="num">{x.credit ? amount(x.credit, c.country) : ''}</td>
-                      <td className="num">{amount(bal, c.country)}</td>
+                      <td className="num">{x.debit ? amount(x.debit) : ''}</td>
+                      <td className="num">{x.credit ? amount(x.credit) : ''}</td>
+                      <td className="num">{amount(bal)}</td>
                     </tr>
                   )
                 })}
@@ -205,8 +202,8 @@ function Doc() {
               <tfoot>
                 <tr>
                   <td colSpan={2}>Обороты за период</td>
-                  <td className="num">{amount(debit, c.country)}</td>
-                  <td className="num">{amount(credit, c.country)}</td>
+                  <td className="num">{amount(debit)}</td>
+                  <td className="num">{amount(credit)}</td>
                   <td />
                 </tr>
               </tfoot>
@@ -216,7 +213,7 @@ function Doc() {
             На {date(Date.now())} задолженность {closing > 0 ? `${companyTitle(c)} перед ${r.legalEntity}` : 'отсутствует'}
             {closing > 0 && (
               <>
-                : <b>{money(closing, c.country)}</b>
+                : <b>{money(closing)}</b>
               </>
             )}
           </p>

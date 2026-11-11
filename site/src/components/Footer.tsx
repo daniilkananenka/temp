@@ -1,16 +1,13 @@
 import Link from 'next/link'
 import React from 'react'
 import { topCategories } from '@/lib/catalog'
-import { contactHref, REGION_LIST, REGIONS, type RegionCode } from '@/lib/regions'
-import { PerRegion } from './ui'
+import { contactHref, SITE } from '@/lib/site'
 
-function Contacts({ c }: { c: RegionCode }) {
-  const r = REGIONS[c]
+function Contacts() {
+  const r = SITE
   return (
     <>
-      <h2 className="fh">
-        {r.name} · {r.domain}
-      </h2>
+      <h2 className="fh">Контакты</h2>
       {r.phones.map((ph) => (
         <a key={ph.tel} href={contactHref(ph)} className="phone">
           {ph.display} <span>{ph.label}</span>
@@ -54,13 +51,13 @@ export function Footer() {
           <Link href="/info/about" prefetch={false}>О производстве</Link>
         </div>
         <div>
-          <PerRegion as="div" render={(c) => <Contacts c={c} />} />
+          <Contacts />
         </div>
       </div>
       <div className="copy">
         <div className="wrap">
           <span>© 2026 Amina</span>
-          <span>{REGION_LIST.map((r) => r.domain).join(' · ')}</span>
+          <span>{SITE.domain}</span>
         </div>
       </div>
     </footer>

@@ -8,23 +8,8 @@ import { track } from '@/lib/client/analytics'
 import { useCartCount } from '@/lib/client/cart'
 import { loadIndex, searchIndex } from '@/lib/client/catalog-index'
 import { useSession } from '@/lib/client/db'
-import { setRegion, useRegion } from '@/lib/client/region'
 import { formatMoney } from '@/lib/pricing'
-import { REGION_LIST } from '@/lib/regions'
 import { Icon } from './Icon'
-
-export function RegionSwitch() {
-  const current = useRegion()
-  return (
-    <div className="region-switch" role="group" aria-label="Страна и валюта">
-      {REGION_LIST.map((r) => (
-        <button key={r.code} type="button" aria-pressed={r.code === current} title={`${r.domain}, цены в ${r.currency}`} onClick={() => setRegion(r.code)}>
-          {r.code.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export function CartLink() {
   const count = useCartCount()
@@ -53,7 +38,6 @@ export function AccountLink() {
  */
 export function SearchBox() {
   const router = useRouter()
-  const region = useRegion()
   const id = useId()
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState<Map<string, IndexItem> | null>(null)
@@ -139,7 +123,7 @@ export function SearchBox() {
                   <b>{r.n}</b>
                   {r.k && <span className="mono dim">{r.k}</span>}
                 </span>
-                <span className="sg-price mono">{r.p ? formatMoney(r.p[region], region) : 'по запросу'}</span>
+                <span className="sg-price mono">{r.p ? formatMoney(r.p) : 'по запросу'}</span>
               </Link>
             </li>
           ))}

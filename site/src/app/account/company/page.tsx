@@ -10,7 +10,7 @@ import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { addAddress, removeAddress, removeCompany, requestTerms, updateCompany } from '@/lib/client/db'
 import { companyTitle } from '@/lib/model'
-import { REGIONS } from '@/lib/regions'
+import { SITE } from '@/lib/site'
 
 export default function Page() {
   return (
@@ -41,7 +41,7 @@ function CompanyView() {
     )
   }
   const f = finance.get(c.id)!
-  const r = REGIONS[c.country]
+  const r = SITE
   const mine = orders.filter((o) => o.companyId === c.id)
 
   return (
@@ -54,8 +54,7 @@ function CompanyView() {
           <div>
             <h1 className="page-title">{companyTitle(c)}</h1>
             <p className="muted small">
-              {r.name} · {r.taxIdLabel} {c.taxId}
-              {c.kpp ? ` · КПП ${c.kpp}` : ''}
+              {r.taxIdLabel} {c.taxId}
             </p>
           </div>
           <TermsChip c={c} />
@@ -83,12 +82,12 @@ function CompanyView() {
         {c.terms.kind === 'deferral' ? (
           <>
             <p>
-              Отсрочка <b>{c.terms.days} дней</b> после отгрузки, лимит <b>{money(c.terms.limit, c.country)}</b>
+              Отсрочка <b>{c.terms.days} дней</b> после отгрузки, лимит <b>{money(c.terms.limit)}</b>
               {c.contract && <span className="muted"> · договор {c.contract}</span>}
               {c.discount > 0 && <span className="muted"> · скидка {c.discount}%</span>}
             </p>
-            <LimitBar fin={f} region={c.country} />
-            {f.overdue > 0 && <div className="alert alert-bad small">Есть просрочка {money(f.overdue, c.country)}. Пока она не погашена, новые заказы с отсрочкой уходят на согласование</div>}
+            <LimitBar fin={f} />
+            {f.overdue > 0 && <div className="alert alert-bad small">Есть просрочка {money(f.overdue)}. Пока она не погашена, новые заказы с отсрочкой уходят на согласование</div>}
           </>
         ) : (
           <>
@@ -99,7 +98,7 @@ function CompanyView() {
             )}
             {c.termsRequest?.status === 'sent' ? (
               <div className="alert alert-info small">
-                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit, c.country)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо ответ придёт {c.status === 'checking' ? 'после проверки реквизитов' : 'через ~20 с'})
+                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо ответ придёт {c.status === 'checking' ? 'после проверки реквизитов' : 'через ~20 с'})
               </div>
             ) : askTerms ? (
               <form
@@ -122,7 +121,7 @@ function CompanyView() {
                 </div>
                 <div className="field">
                   <label htmlFor="t-limit">Лимит, {r.currency}</label>
-                  <input className="input mono" id="t-limit" name="limit" inputMode="numeric" defaultValue={c.country === 'by' ? 10000 : c.country === 'ru' ? 250000 : 2000000} />
+                  <input className="input mono" id="t-limit" name="limit" inputMode="numeric" defaultValue={10000} />
                 </div>
                 <div className="field full">
                   <label htmlFor="t-c">Объём закупок в сезон, комментарий</label>
@@ -209,10 +208,9 @@ function CompanyView() {
         {editing ? (
           <CompanyForm
             initial={c}
-            defaultCountry={c.country}
             submitLabel="Сохранить"
             onSubmit={(v) => {
-              updateCompany(c.id, { form: v.form, name: v.name, taxId: v.taxId, kpp: v.kpp || undefined, address: v.address, bankAccount: v.bankAccount, bankName: v.bankName, bic: v.bic })
+              updateCompany(c.id, { form: v.form, name: v.name, taxId: v.taxId, address: v.address, bankAccount: v.bankAccount, bankName: v.bankName, bic: v.bic })
               setEditing(false)
             }}
           />

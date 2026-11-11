@@ -7,8 +7,8 @@ export type CalcItem = {
   id: string
   name: string
   sku?: string | null
+  /** Цена за единицу, BYN */
   price: number | null
-  prices?: { by: number; ru: number; kz: number } | null
   unit: string
   minOrder: number
   volume?: number | null

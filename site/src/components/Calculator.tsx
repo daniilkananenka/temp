@@ -5,9 +5,7 @@ import React, { useMemo, useState } from 'react'
 import { calculate, type CalcItem } from '@/lib/calc'
 import { track } from '@/lib/client/analytics'
 import { addToCart } from '@/lib/client/cart'
-import { useRegion } from '@/lib/client/region'
 import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
-import { REGIONS } from '@/lib/regions'
 import { Icon } from './Icon'
 import { RequestForm } from './RequestForm'
 type Defaults = {
@@ -79,7 +77,6 @@ function Pick({ id, label, items, value, onChange, groups }: { id: string; label
 export function Calculator(props: Props) {
   const d = props.defaults
   const router = useRouter()
-  const region = useRegion()
   const allPots = [...props.softPots, ...props.hardPots]
   const firstPot = allPots.find((p) => p.shape === 'round' && p.volume && p.volume >= 1) ?? allPots.find((p) => p.volume && p.volume >= 1) ?? allPots[0]
 
@@ -140,7 +137,7 @@ export function Calculator(props: Props) {
 
   const priced = (res?.lines ?? []).map((l) => {
     const qty = normalizeQty(l.cartQty, l.item.minOrder || 1, l.item.minOrder || 1)
-    const base = l.item.prices?.[region]
+    const base = l.item.price
     const sum = base == null ? null : base * (1 - tierDiscount(qty) / 100) * qty
     return { ...l, qty, sum }
   })
@@ -289,7 +286,7 @@ export function Calculator(props: Props) {
 
       <aside className="calc-result" aria-live="polite">
         <div className="rhead">
-          <div className="eyebrow">Комплект · {REGIONS[region].name}</div>
+          <div className="eyebrow">Комплект</div>
           <b>{res ? `${res.units.toLocaleString('ru-RU')} ${res.unitLabel}` : 'Заполните параметры'}</b>
           {res && <span className="small" style={{ opacity: 0.85 }}>площадка {res.platform.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м² · смесь {(res.mixL / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} м³</span>}
         </div>
@@ -308,12 +305,12 @@ export function Calculator(props: Props) {
                     {l.amount.toLocaleString('ru-RU', { maximumFractionDigits: l.amountDigits ?? 0 })} {l.amountUnit}
                   </span>
                   <span className="u">{l.detail}</span>
-                  <span className="s">{l.sum == null ? 'по запросу' : formatMoney(l.sum, region)}</span>
+                  <span className="s">{l.sum == null ? 'по запросу' : formatMoney(l.sum)}</span>
                 </div>
               ))}
               <div className="rtotal">
                 <span>Ориентировочно{missing ? '*' : ''}</span>
-                <b>{formatMoney(total, region)}</b>
+                <b>{formatMoney(total)}</b>
               </div>
               {missing && <p className="tiny dim">* Часть позиций пока без цены, их рассчитает менеджер.</p>}
               <p className="tiny dim" style={{ margin: '8px 0 14px' }}>
@@ -341,7 +338,7 @@ export function Calculator(props: Props) {
                     <div className="disclosure-body">
                       <RequestForm
                         kind="calculator"
-                        subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total, region)}`}
+                        subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total)}`}
                         items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
                         messageLabel="Что ещё важно: сроки, адрес доставки"
                         submitLabel="Отправить расчёт менеджеру"

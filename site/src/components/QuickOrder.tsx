@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
 import { findBySku, useCatalogIndex } from '@/lib/client/catalog-index'
-import { useRegion } from '@/lib/client/region'
 import { formatMoney, fmtQty, normalizeQty, unitPrice } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
@@ -22,7 +21,6 @@ function parse(text: string) {
 
 export function QuickAdd({ compact = false }: { compact?: boolean }) {
   const idx = useCatalogIndex()
-  const region = useRegion()
   const [text, setText] = useState('')
   const rows = useMemo(
     () =>
@@ -65,7 +63,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
                     {fmtQty(r.qty)} {r.it.u}
                     {r.adjusted && <span className="tiny dim"> (было {fmtQty(r.orig)})</span>}
                   </span>
-                  <span className="mono">{r.it.p ? formatMoney(unitPrice(r.it.p[region], r.qty, region) * r.qty, region) : 'цена по запросу'}</span>
+                  <span className="mono">{r.it.p ? formatMoney(unitPrice(r.it.p, r.qty) * r.qty) : 'цена по запросу'}</span>
                 </>
               ) : (
                 <span className="qo-name">

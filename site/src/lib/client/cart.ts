@@ -5,7 +5,9 @@ import { createStore } from './store'
 
 export type CartLine = { s: string; q: number }
 
-export const cartStore = createStore<CartLine[]>('amina-cart', () => [], (v) => (Array.isArray(v) ? (v as CartLine[]).filter((l) => l && typeof l.s === 'string' && l.q > 0) : null))
+export const cartStore = createStore<CartLine[]>('amina-cart', () => [], (v) =>
+  Array.isArray(v) ? v.filter((l): l is CartLine => !!l && typeof l === 'object' && typeof l.s === 'string' && l.s !== '' && Number.isFinite(l.q) && l.q > 0 && l.q < 1e7) : null,
+)
 
 export const useCart = () => cartStore.use()
 export const useCartCount = () => cartStore.use((c) => c.length)

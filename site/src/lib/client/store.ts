@@ -20,10 +20,19 @@ export function createStore<T>(key: string, init: () => T, migrate?: (v: unknown
       if (raw) {
         const parsed = JSON.parse(raw)
         const v = migrate ? migrate(parsed) : (parsed as T)
-        if (v) return (state = v)
+        if (v) {
+          // Проверка выкинула лишнее — сохраняем очищенную версию, чтобы мусор не оставался в браузере
+          const clean = JSON.stringify(v)
+          if (clean !== raw) localStorage.setItem(key, clean)
+          return (state = v)
+        }
+        localStorage.removeItem(key)
       }
     } catch {
-      /* приватный режим или битые данные — начинаем с чистого листа */
+      /* приватный режим или битые данные — начинаем с чистого листа, битую запись убираем */
+      try {
+        localStorage.removeItem(key)
+      } catch {}
     }
     return (state = init())
   }

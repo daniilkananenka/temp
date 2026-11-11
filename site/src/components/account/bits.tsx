@@ -4,10 +4,9 @@ import Link from 'next/link'
 import React from 'react'
 import { companyTitle, ORDER_STATUS, ORDER_STEPS, orderStepIndex, PAY_STATE, payStateOf, remainingOf, termsLabel, type Company, type Finance, type Order } from '@/lib/model'
 import { formatMoney } from '@/lib/pricing'
-import { REGIONS, type RegionCode } from '@/lib/regions'
 import { Icon } from '../Icon'
 
-export const money = (v: number, r: RegionCode) => formatMoney(v, r)
+export const money = (v: number) => formatMoney(v)
 export const date = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
 export const dateTime = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 export const dateShort = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
@@ -44,13 +43,13 @@ export function TermsChip({ c }: { c: Company }) {
 }
 
 /** Лимит отсрочки: сколько занято долгом и заказами в работе, сколько доступно. */
-export function LimitBar({ fin, region }: { fin: Finance; region: RegionCode }) {
+export function LimitBar({ fin }: { fin: Finance }) {
   if (!fin.limit) return null
   const pct = (v: number) => `${Math.min(100, (v / fin.limit) * 100)}%`
   const debtOk = Math.max(0, fin.debt - fin.overdue)
   return (
     <div className="limit">
-      <div className="limit-bar" role="img" aria-label={`Лимит ${money(fin.limit, region)}, доступно ${money(fin.available, region)}`}>
+      <div className="limit-bar" role="img" aria-label={`Лимит ${money(fin.limit)}, доступно ${money(fin.available)}`}>
         <span className="lb-over" style={{ width: pct(fin.overdue) }} />
         <span className="lb-debt" style={{ width: pct(debtOk) }} />
         <span className="lb-res" style={{ width: pct(fin.reserved) }} />
@@ -58,19 +57,19 @@ export function LimitBar({ fin, region }: { fin: Finance; region: RegionCode }) 
       <div className="limit-legend tiny">
         {fin.overdue > 0 && (
           <span>
-            <i className="lb-over" /> просрочено {money(fin.overdue, region)}
+            <i className="lb-over" /> просрочено {money(fin.overdue)}
           </span>
         )}
         <span>
-          <i className="lb-debt" /> долг {money(debtOk, region)}
+          <i className="lb-debt" /> долг {money(debtOk)}
         </span>
         {fin.reserved > 0 && (
           <span>
-            <i className="lb-res" /> в работе {money(fin.reserved, region)}
+            <i className="lb-res" /> в работе {money(fin.reserved)}
           </span>
         )}
         <span>
-          <i className="lb-free" /> доступно <b>{money(fin.available, region)}</b> из {money(fin.limit, region)}
+          <i className="lb-free" /> доступно <b>{money(fin.available)}</b> из {money(fin.limit)}
         </span>
       </div>
     </div>
@@ -80,7 +79,7 @@ export function LimitBar({ fin, region }: { fin: Finance; region: RegionCode }) 
 export function CompanyName({ c, link = false }: { c: Company; link?: boolean }) {
   const t = (
     <>
-      {companyTitle(c)} <span className="tiny dim">{REGIONS[c.country].code.toUpperCase()}</span>
+      {companyTitle(c)}
     </>
   )
   return link ? <Link href={`/account/company?id=${c.id}`}>{t}</Link> : <span>{t}</span>
@@ -101,8 +100,8 @@ export function OrderRow({ o, c, now }: { o: Order; c?: Company; now: number }) 
         <PayBadge o={o} now={now} />
       </span>
       <span className="orow-sum mono">
-        {money(o.total, o.region)}
-        {rem > 0 && rem < o.total && <span className="tiny dim">к оплате {money(rem, o.region)}</span>}
+        {money(o.total)}
+        {rem > 0 && rem < o.total && <span className="tiny dim">к оплате {money(rem)}</span>}
       </span>
       <Icon name="chev" size={14} className="orow-chev" />
     </Link>
