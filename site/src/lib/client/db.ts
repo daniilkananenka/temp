@@ -31,6 +31,9 @@ const hash = (s: string) => {
 /** Задержки имитации действий менеджера, мс */
 export const SIM = { verify: 8_000, confirm: 12_000, approve: 20_000, ship: 25_000, terms: 20_000, request: 15_000 }
 
+/** Следующий шаг для заказа в рабочем статусе: проверка наличия → подтверждение, согласование → решение, сборка → отгрузка */
+const STALLED: Partial<Record<Order['status'], 'confirm' | 'approve' | 'ship'>> = { review: 'confirm', approval: 'approve', assembling: 'ship' }
+
 const MANAGER = { name: 'Ирина Ковалёва', phone: '+375 29 286-80-60' }
 
 // ---------- Учётные записи ----------
@@ -271,7 +274,14 @@ export function tick(now = Date.now()): boolean {
 
   let invoiceSeq = s.seq.invoice
   const orders = s.orders.map((o) => {
-    if (!o.next) return o
+    if (!o.next) {
+      // Заказ в рабочем статусе без следующего шага застрял бы навсегда (так было у части демо-заказов) — назначаем шаг
+      const step = STALLED[o.status]
+      if (!step) return o
+      changed = true
+      pending = true
+      return { ...o, next: { at: now + SIM[step], step } }
+    }
     if (o.next.at > now) {
       pending = true
       return o
