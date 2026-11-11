@@ -160,3 +160,22 @@ test('сайт закрыт от индексации', async ({ page, request }
   const all = firebase.hosting.headers.find((h: { source: string }) => h.source === '**')
   expect(all.headers).toContainEqual({ key: 'X-Robots-Tag', value: expect.stringContaining('noindex') })
 })
+
+test('свой аккаунт только с российским и казахстанским юрлицами: аккаунт остаётся, юрлиц и заказов нет, всё открывается', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors = watchErrors(page)
+  const db = poisonedDB()
+  db.companies = db.companies.filter((c) => (c as { id?: string } | null)?.id !== 'c-ok')
+  await seed(page, { 'amina-db': JSON.stringify(db), 'amina-cart': JSON.stringify([{ s: product, q: 500 }]) })
+  for (const path of ['/account', '/account/orders', '/account/finance', '/account/companies', '/account/requests', '/checkout', '/account/order?id=o-ru', '/account/company?id=c-ru']) {
+    await expectHealthy(page, path, errors)
+  }
+  const saved = JSON.parse((await storedDB(page))!)
+  expect(saved.users.map((u: { id: string }) => u.id)).toEqual(['u1'])
+  expect(saved.session).toBe('u1')
+  expect(saved.companies).toEqual([])
+  expect(saved.orders).toEqual([])
+  // Кабинет предлагает добавить юрлицо, а оформление не пускает без него
+  await page.goto('/account/companies', { waitUntil: 'load' })
+  await expect(page.getByText(/Добавить юрлицо/).first()).toBeVisible()
+})
