@@ -44,7 +44,7 @@ test('просрочка: заказ ждёт погашения, кнопка �
   expect(errors).toEqual([])
 })
 
-test('демо-заказы в работе не застревают: сборка заканчивается отгрузкой, согласование ждёт погашения просрочки', async ({ page }) => {
+test('демо-заказ «Собирается» не застревает: сборка заканчивается отгрузкой', async ({ page }) => {
   test.setTimeout(90_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -57,10 +57,6 @@ test('демо-заказы в работе не застревают: сбор�
   await expect(page.locator('.dash-head .st').first()).toHaveText(/Собирается/)
   await expect(page.locator('.alert-demo')).toContainText('склад отгрузит заказ')
   await expect(page.locator('.dash-head .st').first()).toHaveText(/Отгружен|Выполнен/, { timeout: 40_000 })
-
-  // Заказ «На согласовании» у юрлица с просрочкой показывает, что погасить
-  await page.goto('/account/order?id=o-147')
-  await expect(page.getByText(/Согласование начнётся после погашения просрочки/)).toBeVisible()
   expect(errors).toEqual([])
 })
 

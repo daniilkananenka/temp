@@ -58,7 +58,9 @@ function OrderView() {
   // Согласование отсрочки ждёт оплаты просроченных счетов: показываем, что именно оплатить, вместо бессмысленного отсчёта
   const blockers = o.next?.step === 'approve' && !cancelled ? overdueOrdersOf(o.companyId, orders, now).filter((x) => x.id !== o.id) : []
   const blockSum = blockers.reduce((s, x) => s + remainingOf(x), 0)
-  const canPay = !!o.invoice && rem > 0 && !cancelled
+  // Отсрочка: до отгрузки платить нечего — срок отсчитывается с даты отгрузки, кнопок оплаты не показываем
+  const beforeShipment = o.payment === 'deferral' && !o.shippedAt
+  const canPay = !!o.invoice && rem > 0 && !cancelled && !beforeShipment
   const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
   const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem)}`
 
@@ -144,13 +146,13 @@ function OrderView() {
                 </dd>
               </>
             )}
-            {rem > 0 && o.invoice && !cancelled && (
+            {rem > 0 && o.invoice && !cancelled && !beforeShipment && (
               <>
                 <dt>Осталось</dt>
                 <dd className={`mono ${overdueDays ? 'bad' : ''}`}>
                   <b>{money(rem)}</b>
                 </dd>
-                <dt>Срок</dt>
+                <dt>Оплатить до</dt>
                 <dd className={overdueDays ? 'bad' : ''}>
                   {o.invoice.dueAt ? date(o.invoice.dueAt) : 'отсчёт с даты отгрузки'}
                   {overdueDays > 0 && ` · просрочка ${overdueDays} дн.`}

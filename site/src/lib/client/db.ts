@@ -492,11 +492,6 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     // Предоплата: счёт выставлен, ждёт оплаты
     mk(berry, 1, [[cas, 600], [soil, 10]], { status: 'invoiced' }),
   ]
-  // На согласовании: запрос дополнительной скидки
-  const req = mk(green, 0.2, [[ic1, 10000]], { status: 'approval', approvalReason: 'Запрошена дополнительная скидка 7% за годовой объём', comment: 'Годовой контракт: 40 000 горшков двумя партиями. Просим дополнительную скидку.' })
-  req.events.push({ at: req.createdAt + 60_000, text: 'Запрос скидки передан руководителю отдела продаж', who: green.manager.name, tone: 'warn' })
-  req.payment = 'deferral'
-  orders.push(req)
   orders.sort((a, b) => b.createdAt - a.createdAt)
 
   const requests: Req[] = [

@@ -72,6 +72,13 @@ test.describe('sanitizeDB', () => {
     expect(db.session).toBe(DEMO_LOADING)
   })
 
+  test('снятый с демо заказ «запрошена скидка» убирается из демо-кабинета, у обычных пользователей не трогается', () => {
+    const discount = { ...orderOk, approvalReason: 'Запрошена дополнительная скидка 7% за годовой объём', status: 'approval' }
+    const demoUser = { ...user, id: 'demo-user', demo: true }
+    const db = sanitizeDB({ ...poisonedDB(), users: [user, demoUser], companies: [companyOk, { ...companyOk, id: 'c-demo', userId: 'demo-user' }], orders: [{ ...discount, id: 'o-147', userId: 'demo-user', companyId: 'c-demo' }, { ...discount, id: 'o-mine' }] })
+    expect(db.orders.map((o) => o.id)).toEqual(['o-mine'])
+  })
+
   test('данные обычного пользователя из v2 переносятся с очисткой', () => {
     const db = sanitizeDB(poisonedDB(2))
     expect(db.v).toBe(DB_VERSION)

@@ -11,7 +11,8 @@
  * - заказ: только по оставшимся юрлицам и только в BYN (поле region, если есть, должно быть «by»);
  * - заявка: только «by», если страна указана;
  * - поля стран (country, region, kpp) из сохранённых записей вычищаются;
- * - демо-кабинет из старой схемы (v2, с юрлицом из России) удаляется и при входе собирается заново.
+ * - демо-кабинет из старой схемы (v2, с юрлицом из России) удаляется и при входе собирается заново;
+ * - из демо-кабинета убирается снятый с демо заказ «запрошена дополнительная скидка» (он ничего не показывал).
  */
 import type { Address, Company, DB, Order, OrderEvent, OrderLine, Req, RequestItem, Terms, User } from './model'
 import { SITE } from './site'
@@ -199,7 +200,9 @@ export function sanitizeDB(raw: unknown): DB {
     const userIds = new Set(users.map((u) => u.id))
     const companies = uniqueBy(list(raw.companies, parseCompany)).filter((c) => !staleDemo.has(c.userId))
     const companyIds = new Set(companies.map((c) => c.id))
-    const orders = uniqueBy(list(raw.orders, (o) => parseOrder(o, companyIds))).filter((o) => !staleDemo.has(o.userId))
+    const orders = uniqueBy(list(raw.orders, (o) => parseOrder(o, companyIds)))
+      .filter((o) => !staleDemo.has(o.userId))
+      .filter((o) => !(o.userId === DEMO_USER_ID && o.approvalReason?.startsWith('Запрошена дополнительная скидка')))
     const requests = uniqueBy(list(raw.requests, parseRequest)).filter((r) => !r.userId || !staleDemo.has(r.userId))
     // Сессия: существующий пользователь или служебная метка «демо загружается» (в неё же переводим сессию удалённого демо)
     const session = str(raw.session) && (userIds.has(raw.session) || raw.session === DEMO_LOADING) ? raw.session : str(raw.session) && staleDemo.has(raw.session) ? DEMO_LOADING : null
