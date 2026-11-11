@@ -157,6 +157,10 @@ export const PAY_STATE: Record<PayState, { label: string; tone: string }> = {
 }
 
 // ---------- Дебиторка по юрлицу ----------
+/** Просроченные счета юрлица: отгружено, срок оплаты прошёл, есть остаток. Пока они есть, заказы с отсрочкой не согласуют. */
+export const overdueOrdersOf = (companyId: string, orders: Order[], now: number) =>
+  orders.filter((o) => o.companyId === companyId && o.status !== 'cancelled' && o.shippedAt && o.invoice?.dueAt && o.invoice.dueAt < now && remainingOf(o) > 0)
+
 export type Finance = {
   limit: number
   /** Отгружено, но не оплачено */
@@ -225,11 +229,11 @@ export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: nu
   const t = c.terms
   if (fin.overdue > 0) {
     const reason = `Просроченная задолженность ${fmt(fin.overdue)}`
-    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Заказ примем, а отгрузим с отсрочкой после оплаты просроченной задолженности: ${fmt(fin.overdue)}` }
+    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Заказ примем, но отгрузку с отсрочкой согласуют только после погашения просрочки: ${fmt(fin.overdue)}` }
   }
   if (total > fin.available) {
     const reason = `Сумма превышает доступный лимит на ${fmt(total - fin.available)}`
-    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Менеджер согласует отгрузку сверх лимита или частичную предоплату. Не хватает лимита: ${fmt(total - fin.available)}` }
+    return { payment: 'deferral', status: 'approval', tone: 'warn', reason, title: 'Заказ уйдёт на согласование', text: `Руководитель отдела продаж согласует отгрузку сверх лимита или предложит частичную предоплату. Не хватает лимита: ${fmt(total - fin.available)}` }
   }
   return { payment: 'deferral', status: 'review', tone: 'good', title: `Отсрочка ${t.days} дней`, text: `Оплатить нужно в течение ${t.days} дней после отгрузки. После заказа в лимите останется ${fmt(fin.available - total)}` }
 }

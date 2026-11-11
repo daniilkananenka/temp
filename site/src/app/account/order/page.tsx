@@ -11,7 +11,7 @@ import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { cancelOrder, simulatePayment } from '@/lib/client/db'
-import { DAY, paidOf, remainingOf } from '@/lib/model'
+import { DAY, overdueOrdersOf, paidOf, remainingOf } from '@/lib/model'
 import { fmtQty } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
@@ -55,6 +55,9 @@ function OrderView() {
   const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
   const canCancel = ['review', 'approval'].includes(o.status) || (o.status === 'invoiced' && paid === 0)
   const cancelled = o.status === 'cancelled'
+  // Согласование отсрочки ждёт оплаты просроченных счетов: показываем, что именно оплатить, вместо бессмысленного отсчёта
+  const blockers = o.next?.step === 'approve' && !cancelled ? overdueOrdersOf(o.companyId, orders, now).filter((x) => x.id !== o.id) : []
+  const blockSum = blockers.reduce((s, x) => s + remainingOf(x), 0)
   const canPay = !!o.invoice && rem > 0 && !cancelled
   const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
   const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem)}`
@@ -88,14 +91,30 @@ function OrderView() {
 
       <OrderProgress o={o} />
 
-      {o.next && !cancelled && (
-        <div className="alert alert-demo">
-          <Icon name="clock" size={16} />
-          <span>
-            Демо: {o.next.step === 'approve' ? 'руководитель отдела продаж согласует заказ' : o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
-            {o.next.step === 'approve' && o.approvalReason?.startsWith('Просроч') && ' Пока есть просрочка, согласования не будет: оплатите просроченный счёт'}
-          </span>
+      {blockers.length > 0 ? (
+        <div className="alert alert-bad action-alert">
+          <Icon name="alert" size={18} />
+          <div>
+            <b>Согласование начнётся после погашения просрочки: {money(blockSum)}</b>
+            <span className="small">
+              {blockers.length === 1 ? `Счёт ${blockers[0].invoice!.number}, срок был ${date(blockers[0].invoice!.dueAt!)}` : `Просроченных счетов: ${blockers.length}`}. Пока долг не погашен, руководитель
+              отдела продаж не согласует отгрузку с отсрочкой
+            </span>
+          </div>
+          <Link className="btn btn-sm btn-bad" href={`/account/finance?company=${o.companyId}`}>
+            Погасить просрочку
+          </Link>
         </div>
+      ) : (
+        o.next &&
+        !cancelled && (
+          <div className="alert alert-demo">
+            <Icon name="clock" size={16} />
+            <span>
+              Демо: {o.next.step === 'approve' ? 'руководитель отдела продаж согласует заказ' : o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
+            </span>
+          </div>
+        )
       )}
       {o.status === 'approval' && o.approvalReason && (
         <div className="alert alert-warn">

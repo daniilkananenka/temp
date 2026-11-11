@@ -4,9 +4,12 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import React, { Suspense, useState } from 'react'
 import { date, Empty, LimitBar, money, PayBadge } from '@/components/account/bits'
+import { toast } from '@/components/Toaster'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { companyTitle, DAY, paidOf, remainingOf, termsLabel } from '@/lib/model'
+import { payOverdue } from '@/lib/client/db'
+import { companyTitle, DAY, overdueOrdersOf, paidOf, remainingOf, termsLabel } from '@/lib/model'
+import { SITE } from '@/lib/site'
 
 export default function Page() {
   return (
@@ -25,6 +28,9 @@ function Finance() {
   const f = finance.get(c.id)!
   const inv = orders.filter((o) => o.companyId === c.id && o.invoice && o.status !== 'cancelled').sort((a, b) => b.invoice!.issuedAt - a.invoice!.issuedAt)
   const payments = inv.flatMap((o) => o.payments.map((p) => ({ ...p, o }))).sort((a, b) => b.at - a.at)
+  const overdue = overdueOrdersOf(c.id, orders, now).sort((a, b) => a.invoice!.dueAt! - b.invoice!.dueAt!)
+  const waiting = orders.filter((o) => o.companyId === c.id && o.next?.step === 'approve')
+  const payText = `Получатель: ${SITE.legalEntity}\n${SITE.bank}\nНазначение: оплата по счетам ${overdue.map((o) => o.invoice!.number).join(', ')} за тару, сумма ${money(f.overdue)}`
 
   return (
     <div className="stack-lg">
@@ -71,11 +77,77 @@ function Finance() {
           <span>{f.nextDue ? `ближайший срок ${date(f.nextDue.at)}` : 'сроков нет'}</span>
         </div>
       </div>
+      {overdue.length > 0 && (
+        <section className="panel overdue-panel" aria-labelledby="overdue-title">
+          <div className="sub-head">
+            <h2 className="h3 bad" id="overdue-title">
+              Просрочка {money(f.overdue)}
+            </h2>
+            <span className="small muted">{overdue.length === 1 ? '1 счёт' : `счетов: ${overdue.length}`}</span>
+          </div>
+          <ul className="overdue-list">
+            {overdue.map((o) => (
+              <li key={o.id}>
+                <Link className="link mono" href={`/account/doc?kind=invoice&id=${o.id}`} target="_blank">
+                  {o.invoice!.number}
+                </Link>
+                <span className="small muted">
+                  заказ{' '}
+                  <Link className="link-plain mono" href={`/account/order?id=${o.id}`}>
+                    {o.number}
+                  </Link>
+                  , срок был {date(o.invoice!.dueAt!)} · {Math.floor((now - o.invoice!.dueAt!) / DAY)} дн.
+                </span>
+                <b className="mono">{money(remainingOf(o))}</b>
+              </li>
+            ))}
+          </ul>
+          {waiting.length > 0 && (
+            <p className="small">
+              Ждут согласования до погашения: {waiting.map((o, i) => (
+                <React.Fragment key={o.id}>
+                  {i > 0 && ', '}
+                  <Link className="link mono" href={`/account/order?id=${o.id}`}>
+                    {o.number}
+                  </Link>
+                </React.Fragment>
+              ))}
+            </p>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                const fail = () => toast({ text: 'Не удалось скопировать. Реквизиты есть в счетах на оплату', tone: 'error', key: 'copy' })
+                if (!navigator.clipboard) return fail()
+                navigator.clipboard.writeText(payText).then(() => toast({ text: 'Реквизиты для оплаты просрочки скопированы', key: 'copy' }), fail)
+              }}
+            >
+              <Icon name="copy" size={14} /> Реквизиты для оплаты
+            </button>
+          </div>
+          <div className="demo-action">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                payOverdue(c.id)
+                toast({ text: waiting.length ? 'Просрочка погашена. Заказы ушли руководителю на согласование' : 'Просрочка погашена', key: 'overdue' })
+              }}
+            >
+              Провести оплату просрочки {money(f.overdue)}
+            </button>
+            <span className="tiny dim">Демо: в жизни оплату отмечает бухгалтерия по выписке банка, и статус меняется сам</span>
+          </div>
+        </section>
+      )}
+
       {c.terms.kind === 'deferral' && (
         <div className="panel">
           <LimitBar fin={f} />
           <p className="tiny dim" style={{ marginTop: 10 }}>
-            Лимит занимают неоплаченные отгрузки и подтверждённые заказы с отсрочкой. Если есть просрочка или заказ больше доступного остатка, заказ всё равно принимается и уходит менеджеру на согласование
+            Лимит занимают неоплаченные отгрузки и подтверждённые заказы с отсрочкой. Заказ больше доступного остатка принимается и уходит на согласование руководителю отдела продаж. При просрочке заказ тоже принимается, но согласуют его только после погашения просрочки
           </p>
         </div>
       )}

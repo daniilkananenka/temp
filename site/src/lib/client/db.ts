@@ -1,7 +1,7 @@
 'use client'
 
 import type { IndexItem } from '../catalog'
-import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type Req, type Terms, type User, assessOrder, financeOf, remainingOf } from '../model'
+import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type Req, type Terms, type User, assessOrder, financeOf, overdueOrdersOf, remainingOf } from '../model'
 import { DEMO_LOADING, DEMO_USER_ID, emptyDB, sanitizeDB } from '../sanitize'
 import { SITE } from '../site'
 import { formatMoney, roundMoney, unitPrice } from '../pricing'
@@ -201,6 +201,7 @@ export function cancelOrder(id: string) {
 /** Демо: имитация поступления оплаты от банка (в жизни её проводит бухгалтерия в ERP). */
 export function simulatePayment(id: string) {
   const now = Date.now()
+  const companyId = db.get().orders.find((o) => o.id === id)?.companyId
   mutateOrder(id, (o) => {
     const amount = remainingOf(o)
     if (amount <= 0) return o
@@ -212,10 +213,28 @@ export function simulatePayment(id: string) {
     if (o.status === 'shipped') return { ...o, payments, status: 'done', events: [...events, { at: now + 1, text: 'Заказ закрыт', tone: 'good' as const }] }
     return { ...o, payments, events }
   })
+  if (companyId) restartApprovals(companyId, now)
+}
+
+/** Демо: погасить всю просрочку юрлица одним платежом по каждому просроченному счёту. */
+export function payOverdue(companyId: string) {
+  const now = Date.now()
+  for (const o of overdueOrdersOf(companyId, db.get().orders, now)) simulatePayment(o.id)
 }
 
 function mutateOrder(id: string, fn: (o: Order) => Order) {
   db.set((s) => ({ ...s, orders: s.orders.map((o) => (o.id === id ? fn(o) : o)) }))
+}
+
+/**
+ * Демо: после погашения просрочки заказы юрлица, ждущие согласования, получают новый отсчёт.
+ * Иначе их таймер давно истёк бы, и согласование пришло бы мгновенно, без паузы «руководитель смотрит заказ».
+ */
+function restartApprovals(companyId: string, now: number) {
+  db.set((s) => {
+    if (overdueOrdersOf(companyId, s.orders, now).length) return s
+    return { ...s, orders: s.orders.map((o) => (o.companyId === companyId && o.next?.step === 'approve' && o.next.at < now + SIM.approve ? { ...o, next: { ...o.next, at: now + SIM.approve } } : o)) }
+  })
 }
 
 // ---------- Заявки ----------

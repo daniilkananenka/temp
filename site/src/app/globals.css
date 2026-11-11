@@ -423,6 +423,14 @@ select.input, .toolbar select { padding-right: 36px; }
 .alert-info { background: var(--blue-050); color: var(--blue); }
 .alert-warn { background: var(--amber-050); color: var(--amber); }
 .alert-demo { background: var(--surface); border: 1px dashed var(--line-2); color: var(--ink-2); display: flex; gap: 8px; align-items: flex-start; }
+/* Блок просрочки во взаиморасчётах: что и сколько погасить */
+.overdue-panel { border-color: var(--red); display: flex; flex-direction: column; gap: 12px; }
+.overdue-panel > .sub-head { margin-bottom: 0; }
+.overdue-panel .demo-action { margin-top: 2px; }
+.overdue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.overdue-list li { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; }
+.overdue-list li + li { border-top: 1px solid var(--line); }
+@media (max-width: 760px) { .overdue-list li { grid-template-columns: minmax(0, 1fr) auto; } .overdue-list li .small { grid-column: 1 / -1; grid-row: 2; } }
 .action-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .action-alert > div { display: flex; flex-direction: column; gap: 2px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); }

@@ -87,7 +87,14 @@ function CompanyView() {
               {c.discount > 0 && <span className="muted"> · скидка {c.discount}%</span>}
             </p>
             <LimitBar fin={f} />
-            {f.overdue > 0 && <div className="alert alert-bad small">Есть просрочка {money(f.overdue)}. Пока она не погашена, новые заказы с отсрочкой уходят на согласование</div>}
+            {f.overdue > 0 && (
+              <div className="alert alert-bad small">
+                Есть просрочка {money(f.overdue)}. Пока она не погашена, новые заказы с отсрочкой не согласуют.{' '}
+                <Link className="link" href={`/account/finance?company=${c.id}`}>
+                  Погасить просрочку
+                </Link>
+              </div>
+            )}
           </>
         ) : (
           <>
