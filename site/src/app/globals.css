@@ -520,12 +520,14 @@ select.input, .toolbar select { padding-right: 36px; }
 .comp-row { display: flex; flex-direction: column; gap: 12px; transition: border-color 0.15s; }
 .comp-row-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .olist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.orow { display: grid; grid-template-columns: minmax(0, 1.3fr) auto minmax(120px, auto) 16px; gap: 14px; align-items: center; padding: 13px 16px; }
+/* Колонки фиксированной ширины: статус и оплата стоят ровно друг под другом в каждой строке */
+.orow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 140px 190px 16px; gap: 14px; align-items: center; padding: 13px 16px; }
 .orow + .orow { border-top: 1px solid var(--line); }
 .orow:hover { background: var(--paper); }
 .orow-main { display: flex; flex-direction: column; min-width: 0; }
 .orow-main .tiny { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.orow-st { display: flex; gap: 6px; flex-wrap: wrap; }
+.orow-st { display: contents; }
+.orow-st > .st { justify-self: start; }
 .orow-sum { text-align: right; display: flex; flex-direction: column; }
 .orow-chev { color: var(--ink-3); }
 .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 100px; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
@@ -741,7 +743,7 @@ table.data tr:last-child td { border-bottom: 0; }
   .filters-toggle { display: inline-flex; }
   .filters-inline[data-open='false'] { display: none; }
   .orow { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 12px 14px; }
-  .orow-st { grid-column: 1; grid-row: 2; }
+  .orow-st { display: flex; gap: 6px; flex-wrap: wrap; grid-column: 1; grid-row: 2; }
   .orow-sum { grid-column: 2; grid-row: 1 / 3; align-self: center; }
   .orow-chev { display: none; }
   .action-alert { grid-template-columns: auto minmax(0, 1fr); }

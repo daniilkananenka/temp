@@ -18,7 +18,8 @@ export function StatusBadge({ o }: { o: Order }) {
 
 export function PayBadge({ o, now }: { o: Order; now: number }) {
   const p = payStateOf(o, now)
-  if (p === 'none') return <span className="dim small">—</span>
+  // Платить пока нечего (на проверке, собирается, отменён) — пустая ячейка, а не прочерк; место в колонке сохраняется
+  if (p === 'none') return <span className="st-empty" aria-hidden="true" />
   return <span className={`st ${PAY_STATE[p].tone}`}>{PAY_STATE[p].label}</span>
 }
 
