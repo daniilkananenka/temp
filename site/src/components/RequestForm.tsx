@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
 import { FILE_ACCEPT, FILE_LIMITS, fileSize, saveFiles } from '@/lib/client/files'
 import { companyTitle, type Req, type RequestItem } from '@/lib/model'
@@ -28,6 +28,21 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
   const [files, setFiles] = useState<File[]>([])
   const [sending, setSending] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [drag, setDrag] = useState(false)
+
+  // Файл, брошенный мимо зоны, браузер открыл бы вместо страницы — на странице с формой это отключаем
+  useEffect(() => {
+    if (!withFiles) return
+    const stop = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+    }
+    window.addEventListener('dragover', stop)
+    window.addEventListener('drop', stop)
+    return () => {
+      window.removeEventListener('dragover', stop)
+      window.removeEventListener('drop', stop)
+    }
+  }, [withFiles])
 
   const addFiles = (list: FileList | null) => {
     if (!list?.length) return
@@ -122,13 +137,33 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
       {withFiles && (
         <div className="field">
           <span className="label">Файлы</span>
-          <div className="files-pick">
-            <input ref={fileInput} id={`${kind}-files`} type="file" multiple accept={FILE_ACCEPT} className="sr-only" onChange={(e) => addFiles(e.target.files)} />
-            <label htmlFor={`${kind}-files`} className="btn btn-ghost btn-sm">
-              <Icon name="clip" size={14} /> Прикрепить файлы
-            </label>
+          <input ref={fileInput} id={`${kind}-files`} type="file" multiple accept={FILE_ACCEPT} className="sr-only" onChange={(e) => addFiles(e.target.files)} />
+          {/* Зона: перетащить файлы или нажать, чтобы выбрать */}
+          <label
+            htmlFor={`${kind}-files`}
+            className={`dropzone${drag ? ' drag' : ''}`}
+            onDragEnter={(e) => (e.preventDefault(), setDrag(true))}
+            onDragOver={(e) => {
+              e.preventDefault()
+              e.dataTransfer.dropEffect = 'copy'
+              if (!drag) setDrag(true)
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false)
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDrag(false)
+              addFiles(e.dataTransfer.files)
+            }}
+          >
+            <Icon name="clip" size={20} />
+            <span>
+              <b>{drag ? 'Отпустите, чтобы прикрепить' : 'Перетащите файлы сюда'}</b>
+              {!drag && <> или <span className="link">выберите на компьютере</span></>}
+            </span>
             <span className="tiny dim">Чертежи, фото образца, ТЗ: PDF, JPG, PNG, DWG, DXF, STEP, ZIP, до {fileSize(FILE_LIMITS.size)} каждый, не больше {FILE_LIMITS.count}</span>
-          </div>
+          </label>
           {files.length > 0 && (
             <ul className="files-list">
               {files.map((f, i) => (

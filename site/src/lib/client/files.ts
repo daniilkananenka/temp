@@ -55,4 +55,4 @@ export async function loadFile(id: string): Promise<Blob | undefined> {
   }
 }
 
-export const fileSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`)
+export const fileSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(/\.0$/, '').replace('.', ',')} МБ` : `${Math.max(1, Math.round(n / 1024))} КБ`)

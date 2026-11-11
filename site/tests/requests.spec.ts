@@ -15,6 +15,21 @@ test('заявка на изготовление с файлами: файлы �
     { name: 'ТЗ.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 demo') },
   ])
   await expect(page.locator('.files-list li')).toHaveCount(2)
+  // Перетаскивание в зону: файл добавляется в тот же список
+  const dt = await page.evaluateHandle(() => {
+    const d = new DataTransfer()
+    d.items.add(new File(['образец'], 'фото образца.jpg', { type: 'image/jpeg' }))
+    return d
+  })
+  const zone = page.locator('.dropzone')
+  await zone.dispatchEvent('dragenter', { dataTransfer: dt })
+  await expect(zone).toHaveClass(/drag/)
+  await expect(zone).toContainText('Отпустите, чтобы прикрепить')
+  await zone.dispatchEvent('drop', { dataTransfer: dt })
+  await expect(zone).not.toHaveClass(/drag/)
+  await expect(page.locator('.files-list li')).toHaveCount(3)
+  await page.getByRole('button', { name: 'Убрать фото образца.jpg' }).click()
+  await expect(page.locator('.files-list li')).toHaveCount(2)
   // Лишний файл убирается из списка
   await page.locator('input[type=file]').setInputFiles([{ name: 'лишний.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }])
   await page.getByRole('button', { name: 'Убрать лишний.txt' }).click()
