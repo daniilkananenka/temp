@@ -47,7 +47,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
           rows={compact ? 3 : 7}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={'IC-35b 700\nFP-11 5000\nIC-1; 2000'}
+          placeholder={'IC35B 700\nFP11 5000\nIC1; 2000'}
         />
         <span className="hint">Можно вставить столбцы прямо из Excel. Количество округлится до минимальной партии и кратности упаковки</span>
       </div>

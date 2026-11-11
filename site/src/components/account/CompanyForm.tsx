@@ -57,7 +57,7 @@ export function CompanyForm({ initial, defaultCountry, submitLabel, onSubmit, wi
             </button>
           ))}
         </div>
-        <span className="hint">Определяет валюту, цены и склад: заказы на это юрлицо оформляются через {r.domain}</span>
+        <span className="hint">Определяет валюту, цены и склад для заказов на это юрлицо</span>
       </div>
       <div className="form-grid">
         <div className="field">

@@ -16,7 +16,7 @@ const PAGES = [
   ['Главная', '/'],
   ['Каталог (все позиции)', '/catalog'],
   ['Категория', '/catalog/gorshki-litye-tverdye'],
-  ['Карточка товара IC-35b', `/product/${ic35}`],
+  ['Карточка товара IC35B', `/product/${ic35}`],
   ['Калькулятор', '/calculator'],
   ['Вход', '/login'],
   ['Корзина', '/cart'],

@@ -150,7 +150,7 @@ export default function CheckoutPage() {
             )}
             {company && company.country !== siteRegion && (
               <div className="alert alert-info small" style={{ marginTop: 12 }}>
-                Юрлицо зарегистрировано в стране «{r.name}»: заказ оформится через {r.domain}, цены пересчитаны в {r.currency}
+                Юрлицо зарегистрировано в стране «{r.name}»: цены пересчитаны в {r.currency}
               </div>
             )}
           </section>

@@ -20,11 +20,12 @@ export default function OrdersPage() {
   const [q, setQ] = useState('')
   const t = TABS.find((x) => x.key === tab)!
   const needle = q.trim().toLowerCase()
+  const skuNeedle = needle.replace(/[\s-]/g, '') // артикул ищем без учёта тире: IC-35b = IC35B
   const list = orders.filter(
     (o) =>
       t.test(o, now) &&
       (!company || o.companyId === company) &&
-      (!needle || o.number.toLowerCase().includes(needle) || (o.po ?? '').toLowerCase().includes(needle) || o.lines.some((l) => (l.sku ?? '').toLowerCase().includes(needle) || l.name.toLowerCase().includes(needle))),
+      (!needle || o.number.toLowerCase().includes(needle) || (o.po ?? '').toLowerCase().includes(needle) || o.lines.some((l) => (skuNeedle !== '' && (l.sku ?? '').toLowerCase().replace(/[\s-]/g, '').includes(skuNeedle)) || l.name.toLowerCase().includes(needle))),
   )
 
   return (

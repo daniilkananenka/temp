@@ -116,7 +116,7 @@ export function SearchBox() {
         }}
         type="search"
         enterKeyHint="search"
-        placeholder="Артикул или название: IC-35, кассета, осмокот"
+        placeholder="Артикул или название: IC35B, кассета, осмокот"
         autoComplete="off"
         role="combobox"
         aria-expanded={open && results.length > 0}

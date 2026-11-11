@@ -293,14 +293,15 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
 .subcats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .cat-desc { margin-top: 24px; max-width: 70ch; }
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-.toolbar select, .input-sm { height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background-color: var(--surface); padding: 0 12px; font-size: 13.5px; }
+.toolbar select, .input-sm, .input.input-sm { height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background-color: var(--surface); padding: 0 12px; font-size: 13.5px; }
 .input-sm { min-width: 0; flex: 1 1 200px; max-width: 280px; }
+.toolbar > .seg-sm { align-self: center; }
 .filters-inline { display: flex; gap: 14px 18px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .filters-toggle { display: none; }
 .fitem { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
 .fitem input { accent-color: var(--green); width: 17px; height: 17px; }
 .range { display: inline-flex; gap: 6px; align-items: center; }
-.range input { width: 64px; height: 34px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); padding: 0 8px; font-family: var(--font-mono); font-size: 13px; }
+.range input { width: 64px; height: 38px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--paper); padding: 0 8px; font-family: var(--font-mono); font-size: 13px; }
 .more { display: flex; justify-content: center; margin-top: 24px; }
 .empty { text-align: center; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty p { max-width: 52ch; }
@@ -370,11 +371,13 @@ select.input, .toolbar select { padding-right: 36px; }
 .seg button:disabled:not([aria-pressed='true']) { opacity: 0.45; cursor: not-allowed; }
 /* Маленький переключатель — отдельные «таблетки»: не растягивается пустой рамкой и аккуратно переносится на телефоне */
 .seg-sm { display: flex; flex-wrap: wrap; gap: 6px; align-self: flex-start; border: 0; border-radius: 0; overflow: visible; background: transparent; }
-.seg-sm button { flex: none; padding: 6px 14px; min-height: 36px; font-size: 13px; border: 1px solid var(--line-2); border-radius: 100px; background: var(--surface); transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.seg-sm button { flex: none; padding: 6px 14px; min-height: 38px; font-size: 13px; border: 1px solid var(--line-2); border-radius: 100px; background: var(--surface); transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 .seg-sm button + button { border-left: 1px solid var(--line-2); }
 .seg-sm button:hover:not([aria-pressed='true']):not(:disabled) { border-color: var(--green); color: var(--green); }
 .seg-sm [aria-pressed='true'] { border-color: var(--green); }
-.seg .n { font-family: var(--font-mono); font-size: 11px; opacity: 0.75; }
+/* счётчик ставим на базовую линию подписи: при center цифры моно-шрифта (или его фолбэка) уезжают вверх */
+.seg button:has(.n) { flex-wrap: wrap; align-items: baseline; align-content: center; }
+.seg .n { font-family: var(--font-mono); font-size: 11px; line-height: 1; opacity: 0.75; }
 .opt-list { display: flex; flex-direction: column; gap: 8px; }
 .opt { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line-2); border-radius: var(--r); padding: 12px 14px; cursor: pointer; background: var(--surface); }
 .opt:has(input:checked) { border-color: var(--green); background: var(--green-050); }
@@ -626,6 +629,9 @@ table.data tr:last-child td { border-bottom: 0; }
   :root { interpolate-size: allow-keywords; }
   details::details-content { block-size: 0; overflow: hidden; transition: block-size 0.26s ease, content-visibility 0.26s allow-discrete; }
   details[open]::details-content { block-size: auto; }
+  /* содержимое проявляется и гаснет вместе с высотой, а не обрезается краем */
+  details > :not(summary) { opacity: 0; transition: opacity 0.2s ease; }
+  details[open] > :not(summary) { opacity: 1; transition-delay: 0.06s; }
 }
 
 /* ---------- Плавные появления ----------
@@ -641,6 +647,8 @@ table.data tr:last-child td { border-bottom: 0; }
 .filters-inline[data-open='true'] { animation: reveal 0.18s ease-out; }
 .disclosure { transition: border-color 0.15s; }
 .disclosure-chev { transition: transform 0.2s ease, color 0.15s; }
+.disclosure-body { opacity: 0; transition: opacity 0.2s ease; }
+.disclosure.open .disclosure-body { opacity: 1; transition-delay: 0.06s; }
 .input { transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s; }
 
 /* ---------- Адаптив ---------- */
@@ -665,6 +673,7 @@ table.data tr:last-child td { border-bottom: 0; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
+  .input.input-sm { font-size: 16px; } /* iOS не зумит поле при фокусе */
   :root { --tabbar: calc(58px + env(safe-area-inset-bottom, 0px)); }
   body { font-size: 15px; }
   .site-header { position: static; }

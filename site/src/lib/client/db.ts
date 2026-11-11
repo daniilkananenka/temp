@@ -127,7 +127,10 @@ export function removeAddress(companyId: string, addressId: string) {
 
 export function requestTerms(companyId: string, days: number, limit: number, comment?: string) {
   const now = Date.now()
-  updateCompany(companyId, { termsRequest: { at: now, days, limit, comment, status: 'sent' }, next: { at: now + SIM.terms, step: 'approveTerms' } })
+  const c = db.get().companies.find((x) => x.id === companyId)
+  // запросить можно сразу после добавления юрлица; если реквизиты ещё на проверке, ответ придёт после неё (см. tick)
+  const verifying = c?.next?.step === 'verify'
+  updateCompany(companyId, { termsRequest: { at: now, days, limit, comment, status: 'sent' }, ...(verifying ? {} : { next: { at: now + SIM.terms, step: 'approveTerms' as const } }) })
   track('terms_request', { days })
 }
 
@@ -249,7 +252,7 @@ export function tick(now = Date.now()): boolean {
       return c
     }
     changed = true
-    if (c.next.step === 'verify') return { ...c, status: 'active' as const, next: undefined }
+    if (c.next.step === 'verify') return { ...c, status: 'active' as const, next: c.termsRequest?.status === 'sent' ? { at: now + SIM.terms, step: 'approveTerms' as const } : undefined }
     if (c.next.step === 'approveTerms' && c.termsRequest) {
       const terms: Terms = { kind: 'deferral', days: c.termsRequest.days, limit: c.termsRequest.limit }
       return { ...c, terms, termsRequest: { ...c.termsRequest, status: 'approved' as const }, contract: c.contract ?? `${Math.floor(10 + Math.random() * 80)}/${new Date().getFullYear()}`, next: undefined }
@@ -434,8 +437,8 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
 
   const soft = bySku('FP9-10') ?? byCat('gorshki-myagkie')
   const soft2 = byCat('gorshki-myagkie', 3)
-  const ic35 = bySku('IC-35b')
-  const ic1 = bySku('IC-1') ?? byCat('gorshki-litye', 1)
+  const ic35 = bySku('IC35B')
+  const ic1 = bySku('IC1') ?? byCat('gorshki-litye', 1)
   const cas = byCat('kassety')
   const cas2 = byCat('kassety', 2)
   const soil = byCat('grunt', 2)

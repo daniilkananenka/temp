@@ -54,7 +54,8 @@ function OrderView() {
   const paid = paidOf(o)
   const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
   const canCancel = ['review', 'approval'].includes(o.status) || (o.status === 'invoiced' && paid === 0)
-  const canPay = !!o.invoice && rem > 0 && o.status !== 'cancelled'
+  const cancelled = o.status === 'cancelled'
+  const canPay = !!o.invoice && rem > 0 && !cancelled
   const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
   const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem, o.region)}`
 
@@ -79,7 +80,7 @@ function OrderView() {
         </div>
       </div>
 
-      {params.get('placed') === '1' && (
+      {params.get('placed') === '1' && !cancelled && (
         <div className="alert alert-ok">
           <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату. Уведомления о смене статуса приходят на почту
         </div>
@@ -87,7 +88,7 @@ function OrderView() {
 
       <OrderProgress o={o} />
 
-      {o.next && (
+      {o.next && !cancelled && (
         <div className="alert alert-demo">
           <Icon name="clock" size={16} />
           <span>
@@ -109,7 +110,7 @@ function OrderView() {
             <dt>Условия</dt>
             <dd>{o.payment === 'deferral' ? `Отсрочка ${o.deferralDays} дней после отгрузки` : 'Предоплата по счёту'}</dd>
             <dt>Счёт</dt>
-            <dd>{o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
+            <dd>{cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
             <dt>Сумма</dt>
             <dd className="mono">{money(o.total, o.region)}</dd>
             {paid > 0 && (
@@ -125,7 +126,7 @@ function OrderView() {
                 </dd>
               </>
             )}
-            {rem > 0 && o.invoice && (
+            {rem > 0 && o.invoice && !cancelled && (
               <>
                 <dt>Осталось</dt>
                 <dd className={`mono ${overdueDays ? 'bad' : ''}`}>
@@ -139,7 +140,7 @@ function OrderView() {
               </>
             )}
           </dl>
-          {o.invoice && (
+          {o.invoice && !cancelled && (
             <div className="row" style={{ marginTop: 14 }}>
               <Link className="btn btn-ghost btn-sm" href={`/account/doc?kind=invoice&id=${o.id}`} target="_blank">
                 <Icon name="print" size={14} /> Счёт на оплату

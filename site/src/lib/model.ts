@@ -221,7 +221,7 @@ export type Assessment = { payment: 'prepay' | 'deferral'; status: 'review' | 'a
 
 export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: number) => string): Assessment {
   if (c.status === 'checking') {
-    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Юрлицо на проверке', text: 'Менеджер проверит реквизиты и выставит счёт на предоплату. Отсрочку можно запросить после первой отгрузки' }
+    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Юрлицо на проверке', text: 'Менеджер проверит реквизиты и выставит счёт на предоплату' }
   }
   if (c.terms.kind === 'prepay') {
     return { payment: 'prepay', status: 'review', tone: 'info', title: 'Оплата по счёту', text: 'Менеджер подтвердит наличие и выставит счёт. Отгрузка после поступления оплаты' }

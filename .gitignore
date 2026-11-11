@@ -26,3 +26,6 @@ site/benchmarks/raw/
 .DS_Store
 *.log
 seed-data/.cache/
+
+# Генерирует next dev (Next 16)
+site/AGENTS.md

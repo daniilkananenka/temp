@@ -80,9 +80,7 @@ function CompanyView() {
             </Link>
           )}
         </div>
-        {c.status === 'checking' ? (
-          <p className="muted">Реквизиты на проверке. После неё заказы оплачиваются по счёту</p>
-        ) : c.terms.kind === 'deferral' ? (
+        {c.terms.kind === 'deferral' ? (
           <>
             <p>
               Отсрочка <b>{c.terms.days} дней</b> после отгрузки, лимит <b>{money(c.terms.limit, c.country)}</b>
@@ -94,10 +92,14 @@ function CompanyView() {
           </>
         ) : (
           <>
-            <p>Предоплата по счёту: менеджер выставляет счёт, отгрузка после оплаты</p>
+            {c.status === 'checking' ? (
+              <p className="muted">Реквизиты на проверке. Пока заказы оплачиваются по счёту, отсрочку можно запросить уже сейчас</p>
+            ) : (
+              <p>Предоплата по счёту: менеджер выставляет счёт, отгрузка после оплаты</p>
+            )}
             {c.termsRequest?.status === 'sent' ? (
               <div className="alert alert-info small">
-                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit, c.country)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо ответ придёт через ~20 с)
+                Запрос на отсрочку {c.termsRequest.days} дней с лимитом {money(c.termsRequest.limit, c.country)} отправлен {date(c.termsRequest.at)}. Менеджер подготовит договор (в демо ответ придёт {c.status === 'checking' ? 'после проверки реквизитов' : 'через ~20 с'})
               </div>
             ) : askTerms ? (
               <form
