@@ -45,6 +45,9 @@ export default function RequestsPage() {
                 </ul>
               )}
               {r.message && <p className="small muted">«{r.message}»</p>}
+              {r.status === 'offer_sent' && (
+                <p className="small good">Менеджер отправил предложение{r.contact.email ? ` на ${r.contact.email}` : ' на почту из заявки'}. Если нужно что-то уточнить, ответьте на письмо или позвоните менеджеру</p>
+              )}
             </div>
           ))}
         </div>

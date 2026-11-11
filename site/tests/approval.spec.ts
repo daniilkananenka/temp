@@ -63,3 +63,24 @@ test('демо-заказы в работе не застревают: сбор�
   await expect(page.getByText(/Согласование начнётся после погашения просрочки/)).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('заявка не застревает в «Менеджер готовит ответ»: доходит до отправленного предложения', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/login')
+  await page.click('.demo-btn')
+  await expect(page.getByText('Зелёный питомник').first()).toBeVisible({ timeout: 15_000 })
+  // Застрявшая заявка, как в старых сохранениях: статус «готовит ответ», следующий шаг не назначен
+  await page.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('amina-db')!)
+    db.requests.unshift({ id: 'r-stuck', number: 'ЗАП-26-0099', userId: db.session, kind: 'custom', subject: 'Изготовление на заказ', contact: { name: 'Ольга', phone: '+375', email: 'o@example.by' }, items: [], status: 'in_progress', createdAt: Date.now() })
+    localStorage.setItem('amina-db', JSON.stringify(db))
+  })
+  await page.goto('/account/requests')
+  const card = page.locator('.req-card', { hasText: 'ЗАП-26-0099' })
+  await expect(card).toContainText('Менеджер готовит ответ')
+  await expect(card).toContainText('Предложение отправлено', { timeout: 45_000 })
+  await expect(card).toContainText('на o@example.by')
+  expect(errors).toEqual([])
+})

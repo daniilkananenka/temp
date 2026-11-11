@@ -29,7 +29,7 @@ const hash = (s: string) => {
 }
 
 /** Задержки имитации действий менеджера, мс */
-export const SIM = { verify: 8_000, confirm: 12_000, approve: 20_000, ship: 25_000, terms: 20_000, request: 15_000 }
+export const SIM = { verify: 8_000, confirm: 12_000, approve: 20_000, ship: 25_000, terms: 20_000, request: 15_000, offer: 30_000 }
 
 /** Следующий шаг для заказа в рабочем статусе: проверка наличия → подтверждение, согласование → решение, сборка → отгрузка */
 const STALLED: Partial<Record<Order['status'], 'confirm' | 'approve' | 'ship'>> = { review: 'confirm', approval: 'approve', assembling: 'ship' }
@@ -326,14 +326,25 @@ export function tick(now = Date.now()): boolean {
     return o
   })
 
+  // Заявка: новая → менеджер готовит ответ → предложение отправлено
   const requests = s.requests.map((r) => {
-    if (!r.next) return r
+    if (!r.next) {
+      if (r.status === 'offer_sent') return r
+      // Заявка без следующего шага застряла бы (так было со «Менеджер готовит ответ») — назначаем шаг
+      changed = true
+      pending = true
+      return { ...r, next: { at: now + (r.status === 'new' ? SIM.request : SIM.offer) } }
+    }
     if (r.next.at > now) {
       pending = true
       return r
     }
     changed = true
-    return { ...r, status: 'in_progress' as const, next: undefined }
+    if (r.status === 'new') {
+      pending = true
+      return { ...r, status: 'in_progress' as const, next: { at: now + SIM.offer } }
+    }
+    return { ...r, status: 'offer_sent' as const, next: undefined }
   })
 
   if (changed) db.set({ ...s, companies, orders, requests, seq: { ...s.seq, invoice: invoiceSeq } })
