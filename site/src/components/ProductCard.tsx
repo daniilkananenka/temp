@@ -25,7 +25,7 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
         )}
         <div className="price-row">
           {p.price ? <Price price={p.price} unit={p.unit} /> : <span className="price req">Рассчитает менеджер</span>}
-          {p.minOrder > 1 && <span className="moq">от {p.minOrder} {p.unit}</span>}
+          {p.minOrder > 1 && <span className="moq">кратно {p.minOrder} {p.unit}</span>}
         </div>
         {p.price ? (
           <AddToCartButton s={p.slug} qty={p.minOrder} label={p.minOrder > 1 ? `В корзину · ${p.minOrder}` : 'В корзину'} />

@@ -1,5 +1,6 @@
 'use client'
 
+import { normalizeQty } from '../pricing'
 import { track } from './analytics'
 import { createStore } from './store'
 
@@ -41,4 +42,24 @@ export function pruneCart(known: { has: (s: string) => boolean }): number {
     return removed ? next : prev
   })
   return removed
+}
+
+/**
+ * Количество в корзине — кратно партии товара. Корзина могла сохраниться до введения кратности
+ * или прийти из повтора старого заказа: округляем вверх до ближайшей партии. Возвращает, сколько строк поправлено.
+ */
+export function normalizeCart(idx: { get: (s: string) => { m: number; st: number } | undefined }): number {
+  let fixed = 0
+  cartStore.set((prev) => {
+    const next = prev.map((l) => {
+      const it = idx.get(l.s)
+      if (!it) return l
+      const q = normalizeQty(l.q, it.m, it.st)
+      if (q === l.q) return l
+      fixed++
+      return { s: l.s, q }
+    })
+    return fixed ? next : prev
+  })
+  return fixed
 }

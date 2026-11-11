@@ -53,6 +53,7 @@ const P: Record<string, React.ReactNode> = {
   logout: <path d="M6 2.5H2.5v11H6M10.5 5L13.5 8l-3 3M13.5 8H6" />,
   filter: <path d="M2 3h12M4.5 8h7M7 13h2" />,
   close: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
+  clip: <path d="M13 7.5l-5.3 5.3a3.2 3.2 0 01-4.5-4.5L8.7 2.8a2.1 2.1 0 013 3L6.2 11.3a1.1 1.1 0 01-1.5-1.5L9.5 5" />,
   repeat: <path d="M2.5 6.5A5.5 5.5 0 0 1 13 5M13.5 9.5A5.5 5.5 0 0 1 3 11M13 1.5V5H9.5M3 14.5V11h3.5" />,
   building: <path d="M2.5 14.5v-12h7v12M9.5 6.5h4v8M1.5 14.5h13M4.5 5h2M4.5 8h2M4.5 11h2M11.5 9h0M11.5 11.5h0" />,
   wallet: (

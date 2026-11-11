@@ -1,10 +1,10 @@
 'use client'
 
 import type { IndexItem } from '../catalog'
-import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type Req, type Terms, type User, assessOrder, financeOf, overdueOrdersOf, remainingOf } from '../model'
+import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type Req, type Terms, type User, assessOrder, financeOf, overdueOrdersOf, remainingOf, WAIT_TERMS, type PaymentChoice } from '../model'
 import { DEMO_LOADING, DEMO_USER_ID, emptyDB, sanitizeDB } from '../sanitize'
 import { SITE } from '../site'
-import { formatMoney, roundMoney, unitPrice } from '../pricing'
+import { formatMoney, normalizeQty, roundMoney, unitPrice } from '../pricing'
 import { track } from './analytics'
 import { createStore } from './store'
 
@@ -139,14 +139,20 @@ export type PlaceOrderInput = {
   po?: string
   comment?: string
   wantedDate?: string
+  /** Способ оплаты, выбранный в заказе */
+  payment: PaymentChoice
+  /** Запрос отсрочки, отправляемый вместе с заказом (если по договору отсрочки ещё нет) */
+  termsRequest?: { days: number; limit: number; comment?: string }
 }
 
 export function priceLines(lines: { item: IndexItem; qty: number }[]) {
   const out: OrderLine[] = []
   let subtotal = 0
   let weight = 0
-  for (const { item, qty } of lines) {
+  for (const { item, qty: asked } of lines) {
     if (!item.p) continue
+    // Последняя защита: в заказ уходит только количество, кратное партии
+    const qty = normalizeQty(asked, item.m, item.st)
     const price = unitPrice(item.p, qty)
     const total = roundMoney(price * qty)
     subtotal += total
@@ -158,15 +164,21 @@ export function priceLines(lines: { item: IndexItem; qty: number }[]) {
 
 export function placeOrder(input: PlaceOrderInput): Order {
   const now = Date.now()
+  const before = db.get().companies.find((x) => x.id === input.companyId)!
+  // Отсрочки по договору ещё нет — запрос уходит вместе с заказом, заказ будет ждать одобрения
+  if (input.payment === 'deferral' && before.terms.kind !== 'deferral' && before.termsRequest?.status !== 'sent' && input.termsRequest) {
+    requestTerms(before.id, input.termsRequest.days, input.termsRequest.limit, input.termsRequest.comment)
+  }
   const s = db.get()
   const c = s.companies.find((x) => x.id === input.companyId)!
   const priced = priceLines(input.lines)
   const discount = roundMoney((priced.subtotal * c.discount) / 100)
   const total = roundMoney(priced.subtotal - discount + input.delivery.cost)
   const fin = financeOf(c, s.orders, now)
-  const a = assessOrder(c, total, fin, (v) => formatMoney(v))
+  const a = assessOrder(c, total, fin, (v) => formatMoney(v), input.payment)
   const events: OrderEvent[] = [{ at: now, text: 'Заказ оформлен на сайте и передан менеджеру', who: 'Вы' }]
-  if (a.status === 'approval') events.push({ at: now + 1, text: `Отправлен на согласование: ${a.reason?.toLowerCase()}`, tone: 'warn' })
+  if (a.reason === WAIT_TERMS) events.push({ at: now + 1, text: `Запрошена отсрочка ${c.termsRequest?.days ?? ''} дней: заказ подтвердят после её одобрения`, tone: 'info' })
+  else if (a.status === 'approval') events.push({ at: now + 1, text: `Отправлен на согласование: ${a.reason?.toLowerCase()}`, tone: 'warn' })
   const o: Order = {
     id: uid(),
     number: `AM-${yy()}-${pad(s.seq.order)}`,
@@ -182,7 +194,7 @@ export function placeOrder(input: PlaceOrderInput): Order {
     total,
     weight: priced.weight,
     payment: a.payment,
-    deferralDays: c.terms.kind === 'deferral' ? c.terms.days : undefined,
+    deferralDays: a.payment === 'deferral' ? (c.terms.kind === 'deferral' ? c.terms.days : c.termsRequest?.days) : undefined,
     po: input.po?.trim() || undefined,
     comment: input.comment?.trim() || undefined,
     wantedDate: input.wantedDate || undefined,
@@ -244,7 +256,8 @@ function restartApprovals(companyId: string, now: number) {
 export function addRequest(r: Omit<Req, 'id' | 'number' | 'status' | 'createdAt' | 'userId'>): Req {
   const now = Date.now()
   const s = db.get()
-  const req: Req = { ...r, id: uid(), number: `ЗАП-${yy()}-${pad(s.seq.request)}`, userId: s.session ?? undefined, status: 'new', createdAt: now, next: { at: now + SIM.request } }
+  const files = r.files?.length ? ` · файлов: ${r.files.length}` : ''
+  const req: Req = { ...r, id: uid(), number: `ЗАП-${yy()}-${pad(s.seq.request)}`, userId: s.session ?? undefined, status: 'new', createdAt: now, events: [{ at: now, text: `Заявка отправлена${files}`, who: 'Вы' }], next: { at: now + SIM.request } }
   db.set({ ...s, requests: [req, ...s.requests], seq: { ...s.seq, request: s.seq.request + 1 } })
   track('lead_submit', { kind: r.kind })
   return req
@@ -293,13 +306,20 @@ export function tick(now = Date.now()): boolean {
     const newInvoice = (dueAt?: number) => ({ number: `СЧ-${yy()}-${pad(invoiceSeq++)}`, issuedAt: at, dueAt, amount: o.total })
 
     if (o.next.step === 'approve') {
+      // Заказ на отсрочке ждёт, пока юрлицу одобрят отсрочку
+      if (o.payment === 'deferral' && c && c.terms.kind !== 'deferral') {
+        pending = true
+        return o
+      }
       // Кредитный контроль: пока есть просрочка, согласования нет
       if (c && financeOf(c, s.orders.filter((x) => x.id !== o.id), now).overdue > 0) {
         pending = true
         return o
       }
       changed = true
-      return { ...o, status: 'assembling' as const, invoice: newInvoice(), events: [...o.events, ev('Отгрузка с отсрочкой согласована, счёт выставлен', 'good')], next: { at: at + SIM.ship, step: 'ship' as const } }
+      const days = c?.terms.kind === 'deferral' ? c.terms.days : o.deferralDays
+      const text = o.approvalReason === WAIT_TERMS ? `Отсрочка ${days} дней одобрена, заказ подтверждён, счёт выставлен` : 'Отгрузка с отсрочкой согласована, счёт выставлен'
+      return { ...o, status: 'assembling' as const, deferralDays: days, invoice: newInvoice(), events: [...o.events, ev(text, 'good')], next: { at: now + SIM.ship, step: 'ship' as const } }
     }
     if (o.next.step === 'confirm') {
       changed = true
@@ -340,11 +360,13 @@ export function tick(now = Date.now()): boolean {
       return r
     }
     changed = true
+    const who = MANAGER.name
     if (r.status === 'new') {
       pending = true
-      return { ...r, status: 'in_progress' as const, next: { at: now + SIM.offer } }
+      return { ...r, status: 'in_progress' as const, events: [...(r.events ?? []), { at: now, text: 'Менеджер взял заявку в работу', who }], next: { at: now + SIM.offer } }
     }
-    return { ...r, status: 'offer_sent' as const, next: undefined }
+    const to = r.contact.email ? ` на ${r.contact.email}` : ''
+    return { ...r, status: 'offer_sent' as const, events: [...(r.events ?? []), { at: now, text: `Предложение отправлено${to}`, who }], next: undefined }
   })
 
   if (changed) db.set({ ...s, companies, orders, requests, seq: { ...s.seq, invoice: invoiceSeq } })

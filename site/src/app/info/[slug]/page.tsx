@@ -131,7 +131,7 @@ const PAGES: Record<string, Page> = {
     aside: (
       <div className="panel">
         <h3>Заявка на изготовление</h3>
-        <RequestForm kind="custom" subject="Изготовление на заказ" messageLabel="Что изготовить: изделие, материал, тираж, сроки" />
+        <RequestForm kind="custom" subject="Изготовление на заказ" messageLabel="Что изготовить: изделие, материал, тираж, сроки" withFiles />
       </div>
     ),
   },

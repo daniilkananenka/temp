@@ -8,7 +8,7 @@ import { Icon } from '@/components/Icon'
 import { QuickAdd } from '@/components/QuickOrder'
 import { toast } from '@/components/Toaster'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { clearCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
+import { clearCart, normalizeCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
 import { useHydrated } from '@/lib/client/store'
 import { formatMoney, fmtQty, nextTier, roundMoney, tierDiscount, unitPrice } from '@/lib/pricing'
@@ -25,6 +25,7 @@ export default function CartPage() {
     if (!idx) return
     const n = pruneCart(idx)
     if (n) toast({ text: n === 1 ? 'Убрали из корзины позицию, которой больше нет в каталоге' : `Убрали из корзины позиции, которых больше нет в каталоге: ${n}`, key: 'cart-pruned', duration: 6000 })
+    if (normalizeCart(idx)) toast({ text: 'Количество округлили до кратности партии товара', key: 'cart-rounded', duration: 5000 })
   }, [idx])
 
   const rows = useMemo(() => {

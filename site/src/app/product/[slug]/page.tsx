@@ -55,7 +55,7 @@ export default async function ProductPage({ params }: Props) {
           <h1>{p.name}</h1>
           <div className="row chips-row">
             {stockChip(p)}
-            {p.minOrder > 1 && <span className="chip">Мин. партия {p.minOrder} {p.unit}</span>}
+            {p.minOrder > 1 && <span className="chip">Партия кратно {p.minOrder} {p.unit}</span>}
             {p.palletQty ? <span className="chip">{p.palletQty} шт на паллете</span> : null}
           </div>
 

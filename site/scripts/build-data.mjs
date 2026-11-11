@@ -271,7 +271,8 @@ for (const ap of AM.products) {
     realPrice: ap.price != null,
     unit: sp?.unit ?? 'шт',
     minOrder: ap.minOrder,
-    step: 1,
+    // Заказ кратен минимальной партии (упаковке): 50, 100, 150… — ручной ввод округляется до неё
+    step: Math.max(1, ap.minOrder || 1),
     palletQty: pallet ?? null,
     stock: ap.stock,
     specs: ap.attrs.filter(([k]) => !HIDE_ATTR.has(k)),

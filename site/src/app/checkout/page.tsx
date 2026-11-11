@@ -7,10 +7,10 @@ import { CompanyName, LimitBar, money, TermsChip } from '@/components/account/bi
 import { Icon } from '@/components/Icon'
 import { useAccount, useAuth, useManagerSim } from '@/lib/client/auth'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { clearCart, pruneCart, useCart } from '@/lib/client/cart'
+import { clearCart, normalizeCart, pruneCart, useCart } from '@/lib/client/cart'
 import { addAddress, placeOrder, priceLines } from '@/lib/client/db'
 import { track } from '@/lib/client/analytics'
-import { assessOrder } from '@/lib/model'
+import { assessOrder, defaultPayment, WAIT_TERMS, type PaymentChoice } from '@/lib/model'
 import { fmtQty, formatMoney, roundMoney } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
@@ -20,7 +20,10 @@ export default function CheckoutPage() {
   const cart = useCart()
   const idx = useCatalogIndex()
   useEffect(() => {
-    if (idx) pruneCart(idx)
+    if (idx) {
+      pruneCart(idx)
+      normalizeCart(idx)
+    }
   }, [idx])
   useManagerSim()
   const { companies, finance } = useAccount()
@@ -31,6 +34,8 @@ export default function CheckoutPage() {
   const [saveAddress, setSaveAddress] = useState(true)
   const [placing, setPlacing] = useState(false)
   const [addrError, setAddrError] = useState(false)
+  const [payChoice, setPayChoice] = useState<PaymentChoice | ''>('')
+  const [termsError, setTermsError] = useState('')
 
   useEffect(() => {
     if (ready && !user) router.replace('/login?next=/checkout')
@@ -64,7 +69,11 @@ export default function CheckoutPage() {
   const shipCost = delivery.pickup ? 0 : roundMoney(delivery.baseCost + delivery.perKg * priced.weight)
   const total = roundMoney(priced.subtotal - discount + shipCost)
   const fin = company ? finance.get(company.id) : undefined
-  const assessment = company && fin ? assessOrder(company, total, fin, (v) => formatMoney(v)) : null
+  const payment: PaymentChoice = payChoice || (company ? defaultPayment(company) : 'prepay')
+  const assessment = company && fin ? assessOrder(company, total, fin, (v) => formatMoney(v), payment) : null
+  // Отсрочки по договору нет и запрос ещё не отправлен — форма запроса прямо в заказе
+  const needTermsForm = !!company && payment === 'deferral' && company.terms.kind !== 'deferral' && company.termsRequest?.status !== 'sent'
+  const suggestedLimit = Math.max(10000, Math.ceil(total / 1000) * 1000)
   const address = company?.addresses.find((a) => a.id === addressId)?.address ?? (addressId === 'new' || !company?.addresses.length ? newAddress : company?.addresses[0]?.address)
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -77,6 +86,16 @@ export default function CheckoutPage() {
       document.getElementById('naddr')?.focus()
       return
     }
+    let termsRequest: { days: number; limit: number; comment?: string } | undefined
+    if (needTermsForm) {
+      const limit = Number(String(f.get('termsLimit') ?? '').replace(/\s/g, '').replace(',', '.'))
+      if (!Number.isFinite(limit) || limit < total) {
+        setTermsError(`Лимит должен покрывать сумму заказа: не меньше ${formatMoney(total)}`)
+        document.getElementById('t-limit')?.focus()
+        return
+      }
+      termsRequest = { days: Number(f.get('termsDays') || 30), limit: Math.round(limit), comment: String(f.get('termsComment') ?? '').trim() || undefined }
+    }
     if (!delivery.pickup && saveAddress && addr && !company.addresses.some((a) => a.address === addr)) addAddress(company.id, 'Адрес доставки', addr)
     setPlacing(true)
     const o = placeOrder({
@@ -86,6 +105,8 @@ export default function CheckoutPage() {
       po: String(f.get('po') ?? ''),
       comment: String(f.get('comment') ?? ''),
       wantedDate: String(f.get('date') ?? ''),
+      payment,
+      termsRequest,
     })
     clearCart()
     router.push(`/account/order?id=${o.id}&placed=1`)
@@ -120,7 +141,7 @@ export default function CheckoutPage() {
                   const f = finance.get(c.id)!
                   return (
                     <label key={c.id} className="opt">
-                      <input type="radio" name="company" checked={company?.id === c.id} onChange={() => (setCompanyId(c.id), setDeliveryCode(''), setAddressId(''))} />
+                      <input type="radio" name="company" checked={company?.id === c.id} onChange={() => (setCompanyId(c.id), setDeliveryCode(''), setAddressId(''), setPayChoice(''), setTermsError(''))} />
                       <span className="opt-body">
                         <span className="row between">
                           <b>
@@ -217,30 +238,83 @@ export default function CheckoutPage() {
             </section>
           )}
 
-          {company && assessment && (
+          {company && assessment && fin && (
             <section className="panel">
               <h2 className="h3 step-title">
                 <span className="step-n">3</span> Оплата
               </h2>
-              <div className={`pay-box pay-${assessment.tone}`}>
+              <div className="opt-list">
+                <label className="opt">
+                  <input type="radio" name="payment" checked={payment === 'prepay'} onChange={() => (setPayChoice('prepay'), setTermsError(''))} />
+                  <span className="opt-body">
+                    <b>Предоплата по счёту</b>
+                    <span className="small muted">Счёт придёт в кабинет, сборка начнётся после поступления оплаты</span>
+                  </span>
+                </label>
+                <label className="opt">
+                  <input type="radio" name="payment" checked={payment === 'deferral'} onChange={() => setPayChoice('deferral')} />
+                  <span className="opt-body">
+                    <b>Отсрочка платежа</b>
+                    <span className="small muted">
+                      {company.terms.kind === 'deferral'
+                        ? `${company.terms.days} дней после отгрузки по договору, доступно ${money(fin.available)}`
+                        : company.termsRequest?.status === 'sent'
+                          ? `Запрос отсрочки ${company.termsRequest.days} дней на рассмотрении, заказ дождётся одобрения`
+                          : 'Оплата после отгрузки. Запрос отсрочки отправим вместе с заказом'}
+                    </span>
+                  </span>
+                </label>
+              </div>
+              {needTermsForm && (
+                <div className="form-grid terms-form reveal" style={{ marginTop: 14 }}>
+                  <div className="field">
+                    <label htmlFor="t-days">Срок отсрочки</label>
+                    <select className="input" id="t-days" name="termsDays" defaultValue="30">
+                      <option value="14">14 дней</option>
+                      <option value="30">30 дней</option>
+                      <option value="45">45 дней</option>
+                      <option value="60">60 дней</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="t-limit">Лимит, {SITE.currency}</label>
+                    <input
+                      className="input mono"
+                      id="t-limit"
+                      name="termsLimit"
+                      inputMode="numeric"
+                      defaultValue={suggestedLimit}
+                      onChange={() => setTermsError('')}
+                      aria-invalid={termsError ? true : undefined}
+                      aria-describedby={termsError ? 't-limit-err' : 't-limit-hint'}
+                    />
+                    {termsError ? (
+                      <span className="hint field-error" id="t-limit-err" role="alert">
+                        {termsError}
+                      </span>
+                    ) : (
+                      <span className="hint" id="t-limit-hint">
+                        Сколько можно отгрузить без оплаты. Не меньше суммы этого заказа
+                      </span>
+                    )}
+                  </div>
+                  <div className="field full">
+                    <label htmlFor="t-comment">Объём закупок в сезон, комментарий</label>
+                    <input className="input" id="t-comment" name="termsComment" placeholder="Например: 20–30 тыс. горшков в сезон" />
+                  </div>
+                </div>
+              )}
+              <div className={`pay-box pay-${assessment.tone}`} style={{ marginTop: 14 }}>
                 <Icon name={assessment.tone === 'warn' ? 'alert' : assessment.payment === 'deferral' ? 'wallet' : 'doc'} size={20} />
                 <div>
                   <b>{assessment.title}</b>
                   <p className="small">{assessment.text}</p>
                 </div>
               </div>
-              {company.terms.kind === 'deferral' && fin && <LimitBar fin={fin} />}
+              {payment === 'deferral' && company.terms.kind === 'deferral' && <LimitBar fin={fin} />}
               <p className="tiny dim" style={{ marginTop: 10 }}>
-                Оплата картой для юрлиц не нужна: условия берутся из договора. {SITE.paymentNote}
+                Оплата картой не нужна: счёт придёт в кабинет. {SITE.paymentNote}
               </p>
-              {company.terms.kind === 'prepay' && company.status === 'active' && (
-                <p className="tiny" style={{ marginTop: 6 }}>
-                  Нужна отсрочка?{' '}
-                  <Link className="link" href={`/account/company?id=${company.id}`}>
-                    Запросите её в карточке юрлица
-                  </Link>
-                </p>
-              )}
             </section>
           )}
 
@@ -298,7 +372,7 @@ export default function CheckoutPage() {
             <span className="mono">{formatMoney(total)}</span>
           </div>
           <button className="btn btn-primary btn-lg btn-block" disabled={!company || placing || priced.lines.length === 0}>
-            {assessment?.status === 'approval' ? 'Отправить на согласование' : 'Оформить заказ'}
+            {needTermsForm ? 'Оформить и запросить отсрочку' : assessment?.status === 'approval' && assessment.reason !== WAIT_TERMS ? 'Отправить на согласование' : 'Оформить заказ'}
           </button>
           <p className="tiny dim center">Заказ сразу уйдёт менеджеру, статус будет виден в кабинете</p>
         </aside>

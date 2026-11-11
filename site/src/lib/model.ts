@@ -71,6 +71,9 @@ export type Order = {
 }
 
 export type RequestItem = { s: string; name: string; qty: number; unit: string; note?: string }
+/** Файл заявки: метаданные здесь, сам файл — в IndexedDB браузера (lib/client/files.ts) */
+export type ReqFile = { id: string; name: string; size: number; type: string }
+export type ReqEvent = { at: number; text: string; who?: string }
 export type Req = {
   id: string
   number: string
@@ -80,6 +83,8 @@ export type Req = {
   contact: { name: string; phone: string; email?: string; company?: string }
   message?: string
   items: RequestItem[]
+  files?: ReqFile[]
+  events?: ReqEvent[]
   status: 'new' | 'in_progress' | 'offer_sent'
   createdAt: number
   next?: { at: number }
@@ -105,6 +110,14 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: 'new' | 'w
   shipped: { label: 'Отгружен', tone: 'good' },
   done: { label: 'Выполнен', tone: 'muted' },
   cancelled: { label: 'Отменён', tone: 'muted' },
+}
+
+/** Подписи заявок */
+export const REQ_KIND: Record<Req['kind'], string> = { calculator: 'Расчёт калькулятора', quote: 'Запрос цены', custom: 'Изготовление на заказ', callback: 'Обратный звонок' }
+export const REQ_STATUS: Record<Req['status'], { label: string; tone: 'new' | 'info' | 'good' }> = {
+  new: { label: 'Новая', tone: 'new' },
+  in_progress: { label: 'Менеджер готовит ответ', tone: 'info' },
+  offer_sent: { label: 'Предложение отправлено', tone: 'good' },
 }
 
 /** Шаги для полосы прогресса заказа. */
@@ -214,17 +227,42 @@ export function financeOf(c: Company, orders: Order[], now: number): Finance {
 }
 
 /**
- * Что будет с заказом при оформлении: так работает кредитный контроль.
- * Просрочка или превышение лимита не блокируют заказ, а отправляют его на согласование.
+ * Что будет с заказом при оформлении. Способ оплаты выбирают в заказе:
+ * - предоплата: менеджер подтверждает наличие и выставляет счёт, сборка — после оплаты;
+ * - отсрочка по договору: кредитный контроль — просрочка или превышение лимита не блокируют заказ, а отправляют его на согласование;
+ * - отсрочка без договора: запрос отсрочки отправляется вместе с заказом, заказ ждёт её одобрения, предоплата не нужна.
  */
 export type Assessment = { payment: 'prepay' | 'deferral'; status: 'review' | 'approval'; tone: 'good' | 'warn' | 'info'; title: string; text: string; reason?: string }
+export type PaymentChoice = 'prepay' | 'deferral'
 
-export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: number) => string): Assessment {
-  if (c.status === 'checking') {
-    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Юрлицо на проверке', text: 'Менеджер проверит реквизиты и выставит счёт на предоплату' }
+/** Причина ожидания у заказа, который ждёт одобрения отсрочки */
+export const WAIT_TERMS = 'Ждёт одобрения отсрочки'
+
+/** Способ оплаты по умолчанию: отсрочка, если она есть по договору, иначе предоплата */
+export const defaultPayment = (c: Company): PaymentChoice => (c.terms.kind === 'deferral' ? 'deferral' : 'prepay')
+
+export function assessOrder(c: Company, total: number, fin: Finance, fmt: (v: number) => string, payment: PaymentChoice = defaultPayment(c)): Assessment {
+  if (payment === 'prepay') {
+    return {
+      payment: 'prepay',
+      status: 'review',
+      tone: 'info',
+      title: 'Предоплата по счёту',
+      text: c.status === 'checking' ? 'Менеджер проверит реквизиты и выставит счёт. Сборка начнётся после поступления оплаты' : 'Менеджер подтвердит наличие и выставит счёт. Сборка начнётся после поступления оплаты',
+    }
   }
-  if (c.terms.kind === 'prepay') {
-    return { payment: 'prepay', status: 'review', tone: 'info', title: 'Оплата по счёту', text: 'Менеджер подтвердит наличие и выставит счёт. Отгрузка после поступления оплаты' }
+  if (c.terms.kind !== 'deferral') {
+    const sent = c.termsRequest?.status === 'sent'
+    return {
+      payment: 'deferral',
+      status: 'approval',
+      tone: 'info',
+      reason: WAIT_TERMS,
+      title: 'Заказ подтвердят после одобрения отсрочки',
+      text: sent
+        ? `Запрос отсрочки ${c.termsRequest!.days} дней уже на рассмотрении. Предоплата не нужна: заказ подтвердят, как только отсрочку одобрят`
+        : 'Запрос отсрочки уйдёт вместе с заказом. Предоплата не нужна: заказ подтвердят, как только менеджер одобрит отсрочку',
+    }
   }
   const t = c.terms
   if (fin.overdue > 0) {

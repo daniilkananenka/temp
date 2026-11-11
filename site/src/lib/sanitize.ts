@@ -14,7 +14,7 @@
  * - демо-кабинет из старой схемы (v2, с юрлицом из России) удаляется и при входе собирается заново;
  * - из демо-кабинета убирается снятый с демо заказ «запрошена дополнительная скидка» (он ничего не показывал).
  */
-import type { Address, Company, DB, Order, OrderEvent, OrderLine, Req, RequestItem, Terms, User } from './model'
+import type { Address, Company, DB, Order, OrderEvent, OrderLine, Req, ReqEvent, ReqFile, RequestItem, Terms, User } from './model'
 import { SITE } from './site'
 
 export const DB_VERSION = 3
@@ -159,6 +159,16 @@ function parseRequestItem(v: unknown): RequestItem | null {
   return { s: v.s, name: v.name, qty: v.qty, unit: v.unit, note: optStr(v.note) }
 }
 
+function parseReqFile(v: unknown): ReqFile | null {
+  if (!isObj(v) || !nonEmpty(v.id) || !str(v.name) || !num(v.size) || v.size < 0 || !str(v.type)) return null
+  return { id: v.id, name: v.name, size: v.size, type: v.type }
+}
+
+function parseReqEvent(v: unknown): ReqEvent | null {
+  if (!isObj(v) || !num(v.at) || !str(v.text)) return null
+  return { at: v.at, text: v.text, who: optStr(v.who) }
+}
+
 function parseRequest(v: unknown): Req | null {
   if (!isObj(v) || foreign(v, 'region')) return null
   if (!nonEmpty(v.id) || !nonEmpty(v.number) || !str(v.subject) || !num(v.createdAt)) return null
@@ -174,6 +184,8 @@ function parseRequest(v: unknown): Req | null {
     contact: { name: c.name, phone: c.phone, email: optStr(c.email), company: optStr(c.company) },
     message: optStr(v.message),
     items: list(v.items, parseRequestItem),
+    files: Array.isArray(v.files) ? list(v.files, parseReqFile) : undefined,
+    events: Array.isArray(v.events) ? list(v.events, parseReqEvent) : undefined,
     status: v.status,
     createdAt: v.createdAt,
     next: isObj(v.next) && num(v.next.at) ? { at: v.next.at } : undefined,

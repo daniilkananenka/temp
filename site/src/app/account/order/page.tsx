@@ -58,6 +58,9 @@ function OrderView() {
   // Согласование отсрочки ждёт оплаты просроченных счетов: показываем, что именно оплатить, вместо бессмысленного отсчёта
   const blockers = o.next?.step === 'approve' && !cancelled ? overdueOrdersOf(o.companyId, orders, now).filter((x) => x.id !== o.id) : []
   const blockSum = blockers.reduce((s, x) => s + remainingOf(x), 0)
+  // Заказ на отсрочке, а договора об отсрочке ещё нет: ждёт одобрения запроса
+  const waitTerms = o.next?.step === 'approve' && !cancelled && o.payment === 'deferral' && c.terms.kind !== 'deferral'
+  const termsSecs = c.next?.step === 'approveTerms' ? Math.max(0, Math.ceil((c.next.at - Date.now()) / 1000)) : 0
   // Отсрочка: до отгрузки платить нечего — срок отсчитывается с даты отгрузки, кнопок оплаты не показываем
   const beforeShipment = o.payment === 'deferral' && !o.shippedAt
   const canPay = !!o.invoice && rem > 0 && !cancelled && !beforeShipment
@@ -106,6 +109,28 @@ function OrderView() {
             Погасить просрочку
           </Link>
         </div>
+      ) : waitTerms ? (
+        <div className="alert alert-info action-alert">
+          <Icon name="wallet" size={18} />
+          <div>
+            <b>Заказ ждёт одобрения отсрочки</b>
+            <span className="small">
+              {c.termsRequest?.status === 'sent' ? `Запрос отсрочки ${c.termsRequest.days} дней на рассмотрении. ` : ''}Предоплата не нужна: заказ подтвердят сразу после одобрения.
+              {c.status === 'checking' ? ' Демо: ответ придёт после проверки реквизитов' : termsSecs ? ` Демо: менеджер одобрит отсрочку через ${termsSecs} с` : ''}
+            </span>
+          </div>
+          <Link className="btn btn-sm btn-ghost" href={`/account/company?id=${c.id}`}>
+            Запрос отсрочки
+          </Link>
+        </div>
+      ) : o.status === 'invoiced' && !cancelled ? (
+        <div className="alert alert-info action-alert">
+          <Icon name="doc" size={18} />
+          <div>
+            <b>Счёт выставлен, ждём оплату</b>
+            <span className="small">Заказ по предоплате: сборка начнётся после поступления оплаты по счёту {o.invoice?.number}</span>
+          </div>
+        </div>
       ) : (
         o.next &&
         !cancelled && (
@@ -117,7 +142,7 @@ function OrderView() {
           </div>
         )
       )}
-      {o.status === 'approval' && o.approvalReason && (
+      {o.status === 'approval' && o.approvalReason && !waitTerms && (
         <div className="alert alert-warn">
           <b>На согласовании:</b> {o.approvalReason}
         </div>

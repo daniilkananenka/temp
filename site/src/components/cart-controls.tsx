@@ -85,8 +85,8 @@ export function BuyBox({ s, price, minOrder, step, unit, palletQty }: { s: strin
       </div>
       {palletQty ? (
         <div className="row tiny">
-          <button type="button" className="chip chip-btn" onClick={() => setQty(palletQty)}>Паллета · {palletQty} {unit}</button>
-          <button type="button" className="chip chip-btn" onClick={() => setQty(palletQty * 2)}>2 паллеты</button>
+          <button type="button" className="chip chip-btn" onClick={() => setQty(normalizeQty(palletQty, minOrder, step))}>Паллета · {palletQty} {unit}</button>
+          <button type="button" className="chip chip-btn" onClick={() => setQty(normalizeQty(palletQty * 2, minOrder, step))}>2 паллеты</button>
           {pallets > 0 && !Number.isInteger(pallets) && <span className="dim">≈ {pallets.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} паллеты</span>}
         </div>
       ) : null}
