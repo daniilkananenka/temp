@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
 import { findBySku, useCatalogIndex } from '@/lib/client/catalog-index'
 import { formatMoney, fmtQty, normalizeQty, unitPrice } from '@/lib/pricing'
@@ -33,7 +33,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
         : [],
     [text, idx],
   )
-  const ok = rows.filter((r) => r.it?.p)
+  const ok = rows.filter((r) => r.it)
 
   return (
     <div className="stack quick">
@@ -52,8 +52,8 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
       {rows.length > 0 && (
         <ul className="qo-rows">
           {rows.map((r, i) => (
-            <li key={i} className={r.it ? (r.it.p ? 'ok' : 'warn') : 'bad'}>
-              <Icon name={r.it ? (r.it.p ? 'check' : 'info') : 'alert'} size={14} />
+            <li key={i} className={r.it ? 'ok' : 'bad'}>
+              <Icon name={r.it ? 'check' : 'alert'} size={14} />
               {r.it ? (
                 <>
                   <span className="qo-name">
@@ -63,7 +63,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
                     {fmtQty(r.qty)} {r.it.u}
                     {r.adjusted && <span className="tiny dim"> (было {fmtQty(r.orig)})</span>}
                   </span>
-                  <span className="mono">{r.it.p ? formatMoney(unitPrice(r.it.p, r.qty) * r.qty) : 'цена по запросу'}</span>
+                  <span className="mono">{formatMoney(unitPrice(r.it.p, r.qty) * r.qty)}</span>
                 </>
               ) : (
                 <span className="qo-name">
@@ -80,7 +80,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
           className="btn btn-primary"
           disabled={!ok.length}
           onClick={() => {
-            addToCart(ok.map((r) => ({ s: r.it!.s, q: r.qty })), 'quick_order')
+            addToCart(ok.map((r) => ({ s: r.it!.s, q: r.qty })))
             toast({ text: `Добавлено в корзину: ${ok.length} поз.`, action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
             setText('')
           }}

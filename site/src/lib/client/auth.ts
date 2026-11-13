@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
-import { DAY, financeOf, type Company, type Order } from '../model'
+import { financeOf, type Company, type Order } from '../model'
 import { useCatalogIndex } from './catalog-index'
 import { db, ensureDemoSeeded, tick, useDB } from './db'
 import { useHydrated } from './store'
@@ -57,4 +57,3 @@ export function useAccount() {
   }, [s, uid])
 }
 
-export const daysBetween = (a: number, b: number) => Math.round((a - b) / DAY)

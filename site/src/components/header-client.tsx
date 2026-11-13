@@ -2,11 +2,10 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { IndexItem } from '@/lib/catalog'
-import { track } from '@/lib/client/analytics'
 import { useCartCount } from '@/lib/client/cart'
-import { loadIndex, searchIndex } from '@/lib/client/catalog-index'
+import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index'
 import { useSession } from '@/lib/client/db'
 import { formatMoney } from '@/lib/pricing'
 import { Icon } from './Icon'
@@ -46,6 +45,13 @@ export function SearchBox() {
   const box = useRef<HTMLFormElement>(null)
   const results = useMemo(() => (idx && q.trim().length >= 2 ? searchIndex(idx, q, 7) : []), [idx, q])
 
+  // На странице выдачи в строке стоит текущий запрос — видно, что ищем, и его легко поправить
+  useEffect(() => {
+    const h = (e: Event) => setQ((e as CustomEvent<string>).detail)
+    window.addEventListener(SEARCH_EVENT, h)
+    return () => window.removeEventListener(SEARCH_EVENT, h)
+  }, [])
+
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
@@ -55,6 +61,7 @@ export function SearchBox() {
 
   const go = (href: string) => {
     setOpen(false)
+    ;(document.activeElement as HTMLElement | null)?.blur()
     router.push(href)
   }
 
@@ -66,9 +73,8 @@ export function SearchBox() {
       onSubmit={(e) => {
         e.preventDefault()
         const v = q.trim()
-        track('search', { query: v })
         if (active >= 0 && results[active]) go(`/product/${results[active].s}`)
-        else go(v ? `/catalog?q=${encodeURIComponent(v)}` : '/catalog')
+        else go(v ? `/search?q=${encodeURIComponent(v)}` : '/catalog')
       }}
     >
       <span className="ic">
@@ -123,7 +129,7 @@ export function SearchBox() {
                   <b>{r.n}</b>
                   {r.k && <span className="mono dim">{r.k}</span>}
                 </span>
-                <span className="sg-price mono">{r.p ? formatMoney(r.p) : 'по запросу'}</span>
+                <span className="sg-price mono">{formatMoney(r.p)}</span>
               </Link>
             </li>
           ))}

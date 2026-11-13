@@ -70,6 +70,33 @@ const P: Record<string, React.ReactNode> = {
     </>
   ),
   plus: <path d="M8 2.5v11M2.5 8h11" />,
+  grip: (
+    <>
+      <circle cx="6" cy="3.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="3.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="6" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="6" cy="12.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="12.5" r="0.9" fill="currentColor" stroke="none" />
+    </>
+  ),
+  up: <path d="M8 13.5v-11M3.5 7L8 2.5 12.5 7" />,
+  down: <path d="M8 2.5v11M3.5 9L8 13.5 12.5 9" />,
+  eye: (
+    <>
+      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+      <circle cx="5.5" cy="6" r="1.2" />
+      <path d="M14.5 11l-3.5-3.5-6.5 6" />
+    </>
+  ),
+  layers: <path d="M8 1.5l6.5 3.5L8 8.5 1.5 5 8 1.5zM1.5 8L8 11.5 14.5 8M1.5 11L8 14.5 14.5 11" />,
+  external: <path d="M9.5 2.5h4v4M13.5 2.5L7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />,
   minus: <path d="M2.5 8h11" />,
   edit: <path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" />,
   download: <path d="M8 2v8.5M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />,

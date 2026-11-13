@@ -3,10 +3,6 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, Manrope } from 'next/font/google'
 import React from 'react'
 import { DialogHost } from '@/components/ConfirmDialog'
 import { DisclosureHelper } from '@/components/DisclosureHelper'
-import { Footer } from '@/components/Footer'
-import { Header } from '@/components/Header'
-import { LegacyCleanup } from '@/components/LegacyCleanup'
-import { TabBar } from '@/components/TabBar'
 import { Toaster } from '@/components/Toaster'
 import './globals.css'
 
@@ -30,17 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru" className={`${display.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
-        <a className="skip" href="#main">
-          К содержимому
-        </a>
-        <Header />
-        <main id="main">{children}</main>
-        <Footer />
-        <TabBar />
+        {children}
         <DialogHost />
         <Toaster />
         <DisclosureHelper />
-        <LegacyCleanup />
       </body>
     </html>
   )

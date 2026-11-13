@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { addToCart } from '@/lib/client/cart'
 import { formatMoney, fmtQty, nextTier, normalizeQty, roundMoney, tierDiscount } from '@/lib/pricing'
 import { Icon } from './Icon'
@@ -76,7 +76,7 @@ export function BuyBox({ s, price, minOrder, step, unit, palletQty }: { s: strin
           type="button"
           className="btn btn-primary btn-lg buy-btn"
           onClick={() => {
-            addToCart([{ s, q: qty }], 'product')
+            addToCart([{ s, q: qty }])
             toast({ text: `Добавлено в корзину: ${fmtQty(qty)} ${unit}`, action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
           }}
         >

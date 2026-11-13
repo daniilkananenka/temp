@@ -1,13 +1,13 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { calculate, type CalcItem } from '@/lib/calc'
-import { track } from '@/lib/client/analytics'
 import { addToCart } from '@/lib/client/cart'
 import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { RequestForm } from './RequestForm'
+import { Select, type SelectOption } from './Select'
 type Defaults = {
   floorShare: number
   defaultArea: number
@@ -49,27 +49,21 @@ function Num({ id, label, value, onChange, hint, step = 1 }: { id: string; label
   )
 }
 
+const option = (i: CalcItem, group?: string): SelectOption => ({
+  value: i.id,
+  label: i.name,
+  hint: i.sku ? `арт. ${i.sku}` : undefined,
+  meta: `${formatMoney(i.price)} / ${i.unit}`,
+  img: i.img,
+  group,
+})
+
 function Pick({ id, label, items, value, onChange, groups }: { id: string; label: string; items?: CalcItem[]; value?: string; onChange: (id: string) => void; groups?: [string, CalcItem[]][] }) {
+  const options = groups ? groups.flatMap(([g, list]) => list.map((i) => option(i, g))) : items!.map((i) => option(i))
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select className="input" id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-        {groups
-          ? groups.map(([g, list]) => (
-              <optgroup key={g} label={g}>
-                {list.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))
-          : items!.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name}
-              </option>
-            ))}
-      </select>
+      <Select id={id} options={options} value={value ?? ''} onChange={onChange} thumbs />
     </div>
   )
 }
@@ -137,12 +131,10 @@ export function Calculator(props: Props) {
 
   const priced = (res?.lines ?? []).map((l) => {
     const qty = normalizeQty(l.cartQty, l.item.minOrder || 1, l.item.minOrder || 1)
-    const base = l.item.price
-    const sum = base == null ? null : base * (1 - tierDiscount(qty) / 100) * qty
+    const sum = l.item.price * (1 - tierDiscount(qty) / 100) * qty
     return { ...l, qty, sum }
   })
-  const total = priced.reduce((s, l) => s + (l.sum ?? 0), 0)
-  const missing = priced.some((l) => l.sum == null)
+  const total = priced.reduce((s, l) => s + l.sum, 0)
 
   const choosePot = (id: string) => {
     setPotId(id)
@@ -159,8 +151,7 @@ export function Calculator(props: Props) {
   }
 
   const toCart = () => {
-    addToCart(priced.filter((l) => l.sum != null).map((l) => ({ s: l.item.id, q: l.qty })), 'calculator')
-    track('calculator_to_cart', { lines: priced.length, units: res?.units })
+    addToCart(priced.map((l) => ({ s: l.item.id, q: l.qty })))
     router.push('/cart')
   }
 
@@ -305,14 +296,13 @@ export function Calculator(props: Props) {
                     {l.amount.toLocaleString('ru-RU', { maximumFractionDigits: l.amountDigits ?? 0 })} {l.amountUnit}
                   </span>
                   <span className="u">{l.detail}</span>
-                  <span className="s">{l.sum == null ? 'по запросу' : formatMoney(l.sum)}</span>
+                  <span className="s">{formatMoney(l.sum)}</span>
                 </div>
               ))}
               <div className="rtotal">
-                <span>Ориентировочно{missing ? '*' : ''}</span>
+                <span>Ориентировочно</span>
                 <b>{formatMoney(total)}</b>
               </div>
-              {missing && <p className="tiny dim">* Часть позиций пока без цены, их рассчитает менеджер.</p>}
               <p className="tiny dim" style={{ margin: '8px 0 14px' }}>
                 {props.disclaimer}
               </p>

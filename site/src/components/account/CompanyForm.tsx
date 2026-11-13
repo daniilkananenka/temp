@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { validTaxId, type Company } from '@/lib/model'
 import { SITE } from '@/lib/site'
 import type { CompanyInput } from '@/lib/client/db'
+import { Select } from '../Select'
 
 /** Реквизиты белорусского юрлица: УНП, юридический адрес, банк. */
 export function CompanyForm({ initial, submitLabel, onSubmit, withDelivery }: { initial?: Company; submitLabel: string; onSubmit: (v: CompanyInput) => void; withDelivery?: boolean }) {
@@ -38,11 +39,7 @@ export function CompanyForm({ initial, submitLabel, onSubmit, withDelivery }: { 
       <div className="form-grid">
         <div className="field">
           <label htmlFor="cf-form">Форма</label>
-          <select className="input" id="cf-form" value={form} onChange={(e) => setForm(e.target.value)}>
-            {r.forms.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
+          <Select id="cf-form" value={form} onChange={setForm} options={r.forms.map((x) => ({ value: x, label: x }))} />
         </div>
         <div className="field">
           <label htmlFor="cf-tax">{r.taxIdLabel}</label>

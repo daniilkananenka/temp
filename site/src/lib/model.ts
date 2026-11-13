@@ -78,7 +78,7 @@ export type Req = {
   id: string
   number: string
   userId?: string
-  kind: 'calculator' | 'quote' | 'custom' | 'callback'
+  kind: 'calculator' | 'pick' | 'custom'
   subject: string
   contact: { name: string; phone: string; email?: string; company?: string }
   message?: string
@@ -113,7 +113,7 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: 'new' | 'w
 }
 
 /** Подписи заявок */
-export const REQ_KIND: Record<Req['kind'], string> = { calculator: 'Расчёт калькулятора', quote: 'Запрос цены', custom: 'Изготовление на заказ', callback: 'Обратный звонок' }
+export const REQ_KIND: Record<Req['kind'], string> = { calculator: 'Расчёт калькулятора', pick: 'Подбор товара', custom: 'Изготовление на заказ' }
 export const REQ_STATUS: Record<Req['status'], { label: string; tone: 'new' | 'info' | 'good' }> = {
   new: { label: 'Новая', tone: 'new' },
   in_progress: { label: 'Менеджер готовит ответ', tone: 'info' },
@@ -138,6 +138,8 @@ export function orderStepIndex(o: Order) {
   return 1
 }
 
+/** Сроки отсрочки, которые можно запросить */
+export const TERMS_DAYS = [14, 30, 45, 60].map((d) => ({ value: String(d), label: `${d} дней` }))
 export const termsLabel = (t: Terms) => (t.kind === 'prepay' ? 'Предоплата по счёту' : `Отсрочка ${t.days} дней`)
 
 export const companyTitle = (c: Pick<Company, 'form' | 'name'>) => (c.form === 'ИП' ? `ИП ${c.name}` : `${c.form} «${c.name}»`)

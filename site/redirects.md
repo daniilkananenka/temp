@@ -4,9 +4,9 @@
 
 | Раздел amina.by | Старый адрес | Новый адрес | Новый раздел | Товаров |
 |---|---|---|---|---|
-| Горшки мягкие (формованные) | [amina.by/gorshki-myagkie-formovannye/](https://amina.by/gorshki-myagkie-formovannye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 25 |
+| Горшки мягкие (формованные) | [amina.by/gorshki-myagkie-formovannye/](https://amina.by/gorshki-myagkie-formovannye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 24 |
 | ↳ Горшки мягкие - квадратные | [amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kvadratnye/](https://amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kvadratnye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 6 |
-| ↳ Горшки мягкие - круглые (стандартные) | [amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kruglye-standartnye/](https://amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kruglye-standartnye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 12 |
+| ↳ Горшки мягкие - круглые (стандартные) | [amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kruglye-standartnye/](https://amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kruglye-standartnye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 11 |
 | ↳ Горшки мягкие - квадратно-круглые | [amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kvadratno-kruglye/](https://amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-kvadratno-kruglye/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 3 |
 | ↳ Горшки мягкие - высокие (РОЗА) | [amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-vysokie-roza/](https://amina.by/gorshki-myagkie-formovannye/gorshki-myagkie-vysokie-roza/) | `/catalog/gorshki-myagkie` | Горшки мягкие (формованные) | 4 |
 | Горшки литые (твердые) | [amina.by/gorshki-litye-tverdye/](https://amina.by/gorshki-litye-tverdye/) | `/catalog/gorshki-litye` | Горшки литые (твёрдые) | 38 |
@@ -14,10 +14,10 @@
 | ↳ Горшки литые - круглые (стандартные) | [amina.by/gorshki-litye-tverdye/litye-litye-kruglye-standartnye/](https://amina.by/gorshki-litye-tverdye/litye-litye-kruglye-standartnye/) | `/catalog/gorshki-litye` | Горшки литые (твёрдые) | 21 |
 | ↳ Горшки литые - квадратно-круглые | [amina.by/gorshki-litye-tverdye/gorshki-litye-kvadratno-kruglye/](https://amina.by/gorshki-litye-tverdye/gorshki-litye-kvadratno-kruglye/) | `/catalog/gorshki-litye` | Горшки литые (твёрдые) | 5 |
 | ↳ Горшки литые - высокие (РОЗА) | [amina.by/gorshki-litye-tverdye/gorshki-litye-vysokie-roza/](https://amina.by/gorshki-litye-tverdye/gorshki-litye-vysokie-roza/) | `/catalog/gorshki-litye` | Горшки литые (твёрдые) | 7 |
-| Кашпо, декоративные горшки | [amina.by/kashpo/](https://amina.by/kashpo/) | `/catalog/kashpo` | Кашпо для цветов | 55 |
-| ↳ Декоративные кашпо | [amina.by/kashpo/dekorativnye-kashpo/](https://amina.by/kashpo/dekorativnye-kashpo/) | `/catalog/kashpo` | Кашпо для цветов | 45 |
+| Кашпо, декоративные горшки | [amina.by/kashpo/](https://amina.by/kashpo/) | `/catalog/kashpo` | Кашпо для цветов | 53 |
+| ↳ Декоративные кашпо | [amina.by/kashpo/dekorativnye-kashpo/](https://amina.by/kashpo/dekorativnye-kashpo/) | `/catalog/kashpo` | Кашпо для цветов | 44 |
 | ↳ Кашпо мягкие (формованные) | [amina.by/kashpo/kashpo-myagkie-formovannye/](https://amina.by/kashpo/kashpo-myagkie-formovannye/) | `/catalog/kashpo` | Кашпо для цветов | 2 |
-| ↳ Кашпо твердые (литые) | [amina.by/kashpo/kashpo-tverdye-litye/](https://amina.by/kashpo/kashpo-tverdye-litye/) | `/catalog/kashpo` | Кашпо для цветов | 8 |
+| ↳ Кашпо твердые (литые) | [amina.by/kashpo/kashpo-tverdye-litye/](https://amina.by/kashpo/kashpo-tverdye-litye/) | `/catalog/kashpo` | Кашпо для цветов | 7 |
 | Кассеты для рассады, транспортные рамки, поддоны, минипарники | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/) | `/catalog/kassety-poddony-ramki` | Кассеты, поддоны и рамки | 25 |
 | ↳ Минипарники формованные | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/miniparniki-formovannye/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/miniparniki-formovannye/) | `/catalog/miniparniki-formovannye` | Минипарники | 4 |
 | ↳ Кассеты и поддоны - формованные | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/kassety-i-poddony-formovannye/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/kassety-i-poddony-formovannye/) | `/catalog/kassety-i-poddony` | Кассеты и поддоны | 11 |
@@ -25,21 +25,21 @@
 | ↳ Транспортные кассеты (рамки) - формованные | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/transportnye-kassety-ramki-formovannye/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/transportnye-kassety-ramki-formovannye/) | `/catalog/transportnye-ramki` | Транспортные рамки | 5 |
 | ↳ Транспортные кассеты (рамки) - литые | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/transportnye-kassety-ramki-litye/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/transportnye-kassety-ramki-litye/) | `/catalog/transportnye-ramki` | Транспортные рамки | 3 |
 | ↳ Кассеты INVITRO | [amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/kassety-invitro/](https://amina.by/kassety-dlya-rassady-transportnye-ramki-poddony/kassety-invitro/) | `/catalog/kassety-i-poddony` | Кассеты и поддоны | 0 |
-| Сопутствующие товары (осмокот, агроткань и т.п.) | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/) | `/catalog` | Каталог | 308 |
+| Сопутствующие товары (осмокот, агроткань и т.п.) | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/) | `/catalog` | Каталог | 301 |
 | ↳ Агроткань | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/agrotkan/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/agrotkan/) | `/catalog/agrotkan` | Агроткань | 25 |
 | ↳ Бамбуковые опоры | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/bambukovye-opory/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/bambukovye-opory/) | `/catalog/bambukovye-opory` | Бамбуковые опоры | 33 |
-| ↳ Грунт | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/grunt/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/grunt/) | `/catalog/grunt` | Грунт | 27 |
+| ↳ Грунт | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/grunt/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/grunt/) | `/catalog/grunt` | Грунт | 26 |
 | ↳ Мешковина | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/meshkovina/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/meshkovina/) | `/catalog/meshkovina` | Мешковина | 3 |
 | ↳ Оборудование | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/oborudovanie/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/oborudovanie/) | `/catalog/oborudovanie` | Тележки и оборудование | 17 |
 | ↳ Почвоулучшители, мульча | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/pochvouluchshiteli-mulcha/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/pochvouluchshiteli-mulcha/) | `/catalog/pochvouluchshiteli-mulcha` | Почвоулучшители, мульча | 14 |
 | ↳ Сетка для комов | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-dlya-komov/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-dlya-komov/) | `/catalog/setka-dlya-komov` | Сетка для комов | 22 |
-| ↳ Сетка затеняющая | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-zatenyayushaya/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-zatenyayushaya/) | `/catalog/setka-zatenyayushaya` | Сетка затеняющая | 30 |
+| ↳ Сетка затеняющая | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-zatenyayushaya/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/setka-zatenyayushaya/) | `/catalog/setka-zatenyayushaya` | Сетка затеняющая | 28 |
 | ↳ Спанбонд | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/spanbond/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/spanbond/) | `/catalog/spanbond` | Спанбонд | 11 |
 | ↳ Средства защиты растений - СЗР | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-zashity-rastenij-szr/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-zashity-rastenij-szr/) | `/catalog/udobreniya` | Удобрения | 0 |
-| ↳ Средства индивидуальной защиты | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-individualnoj-zashity/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-individualnoj-zashity/) | `/catalog/sredstva-individualnoj-zashity` | Средства защиты | 13 |
+| ↳ Средства индивидуальной защиты | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-individualnoj-zashity/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sredstva-individualnoj-zashity/) | `/catalog/sredstva-individualnoj-zashity` | Средства защиты | 12 |
 | ↳ Сумки для растений | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sumki-dlya-rastenij/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/sumki-dlya-rastenij/) | `/catalog/sumki-dlya-rastenij` | Сумки для растений | 31 |
 | ↳ Товары для подвязки | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/tovary-dlya-podvyazki/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/tovary-dlya-podvyazki/) | `/catalog/tovary-dlya-podvyazki` | Товары для подвязки | 4 |
-| ↳ Удобрения | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/udobreniya/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/udobreniya/) | `/catalog/udobreniya` | Удобрения | 80 |
+| ↳ Удобрения | [amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/udobreniya/](https://amina.by/soputstvuyushie-tovary-osmokot-agrotkan-i-tp/udobreniya/) | `/catalog/udobreniya` | Удобрения | 77 |
 | Сопутствующие товары (под заказ) | [amina.by/06-soputstvuyushie-tovary-pod-zakaz/](https://amina.by/06-soputstvuyushie-tovary-pod-zakaz/) | `/catalog` | Каталог | 0 |
 | ↳ Сопутка прочая (под заказ) | [amina.by/06-soputstvuyushie-tovary-pod-zakaz/soputka-prochaya-pod-zakaz/](https://amina.by/06-soputstvuyushie-tovary-pod-zakaz/soputka-prochaya-pod-zakaz/) | `/catalog` | Каталог | 0 |
 | Хозяйственные товары, специзделия, ящики для грибов | [amina.by/hozyajstvennye-tovary/](https://amina.by/hozyajstvennye-tovary/) | `/catalog/instrument-i-hoztovary` | Инструмент и хозтовары | 4 |

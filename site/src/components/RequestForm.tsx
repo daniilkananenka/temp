@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
 import { FILE_ACCEPT, FILE_LIMITS, fileSize, saveFiles } from '@/lib/client/files'
 import { companyTitle, type Req, type RequestItem } from '@/lib/model'
@@ -11,16 +11,14 @@ type Props = {
   kind: Req['kind']
   subject: string
   items?: RequestItem[]
-  withQty?: boolean
-  unit?: string
   messageLabel?: string
   submitLabel?: string
   /** Прикрепление файлов: чертежи, фото, ТЗ (изготовление на заказ) */
   withFiles?: boolean
 }
 
-/** Заявка менеджеру (запрос цены, изготовление на заказ, расчёт калькулятора). Видна в кабинете. */
-export function RequestForm({ kind, subject, items = [], withQty, unit, messageLabel = 'Комментарий', submitLabel = 'Отправить заявку', withFiles }: Props) {
+/** Заявка менеджеру (подбор товара, изготовление на заказ, расчёт калькулятора). Видна в кабинете. */
+export function RequestForm({ kind, subject, items = [], messageLabel = 'Комментарий', submitLabel = 'Отправить заявку', withFiles }: Props) {
   const s = useDB()
   const user = s.session ? s.users.find((u) => u.id === s.session) : undefined
   const company = useMemo(() => s.companies.find((c) => c.userId === user?.id), [s.companies, user])
@@ -70,7 +68,6 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
         const f = new FormData(form)
         const phone = String(f.get('phone') ?? '').trim()
         if (phone.replace(/\D/g, '').length < 7) return setError('Укажите телефон, чтобы менеджер мог связаться')
-        const qty = Number(f.get('qty') || 0)
         setError('')
         let saved: Awaited<ReturnType<typeof saveFiles>> = []
         if (files.length) {
@@ -88,7 +85,7 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
           subject,
           contact: { name: String(f.get('name') ?? ''), phone, email: String(f.get('email') ?? '') || undefined, company: String(f.get('company') ?? '') || undefined },
           message: String(f.get('message') ?? '') || undefined,
-          items: items.map((i) => ({ ...i, qty: qty || i.qty })),
+          items,
           files: saved.length ? saved : undefined,
         })
         toast({
@@ -97,20 +94,12 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
           key: 'request',
           duration: 6000,
         })
-        for (const name of ['message', 'qty']) {
-          const el = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null
-          if (el) el.value = ''
-        }
+        const msg = form.elements.namedItem('message') as HTMLTextAreaElement | null
+        if (msg) msg.value = ''
         setFiles([])
       }}
     >
       <div className="form-grid">
-        {withQty && (
-          <div className="field">
-            <label htmlFor={`${kind}-qty`}>Количество, {unit}</label>
-            <input className="input mono" id={`${kind}-qty`} name="qty" inputMode="numeric" />
-          </div>
-        )}
         <div className="field">
           <label htmlFor={`${kind}-name`}>Имя</label>
           <input className="input" id={`${kind}-name`} name="name" defaultValue={user?.name} autoComplete="name" />
@@ -123,12 +112,10 @@ export function RequestForm({ kind, subject, items = [], withQty, unit, messageL
           <label htmlFor={`${kind}-company`}>Организация</label>
           <input className="input" id={`${kind}-company`} name="company" defaultValue={company ? companyTitle(company) : ''} autoComplete="organization" />
         </div>
-        {!withQty && (
-          <div className="field">
-            <label htmlFor={`${kind}-email`}>E-mail</label>
-            <input className="input" id={`${kind}-email`} name="email" type="email" defaultValue={user?.email} autoComplete="email" />
-          </div>
-        )}
+        <div className="field">
+          <label htmlFor={`${kind}-email`}>E-mail</label>
+          <input className="input" id={`${kind}-email`} name="email" type="email" defaultValue={user?.email} autoComplete="email" />
+        </div>
         <div className="field full">
           <label htmlFor={`${kind}-message`}>{messageLabel}</label>
           <textarea className="input" id={`${kind}-message`} name="message" rows={3} />

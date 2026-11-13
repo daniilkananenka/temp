@@ -9,7 +9,6 @@ import { Icon } from '../Icon'
 export const money = (v: number) => formatMoney(v)
 export const date = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
 export const dateTime = (t: number) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-export const dateShort = (t: number) => new Date(t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
 
 export function StatusBadge({ o }: { o: Order }) {
   const s = ORDER_STATUS[o.status]

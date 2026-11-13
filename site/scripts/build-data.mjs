@@ -173,6 +173,13 @@ async function productImage(file) {
   return out
 }
 
+// Ссылки баннеров из старого дерева разделов → разделы демо (scripts/taxonomy.mjs)
+const BANNER_LINK = {
+  'f04712afc4b6': '/product/kasseta-12-yacheek-250-ml-695x166x110mm-klubnika-lite-novink',
+  '07a4b16563e4': '/catalog/miniparniki-formovannye',
+  '/catalog/gorshki': '/catalog/gorshki-i-kontejnery',
+  '/catalog/kassety': '/catalog/kassety-poddony-ramki',
+}
 const banners = []
 for (const b of SRC.banners) {
   const src = path.join(ROOT, 'seed-data/img/banners', b.file)
@@ -180,7 +187,7 @@ for (const b of SRC.banners) {
   for (const w of [800, 1280, 1920]) {
     await sharp(src).resize({ width: w }).webp({ quality: 70, effort: 6 }).toFile(path.join(IMG_DIR, 'b', `${id}-${w}.webp`))
   }
-  banners.push({ id, title: b.title, link: b.link })
+  banners.push({ id, title: b.title, link: BANNER_LINK[id] ?? BANNER_LINK[b.link] ?? b.link })
 }
 
 // ---------- Товары: каталог amina.by (npm run scrape) ----------
@@ -244,7 +251,10 @@ const HIDE_ATTR = new Set(['Поставщик'])
 const products = []
 let matched = 0
 const TO_NEW = buildMapping()
+// Товары без цены на сайт не берём: «цена по запросу» — дыра в данных, которую в рабочей версии закрываем в ERP
+const unpriced = AM.products.filter((ap) => ap.price == null)
 for (const ap of AM.products) {
+  if (ap.price == null) continue
   const sp = seedByUrl.get(last(ap.url)) ?? (ap.sku ? seedBySku.get(norm(ap.sku)) : undefined)
   if (sp) matched++
   const kind = kindOf(ap.cat, ap.name)
@@ -267,8 +277,7 @@ for (const ap of AM.products) {
     kind,
     img: img ? img.id : null,
     studio: Boolean(ap.imageFile?.endsWith('.png')),
-    price: ap.price ?? null,
-    realPrice: ap.price != null,
+    price: ap.price,
     unit: sp?.unit ?? 'шт',
     minOrder: ap.minOrder,
     // Заказ кратен минимальной партии (упаковке): 50, 100, 150… — ручной ввод округляется до неё
@@ -281,10 +290,10 @@ for (const ap of AM.products) {
     src: ap.url,
   })
 }
-console.log(`с калькулятором aminaplast.ru совпало: ${matched}`)
+console.log(`с калькулятором aminaplast.ru совпало: ${matched}; без цены, не взяли: ${unpriced.length}`)
 
 // Ходовые позиции и первый экран
-const studio = products.filter((p) => p.studio && p.price)
+const studio = products.filter((p) => p.studio)
 const pick = (kind, k) => studio.filter((x) => x.kind === kind).slice(0, k)
 const ic35 = products.find((p) => norm(p.sku) === 'ic35b')
 const featured = [...new Set([ic35, ...pick('gorshki-litye', 2), ...pick('gorshki-myagkie', 3), ...pick('kassety', 2)].filter(Boolean).map((p) => p.slug))]

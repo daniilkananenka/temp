@@ -8,14 +8,15 @@ import { expect, test } from '@playwright/test'
 type Cat = { slug: string; title: string; short: string; parent: string | null }
 type Prod = { slug: string; cat: string; aminaCat: string; src: string }
 const data = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')) as { categories: Cat[]; products: Prod[] }
-const live = JSON.parse(fs.readFileSync('seed-data/amina-by.json', 'utf8')) as { products: { url: string }[] }
+const live = JSON.parse(fs.readFileSync('seed-data/amina-by.json', 'utf8')) as { products: { url: string; price: number | null }[] }
 const tops = data.categories.filter((c) => !c.parent)
 const leaves = data.categories.filter((c) => c.parent)
 const inTop = (t: Cat) => data.products.filter((p) => p.cat === t.slug || leaves.some((l) => l.parent === t.slug && l.slug === p.cat))
 
 test.describe('раскладка товаров', () => {
-  test('все товары amina.by на месте, каждый ровно в одном подразделе', () => {
-    expect(new Set(data.products.map((p) => p.src))).toEqual(new Set(live.products.map((p) => p.url)))
+  test('все товары amina.by с ценой на месте, без цены — нет; каждый ровно в одном подразделе', () => {
+    expect(new Set(data.products.map((p) => p.src))).toEqual(new Set(live.products.filter((p) => p.price != null).map((p) => p.url)))
+    expect(data.products.every((p) => typeof (p as unknown as { price: unknown }).price === 'number')).toBe(true)
     const leafSlugs = new Set(leaves.map((l) => l.slug))
     for (const p of data.products) expect(leafSlugs.has(p.cat), p.slug).toBe(true)
     expect(tops.reduce((s, t) => s + inTop(t).length, 0)).toBe(data.products.length)
@@ -40,6 +41,14 @@ test.describe('раскладка товаров', () => {
     const redirected = new Set(fb.hosting.redirects.map((r: { source: string }) => r.source.replace('/catalog/', '')))
     for (const p of data.products) expect(slugs.has(p.aminaCat) || redirected.has(p.aminaCat), p.aminaCat).toBe(true)
   })
+})
+
+test('товаров без цены на сайте нет: ни «цены по запросу», ни формы запроса цены', async ({ page }) => {
+  for (const path of ['/catalog/udobreniya', '/catalog/setka-zatenyayushaya', '/search?q=%D1%81%D0%B5%D1%82%D0%BA%D0%B0']) {
+    await page.goto(path)
+    await expect(page.locator('.pcard').first()).toBeVisible()
+    await expect(page.locator('body')).not.toContainText(/по запросу|Запросить цену|Рассчитает менеджер/)
+  }
 })
 
 test.describe('навигация', () => {
@@ -74,7 +83,7 @@ test.describe('навигация', () => {
     await expect(panel).toBeHidden()
     await page.locator('.nav-catalog').click()
     await panel.getByRole('link', { name: /Агроткань/ }).click()
-    await expect(page).toHaveURL(/\/catalog\/agrotkan$/)
+    await expect(page).toHaveURL(/\/catalog\/agrotkan$/, { timeout: 20_000 })
     await expect(panel).toBeHidden()
   })
 

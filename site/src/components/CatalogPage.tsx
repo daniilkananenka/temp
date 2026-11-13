@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import React from 'react'
 import { cardsOf, categories, childrenOf, featured, getCategory, productsIn, topCategories, type Category } from '@/lib/catalog'
+import { collectionSeed } from '@/lib/cms-seed'
 import { CatalogView } from './CatalogView'
+import { CatalogCollections } from './collections'
 import { Icon } from './Icon'
 import { ProductGrid } from './ProductCard'
 import { ProductImage } from './ui'
@@ -40,30 +41,36 @@ export function CatalogIndex() {
     <div className="wrap">
       <Crumbs />
       <h1 className="page-title">Каталог</h1>
-      <div className="cat-index">
-        {topCategories.map((t) => (
-          <section key={t.slug} className="cat-card">
-            <Link className="cat-card-head" href={`/catalog/${t.slug}`} prefetch={false}>
-              <span className="cover">
-                <ProductImage img={t.image} alt="" cat={t.slug} sizes="120px" />
-              </span>
-              <span className="cat-card-title">
-                <b>{t.title}</b>
-                <span className="count">{count(t.slug)} позиций</span>
-              </span>
-            </Link>
-            <ul className="cat-card-subs">
-              {childrenOf(t.slug).map((c) => (
-                <li key={c.slug}>
-                  <Link href={`/catalog/${c.slug}`} prefetch={false}>
-                    {c.short} <span className="n">{count(c.slug)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <CatalogCollections seed={collectionSeed} />
+      <section className="cat-section" aria-labelledby="cat-sections-h">
+        <div className="cat-section-head">
+          <h2 id="cat-sections-h">Разделы</h2>
+        </div>
+        <div className="cat-index">
+          {topCategories.map((t) => (
+            <section key={t.slug} className="cat-card">
+              <Link className="cat-card-head" href={`/catalog/${t.slug}`} prefetch={false}>
+                <span className="cover">
+                  <ProductImage img={t.image} alt="" cat={t.slug} sizes="120px" />
+                </span>
+                <span className="cat-card-title">
+                  <b>{t.title}</b>
+                  <span className="count">{count(t.slug)} позиций</span>
+                </span>
+              </Link>
+              <ul className="cat-card-subs">
+                {childrenOf(t.slug).map((c) => (
+                  <li key={c.slug}>
+                    <Link href={`/catalog/${c.slug}`} prefetch={false}>
+                      {c.short} <span className="n">{count(c.slug)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
       <section className="section" style={{ paddingBottom: 0 }}>
         <div className="section-head">
           <h2>Ходовые позиции</h2>

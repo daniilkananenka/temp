@@ -35,6 +35,9 @@ export function useCatalogIndex(enabled = true) {
   return idx
 }
 
+/** Событие для строки поиска в шапке: на странице выдачи в ней стоит текущий запрос. */
+export const SEARCH_EVENT = 'amina:search-query'
+
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.()«»"-]+/g, ' ').trim()
 
 /** Поиск по артикулу и словам названия: «ic 35», «кассета 54», «осмокот 25». */

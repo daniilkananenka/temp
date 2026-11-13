@@ -5,7 +5,6 @@ import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine
 import { DEMO_LOADING, DEMO_USER_ID, emptyDB, sanitizeDB } from '../sanitize'
 import { SITE } from '../site'
 import { formatMoney, normalizeQty, roundMoney, unitPrice } from '../pricing'
-import { track } from './analytics'
 import { createStore } from './store'
 
 /**
@@ -43,7 +42,6 @@ export function register(input: { email: string; pass: string; name: string; pho
   if (s.users.some((u) => u.email === email)) return 'Аккаунт с этим e-mail уже есть. Войдите или восстановите пароль.'
   const user: User = { id: uid(), email, pass: hash(input.pass), name: input.name.trim(), phone: input.phone.trim(), position: input.position?.trim(), createdAt: Date.now() }
   db.set({ ...s, users: [...s.users, user], session: user.id })
-  track('sign_up')
   return null
 }
 
@@ -97,7 +95,6 @@ export function addCompany(input: CompanyInput): Company {
     next: { at: now + SIM.verify, step: 'verify' },
   }
   db.set({ ...s, companies: [...s.companies, c] })
-  track('company_added')
   return c
 }
 
@@ -128,7 +125,6 @@ export function requestTerms(companyId: string, days: number, limit: number, com
   // запросить можно сразу после добавления юрлица; если реквизиты ещё на проверке, ответ придёт после неё (см. tick)
   const verifying = c?.next?.step === 'verify'
   updateCompany(companyId, { termsRequest: { at: now, days, limit, comment, status: 'sent' }, ...(verifying ? {} : { next: { at: now + SIM.terms, step: 'approveTerms' as const } }) })
-  track('terms_request', { days })
 }
 
 // ---------- Заказы ----------
@@ -150,7 +146,6 @@ export function priceLines(lines: { item: IndexItem; qty: number }[]) {
   let subtotal = 0
   let weight = 0
   for (const { item, qty: asked } of lines) {
-    if (!item.p) continue
     // Последняя защита: в заказ уходит только количество, кратное партии
     const qty = normalizeQty(asked, item.m, item.st)
     const price = unitPrice(item.p, qty)
@@ -204,7 +199,6 @@ export function placeOrder(input: PlaceOrderInput): Order {
     next: { at: now + (a.status === 'approval' ? SIM.approve : SIM.confirm), step: a.status === 'approval' ? 'approve' : 'confirm' },
   }
   db.set({ ...s, orders: [o, ...s.orders], seq: { ...s.seq, order: s.seq.order + 1 } })
-  track('order_placed', { value: total, currency: SITE.currency, payment: a.payment })
   return o
 }
 
@@ -259,7 +253,6 @@ export function addRequest(r: Omit<Req, 'id' | 'number' | 'status' | 'createdAt'
   const files = r.files?.length ? ` · файлов: ${r.files.length}` : ''
   const req: Req = { ...r, id: uid(), number: `ЗАП-${yy()}-${pad(s.seq.request)}`, userId: s.session ?? undefined, status: 'new', createdAt: now, events: [{ at: now, text: `Заявка отправлена${files}`, who: 'Вы' }], next: { at: now + SIM.request } }
   db.set({ ...s, requests: [req, ...s.requests], seq: { ...s.seq, request: s.seq.request + 1 } })
-  track('lead_submit', { kind: r.kind })
   return req
 }
 
@@ -429,7 +422,7 @@ export function resetDemo() {
 function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const userId = DEMO_ID
   const user: User = { id: userId, email: DEMO_EMAIL, pass: hash(DEMO_PASS), name: 'Ольга Петрова', phone: '+375 29 000-00-00', position: 'Закупщик', createdAt: now - 400 * DAY, demo: true }
-  const items = [...idx.values()].filter((i) => i.p)
+  const items = [...idx.values()]
   const nk = (k: string | null) => (k ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
   const bySku = (sku: string) => items.find((i) => nk(i.k) === nk(sku))
   const byCat = (cat: string, n = 0) => items.filter((i) => i.c === cat)[n]

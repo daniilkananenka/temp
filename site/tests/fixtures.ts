@@ -71,7 +71,7 @@ const garbageOrders: unknown[] = [
   'заказ',
 ]
 
-export const requestOk = { id: 'r-ok', number: 'ЗАП-26-0100', userId: 'u1', kind: 'quote', subject: 'Счёт на горшки', region: 'by', contact: { name: 'Тест', phone: '+375' }, items: [], status: 'new', createdAt: now - DAY }
+export const requestOk = { id: 'r-ok', number: 'ЗАП-26-0100', userId: 'u1', kind: 'pick', subject: 'Подбор горшков', region: 'by', contact: { name: 'Тест', phone: '+375' }, items: [], status: 'new', createdAt: now - DAY }
 const garbageRequests: unknown[] = [
   { ...requestOk, id: 'r-kz', number: 'ЗАП-26-0101', region: 'kz', subject: 'Степь Казахстан: расчёт' },
   { ...requestOk, id: 'r-ru', number: 'ЗАП-26-0102', region: 'ru', subject: 'Росагро: расчёт' },

@@ -1,7 +1,6 @@
 'use client'
 
 import { normalizeQty } from '../pricing'
-import { track } from './analytics'
 import { createStore } from './store'
 
 export type CartLine = { s: string; q: number }
@@ -14,7 +13,7 @@ export const useCart = () => cartStore.use()
 export const useCartCount = () => cartStore.use((c) => c.length)
 
 /** Добавить позиции (повторное добавление увеличивает количество). */
-export function addToCart(lines: CartLine[], source = 'catalog') {
+export function addToCart(lines: CartLine[]) {
   cartStore.set((prev) => {
     const next = [...prev]
     for (const l of lines) {
@@ -24,7 +23,6 @@ export function addToCart(lines: CartLine[], source = 'catalog') {
     }
     return next
   })
-  track('add_to_cart', { lines: lines.length, source })
 }
 
 export function setQty(s: string, q: number) {

@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import React from 'react'
 import { childrenOf, productsIn, topCategories } from '@/lib/catalog'
 import { CatalogMenu, type MenuSection } from './CatalogMenu'
 import { contactHref, SITE } from '@/lib/site'

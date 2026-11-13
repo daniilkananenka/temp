@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import React from 'react'
 import { topCategories } from '@/lib/catalog'
 import { contactHref, SITE } from '@/lib/site'
 
@@ -58,6 +57,7 @@ export function Footer() {
         <div className="wrap">
           <span>© 2026 Amina</span>
           <span>{SITE.domain}</span>
+          <Link href="/admin" prefetch={false}>Управление сайтом</Link>
         </div>
       </div>
     </footer>

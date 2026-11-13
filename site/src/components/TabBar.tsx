@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React from 'react'
 import { useCartCount } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
 import { Icon } from './Icon'

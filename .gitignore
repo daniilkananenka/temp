@@ -25,7 +25,9 @@ site/benchmarks/raw/
 # Мусор
 .DS_Store
 *.log
-seed-data/.cache/
+site/seed-data/.cache/
+site/.firebase/
+site/.firebase-*.json
 
 # Генерирует next dev (Next 16)
 site/AGENTS.md

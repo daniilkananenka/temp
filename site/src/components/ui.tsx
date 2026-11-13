@@ -1,4 +1,3 @@
-import React from 'react'
 import type { Product } from '@/lib/catalog'
 import { formatMoney, unitPrice } from '@/lib/pricing'
 import { KindIcon } from './Icon'

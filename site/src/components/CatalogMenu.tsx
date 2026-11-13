@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React, { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { MenuCollections } from './collections'
 import { Icon } from './Icon'
 
 export type MenuSection = { slug: string; title: string; count: number; children: { slug: string; title: string; count: number }[] }
@@ -59,6 +60,7 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
               ))}
             </div>
           ))}
+          <MenuCollections onPick={() => setOpen(false)} />
           {/* Служебные ссылки — отдельной строкой под разделами, чтобы не выглядели ещё одним разделом */}
           <div className="cmenu-foot">
             <Link className="cmenu-all" href="/catalog" onClick={() => setOpen(false)}>

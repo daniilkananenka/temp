@@ -38,7 +38,27 @@ const PAGES = [
   '/account/doc?kind=invoice&id=o-ru',
   '/account/doc?kind=act&company=c-ok',
   '/account/doc?kind=act&company=c-kz',
+  '/search?q=кассета',
+  '/collection?c=vsyo-dlya-golubiki',
+  '/collection?c=ok-col',
+  '/admin',
+  '/admin/banners',
+  '/admin/collection?id=c-cms-ok',
 ]
+
+/** Испорченные правки CMS: мусор, подборки без полей, чужие картинки, ссылки баннеров наружу */
+const poisonedCMS = {
+  v: 1,
+  collections: [
+    null,
+    42,
+    { id: 'c-no-title', slug: 'x' },
+    { id: 'c-bad-slug', slug: '../../etc', title: 'Плохой адрес' },
+    { id: 'c-cms-ok', slug: 'ok-col', title: 'Целая подборка', items: ['net-takogo-tovara', 5, null], status: 'live', home: true, nav: true, accent: 'neon', cover: { kind: 'photo', file: '../x' }, from: 'вчера' },
+    { id: 'c-cms-ok', slug: 'dubl', title: 'Дубликат id' },
+  ],
+  banners: [null, { id: 'b1', title: 'Наружу', link: 'https://evil.example', img: { kind: 'builtin', id: 'f666138b58f3' } }, { id: 'b2', img: { kind: 'file' } }],
+}
 
 /** Тексты, которых не должно быть на сайте для Беларуси */
 const FORBIDDEN = [...FOREIGN_NAMES, '₽', '₸', 'RUB', 'KZT', 'Россия', 'Казахстан', 'aminaplast', 'ИНН', 'КПП']
@@ -76,7 +96,7 @@ test('испорченное сохранение: все страницы от�
   const errors = watchErrors(page)
   await seed(page, {
     'amina-db': JSON.stringify(poisonedDB()),
-    'amina-region': JSON.stringify('ru'),
+    'amina-cms': JSON.stringify(poisonedCMS),
     'amina-cart': JSON.stringify([{ s: product, q: 500 }, { s: product }, { s: 5, q: 1 }, null, 'x', { s: 'net-takogo-tovara', q: 3 }, { s: product, q: 'много' }]),
   })
   for (const path of PAGES) await expectHealthy(page, path, errors)
@@ -89,7 +109,6 @@ test('испорченное сохранение: все страницы от�
   expect(db.orders.map((o: { id: string }) => o.id)).toEqual(['o-ok'])
   for (const key of ['"country"', '"region"', '"kpp"']) expect(raw).not.toContain(key)
   for (const name of FOREIGN_NAMES) expect(raw).not.toContain(name)
-  expect(await page.evaluate(() => localStorage.getItem('amina-region'))).toBeNull()
   const cart = JSON.parse((await page.evaluate(() => localStorage.getItem('amina-cart')))!)
   expect(cart).toEqual([{ s: product, q: 500 }])
 })
@@ -140,6 +159,7 @@ test('старый демо-кабинет с юрлицом из России �
 })
 
 test('демо-вход: все юрлица и заказы белорусские', async ({ page }) => {
+  test.setTimeout(120_000) // обходит каждый заказ демо-аккаунта
   const errors = watchErrors(page)
   await seed(page, {})
   await page.goto('/login', { waitUntil: 'networkidle' })

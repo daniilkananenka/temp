@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '@/lib/client/auth'
 import { login, loginDemo, register } from '@/lib/client/db'
 import { Icon } from './Icon'

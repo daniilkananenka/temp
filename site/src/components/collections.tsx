@@ -1,0 +1,183 @@
+'use client'
+
+import Link from 'next/link'
+import { useCallback, useMemo, type CSSProperties } from 'react'
+import { ACCENTS, HOME_LIMIT, type Collection } from '@/lib/cms'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { useFileUrl, useLiveCollections } from '@/lib/client/cms'
+import { formatMoney } from '@/lib/pricing'
+import { Icon } from './Icon'
+
+/** Фото и цена товаров исходных подборок — готовы при сборке, чтобы главная не ждала индекс каталога. */
+export type Seed = Record<string, { i: string | null; p: number | null }>
+
+export const collectionHref = (c: Pick<Collection, 'slug'>) => `/collection?c=${c.slug}`
+
+export const accentStyle = (c: Pick<Collection, 'accent'>) => {
+  const a = ACCENTS[c.accent]
+  return { '--c-bg': a.bg, '--c-ink': a.ink, '--c-dot': a.dot } as CSSProperties
+}
+
+export type ItemInfo = (slug: string) => { i: string | null; p: number | null } | undefined
+
+/** Фото и цена товара: из заготовки или из индекса каталога (его грузим, только если товара нет в заготовке). */
+function useItemInfo(list: Collection[], seed: Seed): ItemInfo {
+  const need = list.some((c) => c.items.some((s) => !(s in seed)))
+  const idx = useCatalogIndex(need)
+  return useCallback(
+    (slug: string) => {
+      const x = idx?.get(slug)
+      return x ? { i: x.i, p: x.p } : seed[slug]
+    },
+    [idx, seed],
+  )
+}
+
+function summary(c: Collection, info: ItemInfo) {
+  const prices = c.items.map((s) => info(s)?.p).filter((p): p is number => !!p)
+  const n = c.items.length
+  const word = n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров'
+  return `${n} ${word}${prices.length ? ` · от ${formatMoney(Math.min(...prices))}` : ''}`
+}
+
+/** Обложка подборки: фото товара без фона на цвете подборки или своё фото маркетолога. */
+export function CollectionCover({ c, eager = false }: { c: Collection; eager?: boolean }) {
+  const photo = useFileUrl(c.cover?.kind === 'photo' ? c.cover.file : null)
+  if (c.cover?.kind === 'photo') {
+    // eslint-disable-next-line @next/next/no-img-element
+    return photo ? <img className="coll-photo" src={photo} alt="" /> : <span className="coll-ph" aria-hidden="true"><Icon name="image" size={28} /></span>
+  }
+  if (c.cover?.kind === 'product') {
+    return (
+      <span className="coll-cut">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/img/p/${c.cover.img}-480.webp`} srcSet={`/img/p/${c.cover.img}-480.webp 480w, /img/p/${c.cover.img}-800.webp 800w`} sizes="(max-width: 760px) 60vw, 360px" alt="" width={480} height={480} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+      </span>
+    )
+  }
+  return (
+    <span className="coll-ph" aria-hidden="true">
+      <Icon name="layers" size={28} />
+    </span>
+  )
+}
+
+function Thumbs({ c, info, n }: { c: Collection; info: ItemInfo; n: number }) {
+  const cover = c.cover?.kind === 'product' ? c.cover.img : null
+  const imgs = Array.from(new Set(c.items.map((s) => info(s)?.i).filter((i): i is string => !!i && i !== cover))).slice(0, n)
+  if (!imgs.length) return null
+  return (
+    <span className="coll-thumbs" aria-hidden="true">
+      {imgs.map((i) => (
+        <span key={i}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/img/p/${i}-240.webp`} alt="" width={120} height={120} loading="lazy" decoding="async" />
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Большая карточка подборки: первая на главной. */
+export function CollectionFeature({ c, info }: { c: Collection; info: ItemInfo }) {
+  return (
+    <Link className={`coll-feature${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+      <span className="coll-body">
+        <span className="coll-eyebrow">Подборка</span>
+        <span className="coll-title">{c.title}</span>
+        {c.lead && <span className="coll-lead">{c.lead}</span>}
+        <span className="coll-meta mono">{summary(c, info)}</span>
+        <span className="coll-cta">
+          Смотреть подборку <Icon name="arrow" size={15} />
+        </span>
+      </span>
+      <span className="coll-media">
+        <CollectionCover c={c} eager />
+        {c.cover?.kind !== 'photo' && <Thumbs c={c} info={info} n={2} />}
+      </span>
+    </Link>
+  )
+}
+
+/** Компактная карточка подборки: рядом с большой и в каталоге. */
+export function CollectionTile({ c, info }: { c: Collection; info: ItemInfo }) {
+  return (
+    <Link className={`coll-tile${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+      <span className="coll-media">
+        <CollectionCover c={c} />
+      </span>
+      <span className="coll-body">
+        <span className="coll-title">{c.title}</span>
+        {c.lead && <span className="coll-lead">{c.lead}</span>}
+        <span className="coll-meta mono">{summary(c, info)}</span>
+      </span>
+    </Link>
+  )
+}
+
+/** Подборки на главной: первая крупно, до трёх карточками под ней — блок одной ширины. */
+export function HomeCollections({ seed }: { seed: Seed }) {
+  const live = useLiveCollections()
+  const list = useMemo(() => live.filter((c) => c.home).slice(0, HOME_LIMIT), [live])
+  const info = useItemInfo(list, seed)
+  if (!list.length) return null
+  const [first, ...rest] = list
+  return (
+    <section className="section colls-section" aria-labelledby="colls-h">
+      <div className="wrap">
+        <div className="section-head">
+          <div>
+            <div className="eyebrow">Подборки</div>
+            <h2 id="colls-h">Готовые подборки</h2>
+            <p>Всё для одной задачи собрано вместе: выберите подборку и закажите нужное одним заказом</p>
+          </div>
+        </div>
+        <CollectionFeature c={first} info={info} />
+        {rest.length > 0 && (
+          <div className={`colls-row n${rest.length}`}>
+            {rest.map((c) => (
+              <CollectionTile key={c.id} c={c} info={info} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** Все подборки на сайте — отдельным блоком на странице каталога. */
+export function CatalogCollections({ seed }: { seed: Seed }) {
+  const list = useLiveCollections()
+  const info = useItemInfo(list, seed)
+  if (!list.length) return null
+  return (
+    <section className="cat-section" aria-labelledby="cat-colls-h">
+      <div className="cat-section-head">
+        <h2 id="cat-colls-h">Подборки</h2>
+        <span className="small muted">Готовые наборы товаров под задачу</span>
+      </div>
+      <div className={`colls-row n${list.length === 4 ? 4 : Math.min(list.length, 3)}`}>
+        {list.map((c) => (
+          <CollectionTile key={c.id} c={c} info={info} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Подборки в выпадающем меню каталога */
+export function MenuCollections({ onPick }: { onPick: () => void }) {
+  const list = useLiveCollections()
+  if (!list.length) return null
+  return (
+    <div className="cmenu-colls">
+      <span className="tiny dim">Подборки</span>
+      {list.map((c) => (
+        <Link key={c.id} href={collectionHref(c)} style={accentStyle(c)} prefetch={false} onClick={onPick}>
+          <span className="dot" aria-hidden="true" />
+          {c.title}
+        </Link>
+      ))}
+    </div>
+  )
+}

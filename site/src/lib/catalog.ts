@@ -40,9 +40,8 @@ export type Product = {
   kind: string
   img: string | null
   studio: boolean
-  /** Цена за единицу, BYN */
-  price: number | null
-  realPrice: boolean
+  /** Цена за единицу, BYN. Товары без цены на сайт не попадают (scripts/build-data.mjs) */
+  price: number
   unit: string
   minOrder: number
   step: number
@@ -64,11 +63,19 @@ export type IndexItem = {
   k: string | null
   c: string
   i: string | null
-  p: number | null
+  p: number
   u: string
   m: number
   st: number
   w: number
+  /** Поля карточки: характеристики, объём, форма, материал, место в «ходовых» */
+  ch: string[]
+  v?: number
+  sh?: string
+  mt?: string
+  r: number
+  /** Подраздел каталога — для разделов в выдаче поиска */
+  g: string
 }
 
 type Raw = {
@@ -127,19 +134,6 @@ const featuredRank = new Map(data.featured.map((s, i) => [s, i]))
 export const defaultSort = (a: Product, b: Product) =>
   (featuredRank.get(a.slug) ?? 999) - (featuredRank.get(b.slug) ?? 999) || (a.img ? 0 : 1) - (b.img ? 0 : 1) || a.name.localeCompare(b.name, 'ru')
 
-export const toIndex = (p: Product): IndexItem => ({
-  s: p.slug,
-  n: p.name,
-  k: p.sku,
-  c: p.kind,
-  i: p.img,
-  p: p.price,
-  u: p.unit,
-  m: p.minOrder,
-  st: p.step,
-  w: Math.round(unitWeightKg(p.tech) * 1000) / 1000,
-})
-
 /** Характеристики для карточки: две самые полезные. */
 const CHIP: [string, (v: string) => string][] = [
   ['Объем, л', (v) => `${v} л`],
@@ -170,4 +164,23 @@ export const toCard = (p: Product): CardItem => ({
   material: p.material,
   rank: rank.get(p.slug) ?? 999,
 })
+export const toIndex = (p: Product): IndexItem => ({
+  s: p.slug,
+  n: p.name,
+  k: p.sku,
+  c: p.kind,
+  i: p.img,
+  p: p.price,
+  u: p.unit,
+  m: p.minOrder,
+  st: p.step,
+  w: Math.round(unitWeightKg(p.tech) * 1000) / 1000,
+  ch: cardChips(p).map(([, v]) => v),
+  v: p.tech.volume,
+  sh: p.tech.shape,
+  mt: p.material,
+  r: rank.get(p.slug) ?? 999,
+  g: p.cat,
+})
+
 export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

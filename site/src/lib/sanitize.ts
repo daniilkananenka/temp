@@ -172,7 +172,7 @@ function parseReqEvent(v: unknown): ReqEvent | null {
 function parseRequest(v: unknown): Req | null {
   if (!isObj(v) || foreign(v, 'region')) return null
   if (!nonEmpty(v.id) || !nonEmpty(v.number) || !str(v.subject) || !num(v.createdAt)) return null
-  if (!oneOf(v.kind, ['calculator', 'quote', 'custom', 'callback'] as const) || !oneOf(v.status, ['new', 'in_progress', 'offer_sent'] as const)) return null
+  if (!oneOf(v.kind, ['calculator', 'pick', 'custom'] as const) || !oneOf(v.status, ['new', 'in_progress', 'offer_sent'] as const)) return null
   const c = v.contact
   if (!isObj(c) || !str(c.name) || !str(c.phone)) return null
   return {

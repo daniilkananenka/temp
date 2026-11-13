@@ -1,11 +1,12 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import React, { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import type { CardItem } from '@/lib/card'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
 import { RequestForm } from './RequestForm'
+import { Select } from './Select'
 
 const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
@@ -16,13 +17,25 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.(
  * Фильтры и сортировка — в браузере по уже загруженному списку, без запросов к серверу:
  * ответ мгновенный даже на слабом телефоне. Первые 24 карточки приходят готовой разметкой.
  */
-export function CatalogView({ items, title, description }: { items: CardItem[]; title: string; description?: string }) {
+export function CatalogView({
+  items,
+  title,
+  description,
+  hideTitle = false,
+  orderLabel = 'Сначала ходовые',
+}: {
+  items: CardItem[]
+  title: string
+  description?: string
+  hideTitle?: boolean
+  /** Подпись порядка по умолчанию: в подборке — порядок, который задал маркетолог */
+  orderLabel?: string
+}) {
   const [q, setQ] = useState('')
   const [shape, setShape] = useState('')
   const [material, setMaterial] = useState('')
   const [vmin, setVmin] = useState('')
   const [vmax, setVmax] = useState('')
-  const [priced, setPriced] = useState(false)
   const [sort, setSort] = useState<Sort>('popular')
   const [limit, setLimit] = useState(PAGE)
   const [open, setOpen] = useState(false)
@@ -48,7 +61,6 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
   const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
   const hasVolume = items.some((i) => i.volume)
   // Галочка нужна, только если в разделе есть и товары с ценой, и без неё
-  const mixedPrices = items.some((i) => !i.price) && items.some((i) => i.price)
   // Панель фильтров — только когда есть что выбирать
   const hasFilters = shapes.length > 1 || materials.length > 1 || hasVolume
 
@@ -65,21 +77,19 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
       }
       if (shape && i.shape !== shape) return false
       if (material && i.material !== material) return false
-      if (priced && !i.price) return false
       if (lo != null && (i.volume ?? -1) < lo) return false
       if (hi != null && (i.volume ?? Infinity) > hi) return false
       return true
     })
-    const price = (i: CardItem) => i.price ?? Infinity
     const cmp: Record<Sort, (a: CardItem, b: CardItem) => number> = {
       popular: (a, b) => a.rank - b.rank,
-      price: (a, b) => price(a) - price(b),
-      '-price': (a, b) => (b.price ?? -1) - (a.price ?? -1),
+      price: (a, b) => a.price - b.price,
+      '-price': (a, b) => b.price - a.price,
       volume: (a, b) => (a.volume ?? Infinity) - (b.volume ?? Infinity),
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     }
     return out.sort(cmp[sort])
-  }, [items, q, shape, material, vmin, vmax, priced, sort])
+  }, [items, q, shape, material, vmin, vmax, sort])
 
   const active = [shape, material, vmin, vmax].filter(Boolean).length
   const reset = () => {
@@ -87,7 +97,6 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
     setMaterial('')
     setVmin('')
     setVmax('')
-    setPriced(false)
     setParam('shape', '')
     setParam('material', '')
   }
@@ -97,12 +106,14 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
       <Suspense fallback={null}>
         <QueryListener onChange={onQuery} />
       </Suspense>
-      <div className="section-head" style={{ marginBottom: 12 }}>
-        <div>
-          <h1 className="page-title">{q ? `Поиск: «${q}»` : title}</h1>
-          {description && !q && <p className="muted cat-lead">{description}</p>}
+      {!hideTitle && (
+        <div className="section-head" style={{ marginBottom: 12 }}>
+          <div>
+            <h1 className="page-title">{q ? `Поиск: «${q}»` : title}</h1>
+            {description && !q && <p className="muted cat-lead">{description}</p>}
+          </div>
         </div>
-      </div>
+      )}
       <div className="toolbar">
         {hasFilters && (
           <button type="button" className="btn btn-ghost btn-sm filters-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
@@ -125,25 +136,22 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
           </button>
         )}
         <span className="spacer" />
-        {mixedPrices && (
-          <label className="fitem fitem-tool">
-            <input type="checkbox" checked={priced} onChange={(e) => setPriced(e.target.checked)} /> Только с ценой
-          </label>
-        )}
-        <select
+        <Select
+          size="sm"
           aria-label="Сортировка"
           value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as Sort)
-            setParam('sort', e.target.value === 'popular' ? '' : e.target.value)
+          onChange={(v) => {
+            setSort(v as Sort)
+            setParam('sort', v === 'popular' ? '' : v)
           }}
-        >
-          <option value="popular">Сначала ходовые</option>
-          <option value="price">Сначала дешевле</option>
-          <option value="-price">Сначала дороже</option>
-          {hasVolume && <option value="volume">По объёму</option>}
-          <option value="name">По названию</option>
-        </select>
+          options={[
+            { value: 'popular', label: orderLabel },
+            { value: 'price', label: 'Сначала дешевле' },
+            { value: '-price', label: 'Сначала дороже' },
+            ...(hasVolume ? [{ value: 'volume', label: 'По объёму' }] : []),
+            { value: 'name', label: 'По названию' },
+          ]}
+        />
       </div>
 
       {hasFilters && (
@@ -203,7 +211,7 @@ export function CatalogView({ items, title, description }: { items: CardItem[]; 
             <b>Не нашли нужное?</b> Оставьте заявку, и менеджер поможет подобрать товар или аналог
           </p>
           <div className="empty-form">
-            <RequestForm kind="quote" subject={q ? `Подбор товара: «${q}»` : 'Подбор товара'} messageLabel="Что ищете: товар, размер, количество" submitLabel="Оставить заявку" />
+            <RequestForm kind="pick" subject={q ? `Подбор товара: «${q}»` : 'Подбор товара'} messageLabel="Что ищете: товар, размер, количество" submitLabel="Оставить заявку" />
           </div>
         </div>
       )}

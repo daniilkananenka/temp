@@ -7,8 +7,10 @@ export type CalcItem = {
   id: string
   name: string
   sku?: string | null
+  /** Фото для выбора в калькуляторе */
+  img?: string | null
   /** Цена за единицу, BYN */
-  price: number | null
+  price: number
   unit: string
   minOrder: number
   volume?: number | null
