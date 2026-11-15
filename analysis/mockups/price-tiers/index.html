@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цена от объёма</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&family=Manrope:wght@600;700&display=swap">
+<style>
+/* Макет в стиле демо Amina: светлая «бумага», белые карточки, зелёный акцент. Один светлый вид, как у самого сайта. */
+:root {
+  color-scheme: light;
+  --paper: #f5f6f2;
+  --surface: #ffffff;
+  --surface-2: #edf0ea;
+  --ink: #17201b;
+  --ink-2: #4f5b54;
+  --ink-3: #5c6860;
+  --line: #dde2d8;
+  --green: #1d5c3c;
+  --green-500: #2f8f5b;
+  --green-050: #e7f1ea;
+  --amber: #8a5f00;
+  --amber-050: #f8f0d8;
+  --display: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --r: 10px;
+  --r-lg: 14px;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 32px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1, h2 { font-family: var(--display); letter-spacing: -0.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 700; }
+h2 { font-size: 21px; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--ink-2); margin-top: 8px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+section { display: grid; gap: 16px; }
+.head { display: grid; gap: 6px; }
+.note { font-size: 13px; color: var(--ink-3); }
+.mono, .price, td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Переключатель вариантов */
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 14px; border-radius: 999px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.seg button b { font-family: var(--mono); font-weight: 500; color: var(--ink-3); }
+.seg button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+.seg button[aria-pressed="true"] b { color: var(--green-050); }
+.seg button:focus-visible, .qty input:focus-visible, .qty button:focus-visible, .btn:focus-visible { outline: 2px solid var(--green-500); outline-offset: 2px; }
+.vdesc { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; font-size: 14px; color: var(--ink-2); }
+.vdesc strong { color: var(--ink); }
+
+/* Карточки — как .pcard в демо */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 460px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.pcard { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.thumb { aspect-ratio: 1; max-width: 100%; background: #fff; border-bottom: 1px solid var(--line); display: grid; place-items: center; }
+.thumb img { width: 100%; height: 100%; object-fit: contain; padding: 9%; }
+.pbody { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.sku { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.pname { font-size: 13.5px; font-weight: 600; line-height: 1.32; min-height: 2.64em; }
+.specs { display: flex; flex-wrap: wrap; gap: 5px; }
+.specs span { font-size: 11px; background: var(--surface-2); color: var(--ink-2); padding: 2px 7px; border-radius: 5px; }
+.pricebox { margin-top: auto; display: grid; gap: 3px; padding-top: 2px; }
+.price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.price { font-size: 17px; font-weight: 500; }
+.price small { font-size: 12px; color: var(--ink-3); font-weight: 400; font-family: var(--body); }
+.moq { font-size: 11.5px; color: var(--ink-3); }
+.cond { font-size: 12px; color: var(--ink-2); }
+.cond b { font-weight: 600; color: var(--ink); }
+.teaser { font-size: 12px; color: var(--green-500); font-weight: 600; }
+.teaser .mono { font-weight: 500; }
+.base { font-size: 11.5px; color: var(--ink-3); }
+.btn { font: inherit; font-size: 13.5px; font-weight: 600; background: var(--green); color: #fff; border: 0; border-radius: 8px; padding: 9px 12px; margin-top: 6px; cursor: default; }
+
+/* Страница товара */
+.pp { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; padding: 20px; }
+@media (max-width: 760px) { .pp { grid-template-columns: minmax(0, 1fr); } .pp .thumb { max-width: 260px; } }
+.pp .thumb { border: 1px solid var(--line); border-radius: var(--r); }
+.pp-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.pp-title { font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.25; }
+.big { font-size: 28px; font-weight: 500; }
+.big small { font-size: 14px; }
+.buy { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.qty { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.qty button { font: inherit; font-size: 18px; width: 40px; height: 40px; border: 0; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.qty input { font-family: var(--mono); font-size: 16px; width: 90px; height: 40px; border: 0; text-align: center; color: var(--ink); background: var(--surface); }
+.total { display: grid; gap: 2px; }
+.total .mono { font-size: 18px; }
+.hint { background: var(--amber-050); color: var(--amber); border-radius: 8px; padding: 9px 12px; font-size: 13.5px; }
+.hint.ok { background: var(--green-050); color: var(--green); }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-3); padding: 8px 12px; background: var(--paper); white-space: nowrap; }
+td { padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+tr.on td { background: var(--green-050); font-weight: 600; }
+td.good { color: var(--green-500); font-weight: 600; }
+
+.notes { display: grid; gap: 10px; }
+.notes li { max-width: 72ch; }
+.notes ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); }
+.notes b { color: var(--ink); }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; background: var(--amber-050); color: var(--amber); padding: 3px 8px; border-radius: 5px; }
+@media (prefers-reduced-motion: no-preference) { .seg button, .qty button { transition: background-color 0.15s, color 0.15s; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="tag">Макет для обсуждения · цифры условные</span>
+    <h1 style="margin-top:10px">Цена от объёма в каталоге Amina</h1>
+    <p class="lead">Какую цену писать на карточке, если оптовику и мелкому покупателю один и тот же горшок обходится по-разному. Три реальных товара из каталога, ступени цен — заглушка из демо: −3 % от 500 шт, −6 % от 2 000 шт, −10 % от 10 000 шт.</p>
+  </header>
+
+  <section aria-labelledby="h-cards">
+    <div class="head">
+      <span class="eyebrow">Карточка в каталоге</span>
+      <h2 id="h-cards">Что видно в списке товаров</h2>
+    </div>
+    <div class="seg" role="group" aria-label="Вариант карточки">
+      <button type="button" id="v-a" data-v="a" aria-pressed="false"><b>А</b>Как сейчас</button>
+      <button type="button" id="v-b" data-v="b" aria-pressed="true"><b>Б</b>Цена ходового объёма</button>
+      <button type="button" id="v-c" data-v="c" aria-pressed="false"><b>В</b>Базовая и «от»</button>
+    </div>
+    <p class="vdesc" id="vdesc"></p>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <section aria-labelledby="h-page">
+    <div class="head">
+      <span class="eyebrow">Страница товара</span>
+      <h2 id="h-page">Вся сетка цен и пересчёт по количеству</h2>
+      <p class="note">Поменяйте количество: подсвечивается ступень, считается сумма и сколько добавить до следующей цены.</p>
+    </div>
+    <div class="pp">
+      <div class="thumb"><img src="img/d9bed26336e8-480.webp" alt="Кассета 40 ячеек FST40" width="480" height="480"></div>
+      <div class="pp-main">
+        <span class="sku">FST40</span>
+        <div class="pp-title">Кассета 40 ячеек 530×310×60 мм, 0,11 л</div>
+        <div class="price big" id="pp-price"></div>
+        <div class="buy">
+          <div class="qty">
+            <button type="button" id="q-minus" aria-label="Меньше на 45">−</button>
+            <input id="q" type="number" inputmode="numeric" min="45" step="45" value="450" aria-label="Количество, шт">
+            <button type="button" id="q-plus" aria-label="Больше на 45">+</button>
+          </div>
+          <div class="total"><span class="note">Сумма с НДС · кратно 45 шт</span><span class="mono" id="pp-total"></span></div>
+        </div>
+        <div class="hint" id="pp-hint" aria-live="polite"></div>
+        <div class="tbl">
+          <table aria-label="Цена от объёма, кассета FST40">
+            <thead><tr><th>Количество</th><th>Цена за шт</th><th>Скидка</th><th>Коробка 45 шт</th></tr></thead>
+            <tbody id="pp-tiers"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes" aria-labelledby="h-notes">
+    <div class="head">
+      <span class="eyebrow">Что заметно на макете</span>
+      <h2 id="h-notes">Вопросы, которые он поднимает</h2>
+    </div>
+    <ul>
+      <li><b>Дешёвые позиции.</b> Горшок FD-10,5 стоит 0,14 р.: скидки 3 % и 6 % при округлении до копейки почти исчезают (0,14 → 0,14 → 0,13). Для таких товаров цену, возможно, писать за 100 или 1 000 шт, или с тремя знаками.</li>
+      <li><b>Вариант Б и корзина.</b> Покупатель видит на карточке 2,03 р., кладёт одну коробку и получает 2,16 р. Приписка «от 2 000 шт» должна быть видна всегда, иначе это выглядит как приманка.</li>
+      <li><b>Сортировка и фильтр по цене</b> в каталоге и на агрегаторах (Onliner, shop.by) должны брать одну и ту же цену. В варианте Б непонятно, какую.</li>
+      <li><b>Откуда ступени.</b> Пороги и скидки — из истории заказов Amina: какой объём берут чаще всего и какие цены реально давали. Ступени удобнее ставить кратно коробке или паллете.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const TIERS = [{ min: 500, d: 3 }, { min: 2000, d: 6 }, { min: 10000, d: 10 }]
+const HOT = 2000 // ходовой объём для варианта Б (условно; в рабочей версии — из истории заказов по товару)
+const P = [
+  { img: 'd9bed26336e8', sku: 'FST40', name: 'Кассета 40 ячеек 530×310×60 мм, 0,11 л', chips: ['40 ячеек', '0,11 л'], price: 2.16, step: 45 },
+  { img: 'a0c99e78b543', sku: 'IST-16', name: 'Кассета 16 ячеек 135 мл, КЛУБНИКА (литьё)', chips: ['16 ячеек', 'литьё'], price: 7, step: 1 },
+  { img: '4d5ef0eee976', sku: 'FD10,5-v2', name: 'Горшок d10,5 см, h90 мм, 0,5 л, формованный', chips: ['0,5 л', 'круглый'], price: 0.14, step: 1 },
+]
+const DESC = {
+  a: '<strong>Как сейчас в демо.</strong> На карточке базовая цена, скидки от объёма видны только на странице товара и в корзине.',
+  b: '<strong>Идея Даниила.</strong> Главная цена — цена того объёма, который чаще всего заказывают (здесь условно от 2 000 шт), с припиской. Ниже мелко — цена от минимальной партии.',
+  c: '<strong>Альтернатива.</strong> Главная цена — та, по которой может купить любой. Под ней зелёным — «от 2 000 шт — …», чтобы оптовик сразу видел свою цену.',
+}
+const money = (v) => v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' р.'
+const qtyFmt = (n) => n.toLocaleString('ru-RU')
+const disc = (q) => TIERS.reduce((b, t) => (q >= t.min && t.d > b ? t.d : b), 0)
+const unit = (base, q) => Math.round(base * (1 - disc(q) / 100) * 100) / 100
+const firstAt = (min, step) => Math.ceil(min / step) * step
+
+function card(p, v) {
+  const hot = unit(p.price, HOT)
+  const moq = p.step > 1 ? `<span class="moq">кратно ${p.step} шт</span>` : ''
+  let box
+  if (v === 'a') {
+    box = `<div class="price-row"><span class="price">${money(p.price)}<small> / шт</small></span>${moq}</div>`
+  } else if (v === 'b') {
+    box = `<div class="price-row"><span class="price">${money(hot)}<small> / шт</small></span></div>
+      <span class="cond">при заказе <b>от ${qtyFmt(firstAt(HOT, p.step))} шт</b></span>
+      <span class="base">от ${p.step} шт — <span class="mono">${money(p.price)}</span></span>`
+  } else {
+    box = `<div class="price-row"><span class="price">${money(p.price)}<small> / шт</small></span>${moq}</div>
+      <span class="teaser">от ${qtyFmt(firstAt(HOT, p.step))} шт — <span class="mono">${money(hot)}</span></span>`
+  }
+  return `<article class="pcard">
+    <div class="thumb"><img src="img/${p.img}-480.webp" alt="${p.name}" width="480" height="480"></div>
+    <div class="pbody">
+      <span class="sku">${p.sku}</span>
+      <span class="pname">${p.name}</span>
+      <div class="specs">${p.chips.map((c) => `<span>${c}</span>`).join('')}</div>
+      <div class="pricebox">${box}</div>
+      <button class="btn" type="button" tabindex="-1">${p.step > 1 ? 'В корзину · ' + p.step : 'В корзину'}</button>
+    </div>
+  </article>`
+}
+
+function show(v) {
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)))
+  document.getElementById('vdesc').innerHTML = DESC[v]
+  document.getElementById('cards').innerHTML = P.map((p) => card(p, v)).join('')
+  try { localStorage.setItem('tiers-variant', v) } catch (e) {}
+}
+document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)))
+let start = 'b'
+try { start = localStorage.getItem('tiers-variant') || 'b' } catch (e) {}
+show(DESC[start] ? start : 'b')
+
+// Страница товара: кассета FST40
+const fst = P[0]
+const qIn = document.getElementById('q')
+const rows = [{ min: fst.step, d: 0 }, ...TIERS].map((t, i, a) => {
+  const from = firstAt(t.min, fst.step)
+  const next = a[i + 1]
+  const label = next ? `${qtyFmt(from)} – ${qtyFmt(firstAt(next.min, fst.step) - fst.step)} шт` : `от ${qtyFmt(from)} шт`
+  return { from, d: t.d, label, price: unit(fst.price, from) }
+})
+function upd() {
+  let q = Math.max(fst.step, Math.round((Number(qIn.value) || fst.step) / fst.step) * fst.step)
+  const p = unit(fst.price, q)
+  document.getElementById('pp-price').innerHTML = `${money(p)}<small> / шт</small>`
+  document.getElementById('pp-total').textContent = money(Math.round(p * q * 100) / 100) + ' за ' + qtyFmt(q) + ' шт'
+  const cur = rows.filter((r) => q >= r.from).pop()
+  document.getElementById('pp-tiers').innerHTML = rows.map((r) => `<tr class="${r === cur ? 'on' : ''}"><td>${r.label}</td><td class="num">${money(r.price)}</td><td class="${r.d ? 'good' : ''}">${r.d ? '−' + r.d + ' %' : '—'}</td><td class="num">${money(Math.round(r.price * fst.step * 100) / 100)}</td></tr>`).join('')
+  const nx = rows.find((r) => r.from > q)
+  const hint = document.getElementById('pp-hint')
+  if (nx) {
+    hint.className = 'hint'
+    hint.textContent = `Добавьте ${qtyFmt(nx.from - q)} шт — цена станет ${money(nx.price)} за штуку`
+  } else {
+    hint.className = 'hint ok'
+    hint.textContent = 'Самая низкая цена от объёма'
+  }
+  return q
+}
+qIn.addEventListener('change', () => { qIn.value = upd() })
+qIn.addEventListener('input', upd)
+document.getElementById('q-minus').addEventListener('click', () => { qIn.value = Math.max(fst.step, Number(qIn.value) - fst.step); qIn.value = upd() })
+document.getElementById('q-plus').addEventListener('click', () => { qIn.value = Number(qIn.value) + fst.step; qIn.value = upd() })
+upd()
+</script>
+</body>
+</html>

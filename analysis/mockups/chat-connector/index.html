@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Свой чат Amina</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --green: #1d5c3c; --green-050: #e7f1ea; --green-500: #2f8f5b; --ink: #17201b; --ink-2: #4f5b54; --ink-3: #5c6860;
+    --line: #dde2d8; --paper: #f5f6f2; --surface: #fff; --surface-2: #edf0ea; --red: #b3412a; --r: 10px; --r-lg: 14px;
+    --shadow: 0 1px 2px rgb(23 32 27 / 6%), 0 18px 48px -16px rgb(23 32 27 / 35%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 Manrope, system-ui, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 120px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { color: var(--ink-3); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; color: var(--ink); }
+  button:hover { border-color: var(--green); }
+  .who { padding: 10px 12px; border-radius: 8px; background: var(--green-050); margin-bottom: 10px; }
+  .order { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; }
+  .warn { color: var(--red); font-weight: 600; }
+  code { background: var(--surface-2); padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+
+  /* ---------- чат ---------- */
+  .launcher { position: fixed; right: 20px; bottom: 20px; z-index: 50; display: flex; gap: 8px; align-items: center;
+    background: var(--green); color: #fff; border: 0; border-radius: 999px; padding: 12px 18px; font-weight: 700; box-shadow: var(--shadow); }
+  .launcher svg { width: 20px; height: 20px; }
+  .badge { min-width: 20px; height: 20px; border-radius: 10px; background: #fff; color: var(--green); font-size: 12px; font-weight: 800;
+    display: none; align-items: center; justify-content: center; padding: 0 6px; }
+  .badge.on { display: inline-flex; }
+  .panel { position: fixed; right: 20px; bottom: 84px; z-index: 50; width: 380px; max-width: calc(100vw - 32px); height: 560px; max-height: calc(100vh - 110px);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow);
+    display: none; flex-direction: column; overflow: hidden; }
+  .panel.open { display: flex; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .head .ava { width: 36px; height: 36px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 800; }
+  .head b { display: block; font-size: 15px; } .head small { color: var(--ink-3); }
+  .head .close { margin-left: auto; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--ink-3); padding: 4px 8px; }
+  .tabs { display: none; gap: 6px; padding: 8px 12px 0; overflow-x: auto; }
+  .tabs.on { display: flex; }
+  .tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+  .tab.active { background: var(--green); border-color: var(--green); color: #fff; }
+  .tab i { font-style: normal; min-width: 18px; height: 18px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; }
+  .context { margin: 10px 12px 0; padding: 8px 10px; border-radius: 8px; background: var(--green-050); font-size: 13px; display: none; align-items: center; gap: 8px; }
+  .context.on { display: flex; } .context button { margin-left: auto; border: 0; background: none; padding: 0 4px; color: var(--ink-3); }
+  .msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--paper); }
+  .empty { margin: auto; text-align: center; color: var(--ink-3); max-width: 260px; }
+  .m { max-width: 82%; padding: 8px 12px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m.client { align-self: flex-end; background: var(--green); color: #fff; border-bottom-right-radius: 4px; }
+  .m.operator { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .m .meta { display: block; font-size: 11px; opacity: .7; margin-top: 2px; text-align: right; }
+  .m .tag { display: block; font-size: 12px; font-weight: 700; opacity: .85; margin-bottom: 2px; }
+  .m.err { background: #f8e6e1; color: var(--red); border: 1px solid #e9b9ad; }
+  .sys { align-self: center; font-size: 12px; color: var(--ink-3); background: var(--surface-2); padding: 3px 10px; border-radius: 999px; }
+  .compose { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  .compose { align-items: flex-end; }
+  .compose textarea { flex: 1; resize: none; height: 44px; max-height: 132px; overflow-y: hidden; font: inherit; line-height: 22px;
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; scrollbar-width: thin; }
+  .compose textarea.scroll { overflow-y: auto; }
+  .compose button { height: 44px; }
+  .compose textarea:focus { outline: 2px solid var(--green-050); border-color: var(--green-500); }
+  .compose button { background: var(--green); color: #fff; border: 0; border-radius: 10px; padding: 0 14px; font-weight: 700; }
+  #log { height: 180px; overflow: auto; background: #111a13; color: #cfe8cf; border-radius: 8px; padding: 10px; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Свой чат Amina (вариант 2)</h1>
+  <p class="sub">Окно чата наше. Сообщения идут через наш сервер в открытую линию Битрикс24, ответы менеджера приходят обратно сюда.</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Кто на сайте</h2>
+      <div class="who" id="who">Загрузка…</div>
+      <div class="row">
+        <button data-login="ivan">Войти как Иван (ООО «Ромашка-Агро»)</button>
+        <button data-login="olga">Войти как Ольга (ИП Смирнова)</button>
+        <button id="logout">Выйти</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Страница заказа</h2>
+      <div class="order">
+        <b>Заказ № 1042</b> от 14.11.2026 · 1 240,00 BYN · «Подтверждён»
+        <div class="row" style="margin-top:8px"><button id="askOrder">Вопрос по заказу</button></div>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Открывает общий чат с пометкой заказа. В Битриксе номер заказа станет ссылкой на сделку, а вопрос попадёт в ленту сделки.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Журнал</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<button class="launcher" id="launcher" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+  Написать нам <span class="badge" id="badge"></span>
+</button>
+
+<section class="panel" id="panel" aria-label="Чат с Amina">
+  <div class="head">
+    <div class="ava">A</div>
+    <div><b>Amina</b><small id="headSub">отвечаем в рабочее время</small></div>
+    <button class="close" id="close" aria-label="Закрыть">×</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="context" id="context"><span id="contextText"></span><button id="contextOff" aria-label="Убрать">×</button></div>
+  <div class="msgs" id="msgs"></div>
+  <form class="compose" id="compose">
+    <textarea id="text" placeholder="Напишите сообщение…" rows="1"></textarea>
+    <button type="submit">Отправить</button>
+  </form>
+</section>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const log = (...a) => { const t = new Date().toLocaleTimeString('ru-RU'); $('log').textContent += `[${t}] ${a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}\n`; $('log').scrollTop = 1e9; };
+  let me = null, messages = [], thread = null, open = false;
+
+  const bb = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+    .replace(/\[br\]/gi, '\n').replace(/\[b\](.*?)\[\/b\]/gis, '<b>$1</b>').replace(/\[i\](.*?)\[\/i\]/gis, '<i>$1</i>')
+    .replace(/\[url=(https?:[^\]]+)\](.*?)\[\/url\]/gi, '<a href="$1" target="_blank" rel="noopener">$2</a>').replace(/\[\/?[a-z]+[^\]]*\]/gi, '');
+  // Битрикс присылает ответ как «[b]Имя оператора:[/b] [br]текст». Имя выносим в подпись и шапку окна.
+  function splitOperator(text) {
+    const m = String(text).match(/^\s*\[b\]([^\[]{1,80}?):\[\/b\]\s*\[br\]/i);
+    return m ? { name: m[1].trim(), body: text.slice(m[0].length) } : { name: '', body: text };
+  }
+  function updateHead() {
+    const last = [...messages].reverse().find((m) => m.from === 'operator' && splitOperator(m.text).name);
+    $('headSub').textContent = last ? `вам отвечает ${splitOperator(last.text).name}` : 'отвечаем в рабочее время';
+  }
+  const time = (d) => new Date(d).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const statusMark = (m) => m.status === 'sending' ? '…' : m.status === 'error' ? '✗' : '✓';
+
+  function render() {
+    const box = $('msgs');
+    renderTabs();
+    const list = messages.filter((m) => (m.thread || null) === thread);
+    if (!list.length) {
+      box.innerHTML = thread
+        ? `<div class="empty">Вопрос по заказу <b>№ ${thread}</b>: сроки, доставка, документы, состав. Менеджер увидит заказ и ответит здесь.</div>`
+        : '<div class="empty">Задайте вопрос про товар, цену или наличие. Менеджер ответит здесь.</div>';
+      updateHead(); return;
+    }
+    let html = '', shownGuestNote = false;
+    for (const m of list) {
+      if (m.fromGuest && !shownGuestNote) { html += '<div class="sys">Переписка до входа на сайт</div>'; shownGuestNote = true; }
+      if (!m.fromGuest && shownGuestNote === true) { html += '<div class="sys">После входа</div>'; shownGuestNote = 'done'; }
+      if (m.from === 'client') {
+        html += `<div class="m client${m.status === 'error' ? ' err' : ''}">${m.order ? `<span class="tag">Заказ № ${m.order}</span>` : ''}${bb(m.text)}<span class="meta">${time(m.date)} ${statusMark(m)}</span></div>`;
+      } else {
+        const files = (m.files || []).map((f) => `<br><a href="${f.link}" target="_blank" rel="noopener">📎 ${f.name}</a>`).join('');
+        const { name, body } = splitOperator(m.text);
+        html += `<div class="m operator">${name ? `<span class="tag">${bb(name)}</span>` : ''}${bb(body)}${files}<span class="meta">${time(m.date)}</span></div>`;
+      }
+    }
+    box.innerHTML = html;
+    box.scrollTop = box.scrollHeight;
+    updateHead();
+  }
+  function unread(t) { return messages.filter((m) => m.from === 'operator' && !m.read && (t === undefined || (m.thread || null) === t)).length; }
+  function threads() { if (!me || !me.orderThreads) return []; const set = new Set(messages.map((m) => m.thread).filter(Boolean)); if (thread) set.add(thread); return [...set]; }
+  function renderTabs() {
+    const ts = threads();
+    $('tabs').classList.toggle('on', ts.length > 0);
+    const tab = (t, label) => { const n = unread(t); return `<button class="tab${thread === t ? ' active' : ''}" data-thread="${t || ''}">${label}${n && thread !== t ? `<i>${n}</i>` : ''}</button>`; };
+    $('tabs').innerHTML = tab(null, 'Основной чат') + ts.map((t) => tab(t, `Заказ № ${t}`)).join('');
+    $('tabs').querySelectorAll('.tab').forEach((b) => b.onclick = () => { thread = b.dataset.thread || null; render(); markRead(); });
+  }
+  function updateBadge() { const n = unread(); $('badge').textContent = n; $('badge').classList.toggle('on', n > 0 && !open); }
+
+  async function markRead() {
+    if (!open || document.visibilityState !== 'visible') return;
+    const ids = messages.filter((m) => m.from === 'operator' && !m.read && (m.thread || null) === thread).map((m) => m.id);
+    if (!ids.length) return;
+    ids.forEach((id) => { const m = messages.find((x) => x.id === id); if (m) m.read = true; });
+    updateBadge();
+    const r = await fetch('/api/chat/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) }).then((x) => x.json());
+    log('Отмечено прочитанным в Битриксе:', r.read);
+  }
+
+  function setOpen(v) { open = v; $('panel').classList.toggle('open', v); updateBadge(); if (v) { render(); markRead(); $('text').focus(); } }
+  $('launcher').onclick = () => setOpen(!open);
+  $('close').onclick = () => setOpen(false);
+  document.addEventListener('visibilitychange', markRead);
+
+  // Режим одного чата: вопрос по заказу идёт в общий чат с пометкой заказа. Режим веток: отдельная вкладка.
+  let order = null;
+  function setOrder(n) { order = n; $('context').classList.toggle('on', !!n); $('contextText').innerHTML = n ? `Вопрос по заказу <b>№ ${n}</b>` : ''; }
+  $('contextOff').onclick = () => setOrder(null);
+  $('askOrder').onclick = () => { if (me && me.orderThreads) { thread = '1042'; setOpen(true); render(); } else { thread = null; setOrder('1042'); setOpen(true); } };
+
+  $('compose').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('text').value.trim();
+    if (!text) return;
+    $('text').value = '';
+    const r = await fetch('/api/chat/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, order: thread || order }) }).then((x) => x.json());
+    if (r.error) { log('Ошибка отправки:', r.error); alert(r.error); return; }
+    setOrder(null);
+  };
+  $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('compose').requestSubmit(); } });
+  // Поле растёт по тексту до 5 строк, полоса прокрутки появляется только дальше
+  function autosize() {
+    const t = $('text');
+    t.style.height = '44px';
+    const h = Math.min(t.scrollHeight + 2, 132);
+    t.style.height = h + 'px';
+    t.classList.toggle('scroll', t.scrollHeight + 2 > 132);
+  }
+  $('text').addEventListener('input', autosize);
+  $('compose').addEventListener('submit', () => setTimeout(autosize, 0));
+
+  // вход
+  document.querySelectorAll('[data-login]').forEach((b) => b.onclick = async () => {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: b.dataset.login }) }).then((x) => x.json());
+    sessionStorage.setItem('merged', r.merged ? '1' : '');
+    location.reload();
+  });
+  $('logout').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.reload(); };
+
+  function upsert(m) {
+    const i = messages.findIndex((x) => x.id === m.id);
+    if (i >= 0) messages[i] = { ...messages[i], ...m }; else messages.push(m);
+    messages.sort((a, b) => a.date - b.date);
+  }
+
+  (async () => {
+    const r = await fetch('/api/me').then((x) => x.json());
+    me = r;
+    $('who').innerHTML = r.user ? `Вошёл: <b>${r.user.name} ${r.user.lastName}</b>, ${r.user.org}, УНП ${r.user.unp}` : 'Гость, не вошёл';
+    if (!r.installed) $('who').innerHTML += '<br><span class="warn">Приложение в Битрикс24 ещё не установлено</span>';
+    else if (!r.line) $('who').innerHTML += '<br><span class="warn">Канал не подключён к открытой линии</span>';
+    log(`Чат: ${r.chatId}`);
+    if (sessionStorage.getItem('merged')) { log('Гостевая переписка присоединена к клиенту'); sessionStorage.removeItem('merged'); }
+
+    messages = (await fetch('/api/chat/history').then((x) => x.json())).messages;
+    updateBadge(); render();
+
+    const es = new EventSource('/api/chat/stream');
+    es.onopen = () => log('Связь с сервером есть');
+    es.onerror = () => log('Связь с сервером потеряна, переподключаюсь…');
+    es.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.type === 'message') {
+        upsert(d.message);
+        if (d.message.from === 'operator') log(`Ответ менеджера${d.message.thread ? ` (заказ № ${d.message.thread})` : ''}:`, d.message.text.slice(0, 60));
+      }
+      if (d.type === 'status') { upsert({ id: d.id, status: d.status }); if (d.status === 'error') log('Не доставлено в Битрикс'); }
+      updateBadge(); if (open) { render(); markRead(); }
+    };
+  })();
+})();
+</script>
+</body>
+</html>

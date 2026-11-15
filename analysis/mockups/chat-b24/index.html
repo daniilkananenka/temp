@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стенд чата Битрикс24</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #fff; --ink: #1d2a1f; --muted: #6b766d; --line: #dfe4dc;
+    --brand: #2f7d32; --brand-ink: #fff; --warn: #a15c00; --ok: #2f7d32; --bad: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 120px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--brand); }
+  button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  textarea { width: 100%; min-height: 70px; font: 12px/1.4 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  label { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+  .status { font-weight: 600; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); } .status.warn { color: var(--warn); }
+  .who { padding: 10px 12px; border-radius: 8px; background: #eef4ec; margin-bottom: 10px; }
+  .order { border: 1px dashed var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 8px; }
+  #log { height: 320px; overflow: auto; background: #111a13; color: #cfe8cf; border-radius: 8px; padding: 10px; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
+  ol { margin: 0; padding-left: 20px; } ol li { margin: 4px 0; }
+  code { background: #eef0ec; padding: 1px 4px; border-radius: 4px; font-size: 13px; }
+
+  /* Своя кнопка чата в стиле сайта */
+  .our-launcher { position: fixed; right: 20px; bottom: 20px; z-index: 2147483000; display: flex; gap: 8px; align-items: center;
+    background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: 12px 18px; font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+  .our-launcher svg { width: 20px; height: 20px; }
+</style>
+<!-- Переключаемые стили для проверки, насколько виджет поддаётся оформлению -->
+<style id="hide-b24-button" media="not all">
+  .b24-widget-button-wrapper { display: none !important; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
+<style id="theme-b24" media="not all">
+  /* Тема окна чата в стиле демо-сайта Amina (цвета и шрифт из site/src).
+     Классы взяты из вёрстки виджета Битрикс24 и могут поменяться при его обновлении.
+     Цвет шапки Битрикс ставит inline с !important, поэтому перекрываем его фоновым градиентом. */
+  .bx-livechat-wrapper { border-radius: 14px !important; overflow: hidden !important; border: 1px solid #dde2d8 !important;
+    box-shadow: 0 1px 2px rgb(23 32 27 / 6%), 0 18px 48px -16px rgb(23 32 27 / 35%) !important; }
+  .bx-livechat-wrapper, .bx-livechat-wrapper * { font-family: 'Manrope', system-ui, sans-serif !important; }
+  .bx-livechat-box { background: #fff !important; }
+  .bx-livechat-head { background-image: linear-gradient(#1d5c3c, #1d5c3c) !important; }
+  .bx-livechat-user-status { border-color: #1d5c3c !important; }
+  .bx-livechat-user-name { font-weight: 700 !important; letter-spacing: -0.01em; }
+  .bx-livechat-body { background: #f5f6f2 !important; }
+  .bx-livechat-help-title, .bx-livechat-help-subtitle { color: #17201b !important; }
+  .bx-im-message-content { border-radius: 14px !important; box-shadow: none !important; }
+  .bx-im-message-type-self .bx-im-message-content { background: #1d5c3c !important; border-bottom-right-radius: 4px !important; }
+  .bx-im-message-type-self .bx-im-message-content, .bx-im-message-type-self .bx-im-message-content * { color: #fff !important; }
+  .bx-im-message-type-opponent .bx-im-message-content, .bx-im-message-type-other .bx-im-message-content {
+    background: #fff !important; border: 1px solid #dde2d8 !important; border-bottom-left-radius: 4px !important; }
+  .bx-im-message-content-text { font-size: 14.5px !important; line-height: 1.45 !important; color: inherit; }
+  .bx-livechat-textarea { background: #fff !important; border-top: 1px solid #dde2d8 !important; }
+  .bx-im-textarea-input { font-size: 15px !important; color: #17201b !important; }
+  .bx-livechat-copyright { background: #fff !important; border-top: 1px solid #edf0ea !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Стенд онлайн-чата Битрикс24</h1>
+  <p class="sub">Имитация сайта Amina: вход клиента, страница заказа, своя кнопка чата. Справа внизу журнал всего, что делает виджет.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1. Код виджета с портала</h2>
+      <p class="sub" style="margin-bottom:8px">Вставь код из Битрикс24 (CRM → Виджет на сайт → Код для сайта) целиком или только ссылку на <code>loader_….js</code>.</p>
+      <textarea id="loaderInput" placeholder="&lt;script&gt; ... loader_1_xxxx.js ... &lt;/script&gt;"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="saveLoader">Сохранить и перезагрузить</button>
+        <button id="clearLoader">Убрать виджет</button>
+        <span id="loaderStatus" class="status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Кто на сайте</h2>
+      <div class="who" id="who">Загрузка…</div>
+      <div class="row">
+        <button data-login="ivan">Войти как Иван (ООО «Ромашка-Агро»)</button>
+        <button data-login="olga">Войти как Ольга (ИП Смирнова)</button>
+        <button id="logout">Выйти</button>
+      </div>
+      <label><input type="checkbox" id="wipeOnLogout" checked> При выходе стирать данные чата в этом браузере</label>
+      <div class="row"><button id="wipeNow">Стереть данные чата сейчас (как будто очистили браузер)</button></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Страница заказа</h2>
+      <div class="order">
+        <b>Заказ № 1042</b> от 14.11.2026 · 3 позиции · 1 240,00 BYN · статус «Подтверждён»
+        <div class="row" style="margin-top:8px">
+          <button id="askOrder">Вопрос по заказу</button>
+        </div>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Кнопка передаёт номер заказа в чат (<code>setCustomData</code>) и открывает окно.</p>
+    </div>
+
+    <div class="card">
+      <h2>4. Оформление</h2>
+      <label><input type="checkbox" id="optHide"> Скрыть кнопку Битрикса, оставить нашу</label>
+      <label><input type="checkbox" id="optTheme"> Перекрасить окно чата нашим CSS</label>
+      <label><input type="checkbox" id="optOur" checked> Показывать нашу кнопку «Написать нам»</label>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Журнал</h2>
+    <div id="log"></div>
+    <div class="row" style="margin-top:8px"><button id="clearLog">Очистить журнал</button><button id="dumpStorage">Показать, что виджет хранит в браузере</button></div>
+  </div>
+</div>
+
+<button class="our-launcher" id="ourLauncher" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+  Написать нам
+</button>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const logEl = $('log');
+  const ls = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+
+  function log(...parts) {
+    const t = new Date().toLocaleTimeString('ru-RU');
+    const text = parts.map((p) => typeof p === 'string' ? p : JSON.stringify(p, null, 1)).join(' ');
+    logEl.textContent += `[${t}] ${text}\n`;
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  $('clearLog').onclick = () => { logEl.textContent = ''; };
+
+  // ---------- Настройки оформления ----------
+  const toggles = [['optHide', 'hide-b24-button'], ['optTheme', 'theme-b24']];
+  for (const [box, styleId] of toggles) {
+    const saved = ls.get('stand.' + box);
+    if (saved !== null) $(box).checked = saved === '1';
+    const apply = () => { $(styleId).media = $(box).checked ? 'all' : 'not all'; ls.set('stand.' + box, $(box).checked ? '1' : '0'); };
+    $(box).onchange = apply; apply();
+  }
+  {
+    const saved = ls.get('stand.optOur');
+    if (saved !== null) $('optOur').checked = saved === '1';
+    const apply = () => { $('ourLauncher').style.display = $('optOur').checked ? '' : 'none'; ls.set('stand.optOur', $('optOur').checked ? '1' : '0'); };
+    $('optOur').onchange = apply; apply();
+  }
+
+  // ---------- Код виджета ----------
+  const LOADER_RE = /https:\/\/[^'"\s]+?\/crm\/site_button\/loader_[^'"\s]+?\.js/;
+  const loaderUrl = ls.get('stand.loaderUrl');
+  if (loaderUrl) { $('loaderInput').value = loaderUrl; }
+  $('saveLoader').onclick = () => {
+    const m = $('loaderInput').value.match(LOADER_RE);
+    if (!m) { $('loaderStatus').textContent = 'Не нашёл ссылку на loader_….js'; $('loaderStatus').className = 'status bad'; return; }
+    ls.set('stand.loaderUrl', m[0]); location.reload();
+  };
+  $('clearLoader').onclick = () => { ls.del('stand.loaderUrl'); location.reload(); };
+
+  // ---------- Вход ----------
+  let me = null, hash = null;
+  document.querySelectorAll('[data-login]').forEach((b) => {
+    b.onclick = async () => {
+      await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: b.dataset.login }) });
+      log('Вход:', b.dataset.login, '→ перезагрузка страницы');
+      location.reload();
+    };
+  });
+  $('logout').onclick = async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    if ($('wipeOnLogout').checked) wipeChatData();
+    location.reload();
+  };
+  $('wipeNow').onclick = () => { wipeChatData(); location.reload(); };
+
+  // Всё, что виджет мог положить в браузер на нашем домене. Наши настройки стенда (stand.*) не трогаем.
+  const CHAT_KEY_RE = /livechat|bx|b24|bitrix|imopenlines|site_?button/i;
+  function chatStorage() {
+    const found = { localStorage: [], sessionStorage: [], cookies: [] };
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('stand.')) found.localStorage.push(k); } } catch {}
+    try { for (let i = 0; i < sessionStorage.length; i++) found.sessionStorage.push(sessionStorage.key(i)); } catch {}
+    found.cookies = document.cookie.split(';').map((c) => c.trim().split('=')[0]).filter(Boolean);
+    return found;
+  }
+  function wipeChatData() {
+    const f = chatStorage();
+    f.localStorage.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+    f.sessionStorage.forEach((k) => { try { sessionStorage.removeItem(k); } catch {} });
+    f.cookies.filter((c) => c !== 'uid').forEach((c) => { document.cookie = `${c}=; Path=/; Max-Age=0`; });
+    sessionStorage.setItem('stand.wiped', JSON.stringify(f));
+  }
+  $('dumpStorage').onclick = () => {
+    const f = chatStorage();
+    log('Хранилище браузера на этом домене:', f);
+    log('Ключи, похожие на чат:', {
+      localStorage: f.localStorage.filter((k) => CHAT_KEY_RE.test(k)),
+      cookies: f.cookies.filter((k) => CHAT_KEY_RE.test(k)),
+    });
+  };
+
+  // ---------- Виджет ----------
+  let widget = null;
+  let pendingOrder = null;
+
+  function customData(extra) {
+    const grid = [];
+    if (me) {
+      grid.push({ NAME: 'Клиент', VALUE: `${me.name} ${me.lastName}`, DISPLAY: 'LINE' });
+      grid.push({ NAME: 'Организация', VALUE: me.org, DISPLAY: 'LINE' });
+      grid.push({ NAME: 'УНП', VALUE: me.unp, DISPLAY: 'LINE' });
+      grid.push({ NAME: 'Телефон', VALUE: me.phone, DISPLAY: 'LINE' });
+      grid.push({ NAME: 'ID на сайте', VALUE: String(me.id), DISPLAY: 'LINE' });
+    } else {
+      grid.push({ NAME: 'Клиент', VALUE: 'гость, не вошёл', DISPLAY: 'LINE' });
+    }
+    if (extra) grid.push(...extra);
+    grid.push({ NAME: 'Страница', VALUE: location.href, DISPLAY: 'LINE' });
+    return [{ GRID: grid }];
+  }
+
+  window.addEventListener('onBitrixLiveChat', (event) => {
+    widget = event.detail.widget;
+    window.standWidget = widget; // для ручных проверок из консоли
+    log('onBitrixLiveChat: виджет онлайн-чата загрузился');
+
+    if (me) {
+      const data = { hash, name: me.name, lastName: me.lastName, email: me.email };
+      widget.setUserRegisterData(data);
+      log('setUserRegisterData:', data);
+    } else {
+      log('Гость: setUserRegisterData не вызываем');
+    }
+    widget.setCustomData(customData(pendingOrder));
+    log('setCustomData:', customData(pendingOrder));
+
+    try {
+      const T = window.BX.LiveChatWidget.SubscriptionType;
+      widget.subscribe({ type: T.every, callback: (e) => log('событие виджета:', e && e.type, e && e.data ? e.data : '') });
+      log('Подписка на все события виджета включена');
+    } catch (e) {
+      log('Подписаться на события не вышло:', String(e));
+    }
+  });
+
+  function openChat(reason) {
+    if (widget && typeof widget.open === 'function') { widget.open(); log('Открыто через widget.open() —', reason); return; }
+    const btn = document.querySelector('.b24-widget-button-openline_livechat, [data-b24-crm-button-widget="openline_livechat"]');
+    if (btn) { btn.click(); log('Виджет ещё не загружен, открыл кликом по пункту «Онлайн-чат» —', reason); return; }
+    if (window.BX && window.BX.SiteButton && typeof window.BX.SiteButton.show === 'function') {
+      window.BX.SiteButton.show(); log('Открыл меню кнопки через BX.SiteButton.show() —', reason); return;
+    }
+    log('Не нашёл способа открыть чат: виджет не загружен');
+  }
+  $('ourLauncher').onclick = () => openChat('наша кнопка');
+  $('askOrder').onclick = () => {
+    pendingOrder = [{ NAME: 'Вопрос по заказу', VALUE: '№ 1042 от 14.11.2026, 1 240,00 BYN', DISPLAY: 'LINE' }];
+    if (widget) { widget.setCustomData(customData(pendingOrder)); log('setCustomData с номером заказа:', customData(pendingOrder)); }
+    openChat('вопрос по заказу');
+  };
+
+  function injectLoader(url) {
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = url + '?' + (Date.now() / 60000 | 0);
+    s.onload = () => log('Код виджета загружен:', url);
+    s.onerror = () => { log('Не удалось загрузить код виджета:', url); $('loaderStatus').textContent = 'Ошибка загрузки'; $('loaderStatus').className = 'status bad'; };
+    document.head.appendChild(s);
+  }
+
+  // ---------- Старт ----------
+  (async () => {
+    const wiped = sessionStorage.getItem('stand.wiped');
+    if (wiped) { log('Стёрты данные браузера:', JSON.parse(wiped)); sessionStorage.removeItem('stand.wiped'); }
+
+    const r = await fetch('/api/me').then((x) => x.json());
+    me = r.user; hash = r.hash || null;
+    $('who').innerHTML = me
+      ? `Вошёл: <b>${me.name} ${me.lastName}</b>, ${me.org}, УНП ${me.unp}<br><span style="color:var(--muted)">hash для чата: <code>${hash}</code></span>`
+      : 'Гость, не вошёл';
+    log(me ? `Пользователь: ${me.name} ${me.lastName} (id ${me.id})` : 'Пользователь: гость');
+
+    if (loaderUrl) {
+      $('loaderStatus').textContent = 'Виджет подключён'; $('loaderStatus').className = 'status ok';
+      injectLoader(loaderUrl);
+    } else {
+      $('loaderStatus').textContent = 'Код виджета не вставлен'; $('loaderStatus').className = 'status warn';
+      log('Вставь код виджета из Битрикс24 в блок 1');
+    }
+  })();
+})();
+</script>
+</body>
+</html>
