@@ -23,6 +23,7 @@ export function CatalogView({
   description,
   hideTitle = false,
   orderLabel = 'Сначала ходовые',
+  attributes = true,
 }: {
   items: CardItem[]
   title: string
@@ -30,6 +31,8 @@ export function CatalogView({
   hideTitle?: boolean
   /** Подпись порядка по умолчанию: в подборке — порядок, который задал маркетолог */
   orderLabel?: string
+  /** Фильтры и сортировка по признакам товара (форма, материал, объём). В подборке товары разных видов — их нет */
+  attributes?: boolean
 }) {
   const [q, setQ] = useState('')
   const [shape, setShape] = useState('')
@@ -59,10 +62,10 @@ export function CatalogView({
   const shapes = useMemo(() => Array.from(new Set(items.map((i) => i.shape).filter(Boolean))) as string[], [items])
   // Материал показываем, только если в разделе есть и формованные, и литые
   const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
-  const hasVolume = items.some((i) => i.volume)
+  const hasVolume = attributes && items.some((i) => i.volume)
   // Галочка нужна, только если в разделе есть и товары с ценой, и без неё
   // Панель фильтров — только когда есть что выбирать
-  const hasFilters = shapes.length > 1 || materials.length > 1 || hasVolume
+  const hasFilters = attributes && (shapes.length > 1 || materials.length > 1 || hasVolume)
 
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean)
@@ -75,10 +78,12 @@ export function CatalogView({
         const sku = (i.sku ?? '').toLowerCase().replace(/[\s-]/g, '')
         if (!(compact && sku.includes(compact)) && !words.every((w) => norm(i.name).includes(w))) return false
       }
-      if (shape && i.shape !== shape) return false
-      if (material && i.material !== material) return false
-      if (lo != null && (i.volume ?? -1) < lo) return false
-      if (hi != null && (i.volume ?? Infinity) > hi) return false
+      if (attributes) {
+        if (shape && i.shape !== shape) return false
+        if (material && i.material !== material) return false
+        if (lo != null && (i.volume ?? -1) < lo) return false
+        if (hi != null && (i.volume ?? Infinity) > hi) return false
+      }
       return true
     })
     const cmp: Record<Sort, (a: CardItem, b: CardItem) => number> = {
@@ -88,8 +93,8 @@ export function CatalogView({
       volume: (a, b) => (a.volume ?? Infinity) - (b.volume ?? Infinity),
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     }
-    return out.sort(cmp[sort])
-  }, [items, q, shape, material, vmin, vmax, sort])
+    return out.sort(cmp[sort === 'volume' && !hasVolume ? 'popular' : sort])
+  }, [items, q, shape, material, vmin, vmax, sort, attributes, hasVolume])
 
   const active = [shape, material, vmin, vmax].filter(Boolean).length
   const reset = () => {
@@ -139,7 +144,7 @@ export function CatalogView({
         <Select
           size="sm"
           aria-label="Сортировка"
-          value={sort}
+          value={sort === 'volume' && !hasVolume ? 'popular' : sort}
           onChange={(v) => {
             setSort(v as Sort)
             setParam('sort', v === 'popular' ? '' : v)

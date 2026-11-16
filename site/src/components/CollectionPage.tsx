@@ -101,7 +101,7 @@ export function CollectionPage() {
       <div className="wrap coll-items wide-list">
         {items ? (
           items.length ? (
-            <CatalogView items={items} title={c.title} hideTitle orderLabel="Как в подборке" />
+            <CatalogView items={items} title={c.title} hideTitle orderLabel="Как в подборке" attributes={false} />
           ) : (
             <div className="panel empty">
               <h3>В подборке пока нет товаров</h3>
