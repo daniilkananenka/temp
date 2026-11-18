@@ -158,8 +158,8 @@ ul.plain { list-style: none; padding: 0; margin: 6px 0 0; }
  * кнопки-ссылки и иконки получают невидимую рамку вокруг: выглядят так же, а попасть легко.
  */
 @media (pointer: coarse) {
-  .link-btn, .back-link, .chip-btn, .icon-btn-sm, .swatches button, .adm-swatches button, .qty button { position: relative; }
-  .link-btn::before, .back-link::before, .chip-btn::before, .icon-btn-sm::before, .swatches button::before, .adm-swatches button::before { content: ''; position: absolute; inset: -11px -8px; }
+  .link-btn, .back-link, .chip-btn, .icon-btn-sm, .swatches button, .adm-swatches button, .adm-dots button, .qty button { position: relative; }
+  .link-btn::before, .back-link::before, .chip-btn::before, .icon-btn-sm::before, .swatches button::before, .adm-swatches button::before, .adm-dots button::before { content: ''; position: absolute; inset: -11px -8px; }
   .link-btn, .back-link { min-height: 24px; }
   .chip-btn { min-height: 36px; }
   .icon-btn-sm { width: 40px; height: 40px; }

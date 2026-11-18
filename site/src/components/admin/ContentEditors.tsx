@@ -425,7 +425,7 @@ export function ColorsEditor() {
                         {c.products[i.s] && ' · изменено вручную'}
                       </span>
                       {on && (
-                        <span className="adm-swatches" role="group" aria-label={`Цвета: ${i.n}`}>
+                        <span className="adm-dots" role="group" aria-label={`Цвета: ${i.n}`}>
                           {palette.map((x) => (
                             <button key={x.id} type="button" title={x.name} aria-label={x.name} aria-pressed={ids.includes(x.id)} style={{ background: x.hex }} onClick={() => save(i, ids.includes(x.id) ? ids.filter((y) => y !== x.id) : [...ids, x.id])} />
                           ))}
