@@ -66,6 +66,8 @@ const poisonedCMS = {
 
 /** Тексты, которых не должно быть на сайте для Беларуси */
 const FORBIDDEN = [...FOREIGN_NAMES, '₽', '₸', 'RUB', 'KZT', 'Россия', 'Казахстан', 'aminaplast', 'ИНН', 'КПП']
+/** Новости и акции перенесены с amina.by как есть: страна в тексте — это происхождение товара или география клиентов, а не чужая витрина */
+const COUNTRY_OK_IN_NEWS = new Set(['Россия', 'Казахстан'])
 
 /** Кладёт данные в localStorage сайта до загрузки страниц (один раз, а не на каждой навигации) */
 async function seed(page: Page, items: Record<string, string>) {
@@ -89,7 +91,10 @@ async function expectHealthy(page: Page, path: string, errors: string[]) {
   await page.waitForTimeout(600)
   const text = await page.locator('body').innerText()
   expect(text, `${path}: экран ошибки`).not.toMatch(/Application error|client-side exception|Unhandled Runtime Error/)
-  for (const word of FORBIDDEN) expect(text, `${path}: на странице «${word}»`).not.toContain(word)
+  for (const word of FORBIDDEN) {
+    if (path.startsWith('/news/') && COUNTRY_OK_IN_NEWS.has(word)) continue
+    expect(text, `${path}: на странице «${word}»`).not.toContain(word)
+  }
   expect(errors, `${path}: исключения на странице`).toEqual([])
 }
 
