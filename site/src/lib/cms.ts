@@ -9,6 +9,8 @@
  * Модуль общий для сервера и браузера: без каталога внутри, чтобы не тянуть его в бандл.
  */
 
+import { parseColors, parseContacts, parseHome, parsePages, parsePost, parseStock, parseTariff, type ColorSettings, type Contacts, type HomeSettings, type PageKey, type PageText, type Post, type StockOverrides, type Tariff } from './cms-content'
+
 export type Accent = 'berry' | 'blue' | 'green' | 'clay' | 'amber' | 'ink'
 
 /** Цвет подборки: фон карточки, текст на нём и акцент (точка в шапке, кнопка). */
@@ -23,7 +25,8 @@ export const ACCENTS: Record<Accent, { label: string; bg: string; ink: string; d
 export const ACCENT_LIST = Object.keys(ACCENTS) as Accent[]
 
 /** Обложка: фото товара без фона на цветной подложке или своё фото на всю карточку. */
-export type Cover = { kind: 'product'; img: string } | { kind: 'photo'; file: string }
+/** image — готовая картинка сайта (обложки перенесённых с amina.by записей: /img/news/…) */
+export type Cover = { kind: 'product'; img: string } | { kind: 'photo'; file: string } | { kind: 'image'; src: string }
 
 export type Collection = {
   id: string
@@ -46,15 +49,28 @@ export type Collection = {
 }
 
 export type BannerImage = { kind: 'builtin'; id: string } | { kind: 'file'; file: string }
+/** Баннер карусели; from/to — срок показа ГГГГ-ММ-ДД, пусто — без ограничения */
 export type Banner = { id: string; title: string; link: string; img: BannerImage; on: boolean }
 
 /**
  * Сохранённые правки. null — маркетинг этот раздел не трогал, показываем исходный.
- * Исходные баннеры приходят из каталога (props), исходные подборки — DEFAULT_COLLECTIONS.
+ * Исходные баннеры приходят из каталога (props), исходные подборки — DEFAULT_COLLECTIONS,
+ * остальное — из cms-content.ts.
  */
-export type CMS = { v: 1; collections: Collection[] | null; banners: Banner[] | null }
+export type CMS = {
+  v: 1
+  collections: Collection[] | null
+  banners: Banner[] | null
+  home: HomeSettings | null
+  posts: Post[] | null
+  contacts: Contacts | null
+  pages: Partial<Record<PageKey, PageText>> | null
+  tariffs: Tariff[] | null
+  colors: ColorSettings | null
+  stock: StockOverrides | null
+}
 
-export const emptyCMS = (): CMS => ({ v: 1, collections: null, banners: null })
+export const emptyCMS = (): CMS => ({ v: 1, collections: null, banners: null, home: null, posts: null, contacts: null, pages: null, tariffs: null, colors: null, stock: null })
 
 /** На главной: первая подборка крупно и до трёх карточек под ней */
 export const HOME_LIMIT = 4
@@ -229,6 +245,7 @@ function parseCover(v: unknown): Cover | null {
   if (!isObj(v)) return null
   if (v.kind === 'product' && typeof v.img === 'string' && IMG_ID.test(v.img)) return { kind: 'product', img: v.img }
   if (v.kind === 'photo' && typeof v.file === 'string' && IMG_ID.test(v.file)) return { kind: 'photo', file: v.file }
+  if (v.kind === 'image' && typeof v.src === 'string' && /^\/img\/news\/[a-z0-9-]+\.webp$/.test(v.src)) return { kind: 'image', src: v.src }
   return null
 }
 
@@ -274,7 +291,20 @@ export function sanitizeCMS(v: unknown): CMS | null {
     ? uniqBy(uniqBy(v.collections.map(parseCollection).filter((c): c is Collection => c !== null), (c) => c.id), (c) => c.slug).slice(0, 50)
     : null
   const banners = Array.isArray(v.banners) ? uniqBy(v.banners.map(parseBanner).filter((b): b is Banner => b !== null), (b) => b.id).slice(0, 20) : null
-  return { v: 1, collections, banners }
+  const posts = Array.isArray(v.posts) ? uniqBy(uniqBy(v.posts.map(parsePost).filter((p): p is Post => p !== null), (p) => p.id), (p) => p.slug).slice(0, 200) : null
+  const tariffs = Array.isArray(v.tariffs) ? uniqBy(v.tariffs.map(parseTariff).filter((t): t is Tariff => t !== null), (t) => t.id).slice(0, 12) : null
+  return {
+    v: 1,
+    collections,
+    banners,
+    home: parseHome(v.home),
+    posts,
+    contacts: parseContacts(v.contacts),
+    pages: parsePages(v.pages),
+    tariffs,
+    colors: parseColors(v.colors),
+    stock: parseStock(v.stock),
+  }
 }
 
 /** Исходные баннеры из каталога в формате CMS */

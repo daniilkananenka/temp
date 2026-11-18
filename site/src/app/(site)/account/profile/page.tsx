@@ -18,7 +18,9 @@ export default function ProfilePage() {
         onSubmit={(e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
-          updateUser({ name: String(f.get('name')), phone: String(f.get('phone')), position: String(f.get('position')) })
+          const email = String(f.get('email') ?? '').trim().toLowerCase()
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast({ text: 'Проверьте e-mail', key: 'profile' })
+          updateUser({ name: String(f.get('name')), phone: String(f.get('phone')), ...(user.email ? {} : { email }) })
           toast({ text: 'Профиль сохранён', key: 'profile' })
         }}
       >
@@ -32,13 +34,10 @@ export default function ProfilePage() {
             <input className="input" id="p-phone" name="phone" defaultValue={user.phone} />
           </div>
           <div className="field">
-            <label htmlFor="p-pos">Должность</label>
-            <input className="input" id="p-pos" name="position" defaultValue={user.position} />
+            <label htmlFor="p-email">E-mail</label>
+            {user.email ? <input className="input" id="p-email" value={user.email} disabled /> : <input className="input" id="p-email" name="email" type="email" placeholder="Для чеков и уведомлений о заказах" />}
           </div>
-          <div className="field full">
-            <label>E-mail</label>
-            <input className="input" value={user.email} disabled />
-          </div>
+          <p className="tiny dim full">Вход без пароля: код приходит на e-mail или в SMS на этот телефон</p>
         </div>
         <div className="row">
           <button className="btn btn-primary">Сохранить</button>

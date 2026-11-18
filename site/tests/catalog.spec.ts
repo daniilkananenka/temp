@@ -34,6 +34,11 @@ test.describe('раскладка товаров', () => {
     expect(fb.hosting.redirects.length).toBeGreaterThan(0)
     for (const r of fb.hosting.redirects) {
       expect(r.type).toBe(301)
+      // Убранные страницы сайта (например, «Отсрочка платежа») ведут на другие страницы, не в каталог
+      if (!r.source.startsWith('/catalog')) {
+        expect(r.destination.startsWith('/info/') || r.destination.startsWith('/catalog'), r.source).toBe(true)
+        continue
+      }
       expect(r.destination === '/catalog' || slugs.has(r.destination.replace('/catalog/', '')), r.source).toBe(true)
       expect(slugs.has(r.source.replace('/catalog/', '')), `${r.source} перекрывает новый раздел`).toBe(false)
     }

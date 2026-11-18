@@ -1,16 +1,21 @@
 import Link from 'next/link'
 import type { CardItem } from '@/lib/card'
-import { AddToCartButton } from './cart-controls'
-import { Price, ProductImage } from './ui'
+import { fmtQty, packOf, packWord } from '@/lib/pricing'
+import { AddToCartButton, CardPrice } from './cart-controls'
+import { ProductImage } from './ui'
+
+/** Подпись упаковки: «кор. 100 шт» — клиент заказывает коробками */
+export const packLabel = (p: Pick<CardItem, 'step' | 'own' | 'unit'>) => (packOf(p.step) > 1 ? `${packWord(p.own)} ${fmtQty(p.step)} ${p.unit}` : '')
 
 export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean }) {
+  const pack = packLabel(p)
   return (
     <article className="pcard">
       <Link className="thumb" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false}>
         <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
       </Link>
       <div className="body">
-        <span className="sku">{p.sku ?? ' '}</span>
+        <span className="sku">{p.sku ?? ' '}</span>
         <Link href={`/product/${p.slug}`} className="pname" prefetch={false}>
           {p.name}
         </Link>
@@ -22,10 +27,10 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
           </div>
         )}
         <div className="price-row">
-          <Price price={p.price} unit={p.unit} />
-          {p.minOrder > 1 && <span className="moq">кратно {p.minOrder} {p.unit}</span>}
+          <CardPrice price={p.price} unit={p.unit} />
+          {pack && <span className="moq">{pack}</span>}
         </div>
-        <AddToCartButton s={p.slug} qty={p.minOrder} label={p.minOrder > 1 ? `В корзину · ${p.minOrder}` : 'В корзину'} />
+        <AddToCartButton s={p.slug} qty={p.minOrder} label={pack ? `В корзину · 1 ${packWord(p.own)}` : 'В корзину'} />
       </div>
     </article>
   )

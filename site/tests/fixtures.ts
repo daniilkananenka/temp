@@ -13,7 +13,7 @@ const manager = { name: 'Ирина Ковалёва', phone: '+375 29 286-80-60
 export const companyOk = {
   id: 'c-ok', userId: 'u1', country: 'by', kpp: '000', form: 'ООО', name: 'Белый сад', taxId: '191111111', address: 'г. Минск, ул. Тестовая, 1',
   addresses: [{ id: 'a1', label: 'Склад', address: 'г. Минск, ул. Складская, 2' }, { id: 7 }, null],
-  status: 'active', terms: { kind: 'deferral', days: 30, limit: 5000 }, discount: 2, manager, createdAt: now - 20 * DAY,
+  status: 'active', discount: 2, manager, createdAt: now - 20 * DAY,
 }
 
 /** Названия юрлиц, которых на сайте быть не должно ни в каком виде */
@@ -32,10 +32,8 @@ const garbageCompanies: unknown[] = [
   [],
   {},
   { id: 'c-empty' },
-  { ...companyOk, id: 'c-bad-terms', name: 'Плохие условия', terms: { kind: 'deferral', days: '30', limit: null } },
   { ...companyOk, id: 'c-bad-status', name: 'Плохой статус', status: 'deleted' },
   { ...companyOk, id: 'c-bad-name', name: 12345 },
-  { ...companyOk, id: 'c-no-terms', terms: undefined },
   { ...companyOk, id: 'c-country-null', name: 'Страна null', country: null },
   // Дубликат id — должен остаться только первый
   { ...companyOk, name: 'Дубликат' },

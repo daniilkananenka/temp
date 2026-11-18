@@ -43,10 +43,6 @@
 [data-lifted] .adm-grip { color: var(--green); background: var(--green-050); }
 .adm-items.is-sorting { overflow: visible; }
 .is-sorting .adm-row:hover { border-color: var(--line); }
-.icon-btn-sm { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink-2); flex: none; }
-.icon-btn-sm:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
-.icon-btn-sm.danger:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
-.icon-btn-sm:disabled { opacity: 0.35; cursor: default; }
 
 /* Список подборок */
 .adm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -176,3 +172,41 @@
   .adm-savebar .btn { flex: 1; }
   .adm-banner-actions { flex-direction: row; align-items: center; grid-column: 2 / -1; justify-content: space-between; }
 }
+
+/* Разделы CMS после созвона 16.11 */
+.adm-side-group { display: block; margin: 16px 12px 4px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); font-family: var(--font-mono); }
+.adm-narrow { max-width: 860px; }
+.adm-sub { padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); }
+.adm-sub .row { flex-wrap: nowrap; }
+.adm-sub .row .input { flex: 1; min-width: 0; }
+.adm-form .row > .input { flex: 1; min-width: 0; }
+.adm-tabs { margin-bottom: 16px; max-width: 520px; }
+.adm-sections li, .adm-tariffs li { grid-template-columns: 28px minmax(0, 1fr) auto; }
+.adm-tariffs li.off { opacity: 0.7; }
+.adm-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.adm-chips { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.adm-color { flex-wrap: nowrap; }
+.adm-color input[type='color'] { width: 42px; height: 38px; padding: 2px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); flex: none; }
+.adm-color.off { opacity: 0.6; }
+.adm-cover-field { display: flex; gap: 14px; align-items: flex-start; }
+.adm-cover-now { width: 96px; height: 96px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; flex: none; color: var(--ink-3); }
+.adm-cover-now img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.adm-stock { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.adm-stock li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+.adm-stock li:first-child { border-top: 0; }
+.adm-swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.adm-swatches button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line-2); cursor: pointer; opacity: .25; transition: opacity .12s, box-shadow .12s; }
+.adm-swatches button[aria-pressed='true'] { opacity: 1; box-shadow: 0 0 0 2px var(--green); }
+.adm-stock img, .adm-stock-ph { width: 44px; height: 44px; object-fit: contain; border-radius: 8px; background: #fff; }
+.adm-row.adm-row-nogrip { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* Редактор Markdown */
+.md-field { display: flex; flex-direction: column; gap: 8px; }
+.md-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.md-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.md-tools button { min-width: 34px; height: 32px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+.md-tools button:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+.md-tools button:disabled { opacity: .4; cursor: default; }
+.md-tools button.i { font-style: italic; font-family: Georgia, serif; }
+.md-input { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.55; min-height: 240px; resize: vertical; }
+.md-preview { min-height: 240px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: var(--r); background: var(--surface); max-width: none; }

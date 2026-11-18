@@ -3,12 +3,12 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import React, { Suspense, useState } from 'react'
-import { date, Empty, LimitBar, money, PayBadge } from '@/components/account/bits'
+import { date, Empty, money, PayBadge } from '@/components/account/bits'
 import { toast } from '@/components/Toaster'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { payOverdue } from '@/lib/client/db'
-import { companyTitle, DAY, overdueOrdersOf, paidOf, remainingOf, termsLabel } from '@/lib/model'
+import { simulatePayment } from '@/lib/client/db'
+import { companyTitle, DAY, overdueOrdersOf, paidOf, remainingOf } from '@/lib/model'
 import { SITE } from '@/lib/site'
 
 export default function Page() {
@@ -24,12 +24,11 @@ function Finance() {
   const { companies, orders, finance, now } = useAccount()
   const [sel, setSel] = useState(params.get('company') ?? '')
   const c = companies.find((x) => x.id === sel) ?? companies[0]
-  if (!c) return <Empty icon="wallet" title="Нет юрлиц" text="Добавьте юрлицо, чтобы видеть счета и оплаты" action={<Link className="btn btn-primary" href="/account/companies/new">Добавить юрлицо</Link>} />
+  if (!c) return <Empty icon="wallet" title="Нет организаций" text="Взаиморасчёты ведутся по организациям и ИП. Частное лицо оплачивает каждый заказ сразу" action={<Link className="btn btn-primary" href="/account/companies/new">Добавить организацию или ИП</Link>} />
   const f = finance.get(c.id)!
   const inv = orders.filter((o) => o.companyId === c.id && o.invoice && o.status !== 'cancelled').sort((a, b) => b.invoice!.issuedAt - a.invoice!.issuedAt)
   const payments = inv.flatMap((o) => o.payments.map((p) => ({ ...p, o }))).sort((a, b) => b.at - a.at)
   const overdue = overdueOrdersOf(c.id, orders, now).sort((a, b) => a.invoice!.dueAt! - b.invoice!.dueAt!)
-  const waiting = orders.filter((o) => o.companyId === c.id && o.next?.step === 'approve')
   const payText = `Получатель: ${SITE.legalEntity}\n${SITE.bank}\nНазначение: оплата по счетам ${overdue.map((o) => o.invoice!.number).join(', ')} за тару, сумма ${money(f.overdue)}`
 
   return (
@@ -37,7 +36,7 @@ function Finance() {
       <div className="dash-head">
         <div>
           <h1 className="page-title">Взаиморасчёты</h1>
-          <p className="muted small">Счета, оплаты и долг по каждому юрлицу. Данные приходят из учётной системы Amina</p>
+          <p className="muted small">Счета и оплаты по каждой организации. Данные приходят из учётной системы Amina</p>
         </div>
         <Link className="btn btn-ghost" href={`/account/doc?kind=act&company=${c.id}`} target="_blank">
           <Icon name="print" size={15} /> Акт сверки
@@ -57,24 +56,21 @@ function Finance() {
 
       <div className="kpis">
         <div className="kpi">
-          <span>Условия</span>
-          <b>{c.status === 'checking' ? 'Проверка' : termsLabel(c.terms)}</b>
-          {c.terms.kind === 'deferral' && <span>лимит {money(c.terms.limit)}</span>}
+          <span>К оплате</span>
+          <b className="mono">{money(f.toPay + f.debt)}</b>
+          <span>по выставленным счетам</span>
         </div>
+        {f.overdue > 0 && (
+          <div className="kpi kpi-bad">
+            <span>Просрочено</span>
+            <b className="mono">{money(f.overdue)}</b>
+            <span>до {f.overdueDays} дн.</span>
+          </div>
+        )}
         <div className="kpi">
-          <span>Долг</span>
-          <b className="mono">{money(f.debt)}</b>
-          <span>за отгруженное</span>
-        </div>
-        <div className={`kpi ${f.overdue > 0 ? 'kpi-bad' : ''}`}>
-          <span>Просрочено</span>
-          <b className="mono">{money(f.overdue)}</b>
-          <span>{f.overdue > 0 ? `до ${f.overdueDays} дн.` : 'просрочек нет'}</span>
-        </div>
-        <div className="kpi">
-          <span>{c.terms.kind === 'deferral' ? 'Доступно для заказов' : 'К оплате по счетам'}</span>
-          <b className="mono">{money(c.terms.kind === 'deferral' ? f.available : f.toPay)}</b>
-          <span>{f.nextDue ? `ближайший срок ${date(f.nextDue.at)}` : 'сроков нет'}</span>
+          <span>Ближайший срок оплаты</span>
+          <b className="mono">{f.nextDue ? date(f.nextDue.at) : '—'}</b>
+          <span>{f.nextDue ? money(f.nextDue.amount) : 'сроков нет'}</span>
         </div>
       </div>
       {overdue.length > 0 && (
@@ -102,18 +98,6 @@ function Finance() {
               </li>
             ))}
           </ul>
-          {waiting.length > 0 && (
-            <p className="small">
-              Ждут согласования до погашения: {waiting.map((o, i) => (
-                <React.Fragment key={o.id}>
-                  {i > 0 && ', '}
-                  <Link className="link mono" href={`/account/order?id=${o.id}`}>
-                    {o.number}
-                  </Link>
-                </React.Fragment>
-              ))}
-            </p>
-          )}
           <div className="row">
             <button
               type="button"
@@ -132,8 +116,8 @@ function Finance() {
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => {
-                payOverdue(c.id)
-                toast({ text: waiting.length ? 'Просрочка погашена. Заказы ушли руководителю на согласование' : 'Просрочка погашена', key: 'overdue' })
+                for (const o of overdue) simulatePayment(o.id)
+                toast({ text: 'Просрочка погашена', key: 'overdue' })
               }}
             >
               Провести оплату просрочки {money(f.overdue)}
@@ -141,15 +125,6 @@ function Finance() {
             <span className="tiny dim">Демо: в жизни оплату отмечает бухгалтерия по выписке банка, и статус меняется сам</span>
           </div>
         </section>
-      )}
-
-      {c.terms.kind === 'deferral' && (
-        <div className="panel">
-          <LimitBar fin={f} />
-          <p className="tiny dim" style={{ marginTop: 10 }}>
-            Лимит занимают неоплаченные отгрузки и подтверждённые заказы с отсрочкой. Заказ больше доступного остатка принимается и уходит на согласование руководителю отдела продаж. При просрочке заказ тоже принимается, но согласуют его только после погашения просрочки
-          </p>
-        </div>
       )}
 
       <div className="panel">

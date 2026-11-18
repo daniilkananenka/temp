@@ -1,4 +1,3 @@
-import type { Product } from '@/lib/catalog'
 import { formatMoney, unitPrice } from '@/lib/pricing'
 import { KindIcon } from './Icon'
 
@@ -87,6 +86,3 @@ export function ProductImage({
     />
   )
 }
-
-export const stockChip = (p: Pick<Product, 'stock'>) =>
-  p.stock === 'in' ? <span className="chip chip-green">В наличии</span> : <span className="chip chip-amber">Под заказ</span>

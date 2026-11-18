@@ -5,7 +5,7 @@ import { Suspense } from 'react'
 import { date, money } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { companyTitle, type Company } from '@/lib/model'
+import { buyerTitle, companyTitle, type Company } from '@/lib/model'
 import { fmtQty, roundMoney } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
@@ -60,7 +60,7 @@ function Doc() {
   if (kind === 'invoice') {
     const o = orders.find((x) => x.id === p.get('id'))
     const c = o && companies.find((x) => x.id === o.companyId)
-    if (!o || !o.invoice || !c) return <p className="muted">Счёт не найден</p>
+    if (!o || !o.invoice || (!c && !o.person)) return <p className="muted">Счёт не найден</p>
     const r = SITE
     return (
       <div className="doc">
@@ -70,7 +70,7 @@ function Doc() {
             <b>Поставщик:</b> {r.legalEntity}, {r.legalDetails}. {r.bank}
           </p>
           <p className="small">
-            <b>Покупатель:</b> <Requisites c={c} />
+            <b>Покупатель:</b> {c ? <Requisites c={c} /> : `${buyerTitle(o)}, тел. ${o.person?.phone}`}
           </p>
           <h1>
             Счёт на оплату № {o.invoice.number} от {date(o.invoice.issuedAt)}
@@ -78,7 +78,7 @@ function Doc() {
           <p className="small">
             Основание: заказ {o.number}
             {o.po ? `, заявка покупателя № ${o.po}` : ''}
-            {c.contract ? `, договор ${c.contract}` : ''}
+            {c?.contract ? `, договор ${c.contract}` : ''}
           </p>
           <div className="doc-scroll">
               <table className="doc-table">
@@ -94,10 +94,11 @@ function Doc() {
               </thead>
               <tbody>
                 {o.lines.map((l, i) => (
-                  <tr key={l.s}>
+                  <tr key={`${l.s}-${i}`}>
                     <td>{i + 1}</td>
                     <td>
-                      {l.name}
+                      {/* Наименование для печати — по сертификату, без цвета: цвета одной модели в счёте одна позиция */}
+                      {l.print ?? l.name}
                       {l.sku ? ` (${l.sku})` : ''}
                     </td>
                     <td className="num">{fmtQty(l.qty)}</td>
@@ -113,13 +114,6 @@ function Doc() {
                     <td className="num">−{amount(o.discount)}</td>
                   </tr>
                 )}
-                {o.delivery.cost > 0 && (
-                  <tr>
-                    <td />
-                    <td colSpan={4}>Доставка: {o.delivery.title}</td>
-                    <td className="num">{amount(o.delivery.cost)}</td>
-                  </tr>
-                )}
               </tbody>
               <tfoot>
                 <tr>
@@ -132,6 +126,8 @@ function Doc() {
             </table>
           </div>
           <p className="small">
+            Счёт сформирован автоматически по заказу на сайте. Доставка в счёт не входит{o.delivery.cost ? ': оплачивается перевозчику при получении' : ''}.{' '}
+            {o.payMethod === 'erip' ? `Оплата через ЕРИП: «E-POS — оплата товаров и услуг», номер счёта ${o.invoice.number}. ` : ''}
             {o.payment === 'deferral'
               ? `Оплата в течение ${o.deferralDays} календарных дней с даты отгрузки${o.invoice.dueAt ? `, до ${date(o.invoice.dueAt)}` : ''}.`
               : `Счёт действителен до ${o.invoice.dueAt ? date(o.invoice.dueAt) : '—'}. Отгрузка после поступления оплаты.`}
@@ -147,7 +143,7 @@ function Doc() {
 
   if (kind === 'act') {
     const c = companies.find((x) => x.id === p.get('company'))
-    if (!c) return <p className="muted">Юрлицо не найдено</p>
+    if (!c) return <p className="muted">Организация не найдена</p>
     const r = SITE
     const rows = orders
       .filter((o) => o.companyId === c.id && o.status !== 'cancelled')

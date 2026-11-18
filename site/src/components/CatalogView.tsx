@@ -5,12 +5,22 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import type { CardItem } from '@/lib/card'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
+import { ProductRows } from './ProductRows'
 import { RequestForm } from './RequestForm'
 import { Select } from './Select'
 
 const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
 type Sort = 'popular' | 'price' | '-price' | 'volume' | 'name'
+type View = 'cards' | 'list'
+const VIEW_KEY = 'amina-catalog-view'
+const readView = (): View => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[\s,.()«»"-]+/g, ' ').trim()
 
 /**
@@ -39,16 +49,28 @@ export function CatalogView({
   const [material, setMaterial] = useState('')
   const [vmin, setVmin] = useState('')
   const [vmax, setVmax] = useState('')
-  const [sort, setSort] = useState<Sort>('popular')
+  const hasVolume = attributes && items.some((i) => i.volume)
+  // По умолчанию — по объёму, от мелких к крупным: так клиент сразу находит свой размер (просьба Павла 16.11).
+  // В подборке и в разделах без объёма — порядок маркетолога или ходовые
+  const defaultSortKey: Sort = hasVolume ? 'volume' : 'popular'
+  const [sort, setSort] = useState<Sort>(defaultSortKey)
   const [limit, setLimit] = useState(PAGE)
   const [open, setOpen] = useState(false)
+  const [view, setViewState] = useState<View>('cards')
+  useEffect(() => setViewState(readView()), [])
+  const setView = (v: View) => {
+    setViewState(v)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {}
+  }
 
   // Параметры из адреса: поиск из шапки, ссылки с фильтрами, кнопка «назад»
   const onQuery = (p: URLSearchParams) => {
     setQ(p.get('q') ?? '')
     setShape(p.get('shape') ?? '')
     setMaterial(p.get('material') ?? '')
-    setSort((p.get('sort') as Sort) || 'popular')
+    setSort((p.get('sort') as Sort) || defaultSortKey)
     setLimit(PAGE)
   }
 
@@ -62,7 +84,6 @@ export function CatalogView({
   const shapes = useMemo(() => Array.from(new Set(items.map((i) => i.shape).filter(Boolean))) as string[], [items])
   // Материал показываем, только если в разделе есть и формованные, и литые
   const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
-  const hasVolume = attributes && items.some((i) => i.volume)
   // Галочка нужна, только если в разделе есть и товары с ценой, и без неё
   // Панель фильтров — только когда есть что выбирать
   const hasFilters = attributes && (shapes.length > 1 || materials.length > 1 || hasVolume)
@@ -147,16 +168,26 @@ export function CatalogView({
           value={sort === 'volume' && !hasVolume ? 'popular' : sort}
           onChange={(v) => {
             setSort(v as Sort)
-            setParam('sort', v === 'popular' ? '' : v)
+            setParam('sort', v === defaultSortKey ? '' : v)
           }}
           options={[
+            ...(hasVolume ? [{ value: 'volume', label: 'По объёму' }] : []),
             { value: 'popular', label: orderLabel },
             { value: 'price', label: 'Сначала дешевле' },
             { value: '-price', label: 'Сначала дороже' },
-            ...(hasVolume ? [{ value: 'volume', label: 'По объёму' }] : []),
             { value: 'name', label: 'По названию' },
           ]}
         />
+        <div className="seg seg-sm view-toggle" role="group" aria-label="Вид каталога">
+          <button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')} title="Карточками">
+            <Icon name="grid" size={15} />
+            <span className="hide-sm">Карточки</span>
+          </button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} title="Списком">
+            <Icon name="list" size={15} />
+            <span className="hide-sm">Список</span>
+          </button>
+        </div>
       </div>
 
       {hasFilters && (
@@ -203,11 +234,15 @@ export function CatalogView({
       )}
 
       {list.length ? (
-        <div className="grid cols-3 pgrid">
-          {list.slice(0, limit).map((p, i) => (
-            <ProductCard key={p.slug} p={p} eager={i < 2} />
-          ))}
-        </div>
+        view === 'list' ? (
+          <ProductRows items={list.slice(0, limit)} />
+        ) : (
+          <div className="grid cols-3 pgrid">
+            {list.slice(0, limit).map((p, i) => (
+              <ProductCard key={p.slug} p={p} eager={i < 2} />
+            ))}
+          </div>
+        )
       ) : (
         <div className="panel empty">
           <h3>Ничего не нашлось</h3>

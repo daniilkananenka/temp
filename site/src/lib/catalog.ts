@@ -46,7 +46,11 @@ export type Product = {
   minOrder: number
   step: number
   palletQty: number | null
+  /** Своё производство (литые и формованные изделия): по умолчанию «в наличии», сопутствующее — «под заказ» */
+  own: boolean
   stock: 'in' | 'order'
+  /** Выпускается в цвете (свойство товара; в рабочей версии — из ERP, здесь — правило ниже + отметка в CMS) */
+  colored: boolean
   specs: [string, string][]
   description: string
   tech: Tech
@@ -76,6 +80,14 @@ export type IndexItem = {
   r: number
   /** Подраздел каталога — для разделов в выдаче поиска */
   g: string
+  /** Своё производство */
+  o?: 1
+  /** Наличие по правилу каталога (CMS может переопределить) */
+  sk: 'in' | 'order'
+  /** Штук на паллете */
+  pq?: number
+  /** Выпускается в цвете */
+  cl?: 1
 }
 
 type Raw = {
@@ -104,7 +116,17 @@ type Raw = {
 const data = raw as unknown as Raw
 
 export const categories = [...data.categories].sort((a, b) => a.sort - b.sort)
-export const products = data.products
+/**
+ * Наличие по правилу клиента (созвон 16.11): своё производство — всегда «в наличии» (отгрузим со склада
+ * или сделаем за несколько дней), сопутствующие товары — «под заказ». Остатки не показываем.
+ * Отдельные товары маркетинг может пометить вручную в CMS («Наличие»).
+ */
+/** Литые и мягкие горшки своего производства выпускаются в цвете — исходная отметка товара, CMS правит её по каждому товару */
+const COLORED_KINDS = new Set(['gorshki-litye', 'gorshki-myagkie'])
+export const products: Product[] = data.products.map((p) => {
+  const own = !!p.material
+  return { ...p, own, stock: own ? 'in' : 'order', colored: own && COLORED_KINDS.has(p.kind) }
+})
 /** Полное дерево каталога Amina, включая разделы без товаров в демо (для проверки) */
 export const aminaTree = data.aminaTree
 export const productsOfKind = (kind: string) => products.filter((p) => p.kind === kind)
@@ -147,6 +169,16 @@ export const cardChips = (p: Product): [string, string][] =>
     return v ? [[label, fmt(v.replace('.', ','))] as [string, string]] : []
   }).slice(0, 2)
 
+/** Размеры для строки списка: сторона или диаметр, высота */
+const cardSpecs = (p: Product) => {
+  const v = (label: string) => p.specs.find(([l]) => l === label)?.[1]?.replace('.', ',')
+  const side = v('Длина, см') ?? v('Ширина, см')
+  const d = v('Диаметр, см')
+  const h = v('Высота, см')
+  const size = [side ? `${side}×${side}` : d ? `⌀ ${d}` : null, h ? `h ${h}` : null].filter(Boolean).join(' · ')
+  return size ? `${size} см` : ''
+}
+
 const sorted = [...products].sort(defaultSort)
 const rank = new Map(sorted.map((p, i) => [p.slug, i]))
 export const toCard = (p: Product): CardItem => ({
@@ -158,6 +190,11 @@ export const toCard = (p: Product): CardItem => ({
   price: p.price,
   unit: p.unit,
   minOrder: p.minOrder,
+  step: p.step,
+  own: p.own,
+  stock: p.stock,
+  group: p.cat,
+  specs: cardSpecs(p),
   chips: cardChips(p).map(([, v]) => v),
   volume: p.tech.volume,
   shape: p.tech.shape,
@@ -181,6 +218,10 @@ export const toIndex = (p: Product): IndexItem => ({
   mt: p.material,
   r: rank.get(p.slug) ?? 999,
   g: p.cat,
+  ...(p.own ? { o: 1 as const } : {}),
+  sk: p.stock,
+  ...(p.palletQty ? { pq: p.palletQty } : {}),
+  ...(p.colored ? { cl: 1 as const } : {}),
 })
 
 export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

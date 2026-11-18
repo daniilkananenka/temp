@@ -1,0 +1,80 @@
+'use client'
+
+import { SITE } from '../site'
+
+/**
+ * Карта и расстояния для доставки (демо): адреса — Nominatim (OpenStreetMap), расстояние по дорогам — OSRM.
+ * Обе службы бесплатные и без ключа, но с ограничениями: не чаще раза в секунду, без подсказок при вводе.
+ * В рабочей версии — Яндекс.Карты (геокодер, подсказки, маршрутизация) с ключом.
+ */
+export type Point = { lat: number; lon: number }
+
+const GEO = 'https://nominatim.openstreetmap.org'
+const ROUTE = 'https://router.project-osrm.org/route/v1/driving'
+
+type Hit = { lat: string; lon: string; boundingbox: [string, string, string, string] }
+const search = async (params: string) => ((await (await fetch(`${GEO}/search?format=jsonv2&limit=1&accept-language=ru&${params}`)).json()) as Hit[])[0]
+
+/**
+ * «Гродно, Советская 12»: общий поиск путает город с областью и уводит в другой город, поэтому
+ * сначала находим город, затем улицу и дом — только в его границах. Без города — обычный поиск по Беларуси.
+ */
+export async function geocode(text: string): Promise<Point | null> {
+  const parts = text.split(',').map((x) => x.trim()).filter(Boolean)
+  const city = parts[0]?.replace(/^(г\.|город)\s*/i, '')
+  let hit: Hit | undefined
+  if (parts.length >= 2 && city && !/\d/.test(city)) {
+    const c = await search(`countrycodes=by&featureType=city&q=${encodeURIComponent(city)}`)
+    if (c) {
+      const [s, n, w, e] = c.boundingbox
+      hit = (await search(`bounded=1&viewbox=${w},${n},${e},${s}&q=${encodeURIComponent(parts.slice(1).join(' '))}`)) ?? c
+    }
+  }
+  hit ??= await search(`countrycodes=by&q=${encodeURIComponent(text)}`)
+  return hit ? { lat: Number(hit.lat), lon: Number(hit.lon) } : null
+}
+
+type Addr = { city?: string; town?: string; village?: string; hamlet?: string; suburb?: string; county?: string; state?: string; road?: string; pedestrian?: string; footway?: string; house_number?: string }
+
+/** Сельсовет, район, номер трассы («H23168», «М1») — не адрес, такое не подставляем */
+const notPlace = (v?: string) => !v || /(сельсовет|сельский совет|совет|район|область)/i.test(v)
+const notStreet = (v?: string) => !v || /^[A-ZА-ЯНМРE]-?\d+/.test(v.trim())
+
+/** Адрес по точке: «г. Гродно, улица Советская, 12». null — в точке нет населённого пункта и улицы */
+export async function reverse(p: Point): Promise<string | null> {
+  const j = (await (await fetch(`${GEO}/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lon}&zoom=18&addressdetails=1&accept-language=ru`)).json()) as { address?: Addr }
+  const a = j.address ?? {}
+  const town = [a.city, a.town].find((x) => !notPlace(x))
+  const village = [a.village, a.hamlet, a.suburb].find((x) => !notPlace(x))
+  const place = town ? `г. ${town}` : village ? `${a.county && !/совет/i.test(a.county) ? `${a.county}, ` : ''}${village}` : ''
+  const street = [a.road, a.pedestrian, a.footway].find((x) => !notStreet(x))
+  if (!place) return null
+  return street ? `${place}, ${street}${a.house_number ? `, ${a.house_number}` : ''}` : a.house_number ? `${place}, ${a.house_number}` : place
+}
+
+const WAREHOUSE: Point = { lat: SITE.warehouses[0].lat, lon: SITE.warehouses[0].lon }
+
+/** По прямой, км — запасной вариант, если маршрутизатор недоступен (×1,3 — поправка на дороги) */
+function straightKm(a: Point, b: Point) {
+  const r = Math.PI / 180
+  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.3
+}
+
+const cache = new Map<string, number>()
+/** Расстояние по дорогам от склада в Гродно, км (округлено) */
+export async function kmFromWarehouse(p: Point): Promise<number> {
+  const key = `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`
+  const hit = cache.get(key)
+  if (hit != null) return hit
+  let km: number
+  try {
+    const j = (await (await fetch(`${ROUTE}/${WAREHOUSE.lon},${WAREHOUSE.lat};${p.lon},${p.lat}?overview=false`)).json()) as { routes?: { distance: number }[] }
+    km = j.routes?.[0] ? j.routes[0].distance / 1000 : straightKm(WAREHOUSE, p)
+  } catch {
+    km = straightKm(WAREHOUSE, p)
+  }
+  km = Math.max(1, Math.round(km))
+  cache.set(key, km)
+  return km
+}

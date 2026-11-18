@@ -1,11 +1,9 @@
 import Link from 'next/link'
 import { childrenOf, productsIn, topCategories } from '@/lib/catalog'
 import { CatalogMenu, type MenuSection } from './CatalogMenu'
-import { contactHref, SITE } from '@/lib/site'
 import { AccountLink, CartLink, SearchBox } from './header-client'
 import { Icon, LogoMark } from './Icon'
-
-const phone = SITE.phones[0]
+import { HeaderPhone, MobileQuick } from './site/ContactBits'
 
 const sections: MenuSection[] = topCategories.map((t) => ({
   slug: t.slug,
@@ -25,6 +23,7 @@ export function Header() {
             <span>тара для рассады</span>
           </span>
         </Link>
+        <MobileQuick />
         <div className="search-slot">
           <SearchBox />
         </div>
@@ -41,23 +40,24 @@ export function Header() {
         <div className="wrap">
           <div className="nav-links">
             <CatalogMenu sections={sections} />
+            <Link className="nav-cat" href="/news" prefetch={false}>
+              Акции и новости
+            </Link>
             <Link className="nav-cat" href="/calculator" prefetch={false}>
               Калькулятор
             </Link>
             <Link className="nav-cat" href="/info/delivery" prefetch={false}>
-              Доставка и оплата
+              Доставка
             </Link>
-            <Link className="nav-cat" href="/info/b2b" prefetch={false}>
-              Отсрочка платежа
+            <Link className="nav-cat" href="/info/payment" prefetch={false}>
+              Оплата
             </Link>
-            <Link className="nav-cat" href="/info/custom" prefetch={false}>
-              Изготовление на заказ
+            <Link className="nav-cat" href="/contacts" prefetch={false}>
+              Контакты
             </Link>
           </div>
           <div className="nav-side">
-            <a className="nav-phone hide-sm" href={contactHref(phone)}>
-              {phone.display}
-            </a>
+            <HeaderPhone />
           </div>
         </div>
       </nav>

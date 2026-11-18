@@ -63,7 +63,7 @@ export function QuickAdd({ compact = false }: { compact?: boolean }) {
                     {fmtQty(r.qty)} {r.it.u}
                     {r.adjusted && <span className="tiny dim"> (было {fmtQty(r.orig)})</span>}
                   </span>
-                  <span className="mono">{formatMoney(unitPrice(r.it.p, r.qty) * r.qty)}</span>
+                  <span className="mono">{formatMoney(unitPrice(r.it.p, r.qty, r.it.st) * r.qty)}</span>
                 </>
               ) : (
                 <span className="qo-name">

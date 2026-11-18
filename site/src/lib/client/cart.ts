@@ -3,30 +3,42 @@
 import { normalizeQty } from '../pricing'
 import { createStore } from './store'
 
-export type CartLine = { s: string; q: number }
+/** Строка корзины: товар, количество в единицах и цвет (только у цветного варианта горшка) */
+export type CartLine = { s: string; q: number; c?: string }
+
+const COLOR = /^[a-z0-9-]{1,24}$/
 
 export const cartStore = createStore<CartLine[]>('amina-cart', () => [], (v) =>
-  Array.isArray(v) ? v.filter((l): l is CartLine => !!l && typeof l === 'object' && typeof l.s === 'string' && l.s !== '' && Number.isFinite(l.q) && l.q > 0 && l.q < 1e7) : null,
+  Array.isArray(v)
+    ? v
+        .filter((l): l is CartLine => !!l && typeof l === 'object' && typeof l.s === 'string' && l.s !== '' && Number.isFinite(l.q) && l.q > 0 && l.q < 1e7)
+        .map((l) => (typeof l.c === 'string' && COLOR.test(l.c) ? { s: l.s, q: l.q, c: l.c } : { s: l.s, q: l.q }))
+    : null,
 )
 
 export const useCart = () => cartStore.use()
 export const useCartCount = () => cartStore.use((c) => c.length)
 
-/** Добавить позиции (повторное добавление увеличивает количество). */
+const same = (a: CartLine, s: string, c?: string) => a.s === s && (a.c ?? '') === (c ?? '')
+/** Ключ строки для списков: товар и цвет */
+export const lineKey = (l: Pick<CartLine, 's' | 'c'>) => (l.c ? `${l.s}:${l.c}` : l.s)
+
+/** Добавить позиции (повторное добавление того же товара в том же цвете увеличивает количество). */
 export function addToCart(lines: CartLine[]) {
   cartStore.set((prev) => {
     const next = [...prev]
     for (const l of lines) {
-      const i = next.findIndex((x) => x.s === l.s)
-      if (i >= 0) next[i] = { s: l.s, q: next[i].q + l.q }
-      else next.push(l)
+      const c = l.c || undefined
+      const i = next.findIndex((x) => same(x, l.s, c))
+      if (i >= 0) next[i] = { ...next[i], q: next[i].q + l.q }
+      else next.push(c ? { s: l.s, q: l.q, c } : { s: l.s, q: l.q })
     }
     return next
   })
 }
 
-export function setQty(s: string, q: number) {
-  cartStore.set((prev) => (q <= 0 ? prev.filter((x) => x.s !== s) : prev.map((x) => (x.s === s ? { s, q } : x))))
+export function setQty(s: string, q: number, c?: string) {
+  cartStore.set((prev) => (q <= 0 ? prev.filter((x) => !same(x, s, c)) : prev.map((x) => (same(x, s, c) ? { ...x, q } : x))))
 }
 
 export const clearCart = () => cartStore.set([])
@@ -55,7 +67,7 @@ export function normalizeCart(idx: { get: (s: string) => { m: number; st: number
       const q = normalizeQty(l.q, it.m, it.st)
       if (q === l.q) return l
       fixed++
-      return { s: l.s, q }
+      return { ...l, q }
     })
     return fixed ? next : prev
   })

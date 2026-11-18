@@ -131,7 +131,7 @@ export function Calculator(props: Props) {
 
   const priced = (res?.lines ?? []).map((l) => {
     const qty = normalizeQty(l.cartQty, l.item.minOrder || 1, l.item.minOrder || 1)
-    const sum = l.item.price * (1 - tierDiscount(qty) / 100) * qty
+    const sum = l.item.price * (1 - tierDiscount(qty, l.item.minOrder || 1) / 100) * qty
     return { ...l, qty, sum }
   })
   const total = priced.reduce((s, l) => s + l.sum, 0)

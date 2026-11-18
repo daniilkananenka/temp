@@ -14,7 +14,7 @@ const mono = IBM_Plex_Mono({ subsets: ['latin', 'cyrillic'], weight: ['500'], va
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://amina.by'),
   title: { default: 'Amina: тара для рассады и питомников оптом', template: '%s · Amina' },
-  description: 'Производитель пластиковых горшков, кассет для рассады и кашпо в Гродно. Опт для хозяйств и питомников: кабинет с юрлицами, отсрочка платежа, самовывоз из Гродно и доставка по Беларуси.',
+  description: 'Производитель пластиковых горшков, кассет для рассады и кашпо в Гродно. Опт для хозяйств и питомников: личный кабинет, счёт сразу после заказа, самовывоз из Гродно и доставка по Беларуси.',
   openGraph: { siteName: 'Amina', locale: 'ru_RU', type: 'website' },
   // Демо не индексируем: плюс X-Robots-Tag на всех ответах (firebase.json) и Disallow в robots.txt
   robots: { index: false, follow: false, nocache: true, noarchive: true, nosnippet: true, noimageindex: true, googleBot: { index: false, follow: false, noimageindex: true } },

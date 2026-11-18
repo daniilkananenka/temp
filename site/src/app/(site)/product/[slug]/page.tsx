@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { BuyBox } from '@/components/cart-controls'
+import { BuyBox, ContractPrice, StockChip } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { ProductGrid } from '@/components/ProductCard'
-import { ProductImage, stockChip } from '@/components/ui'
+import { ProductImage } from '@/components/ui'
 import { cardsOf, getCategory, getProduct, products, productsIn } from '@/lib/catalog'
-import { formatMoney, fmtQty, TIERS, unitPrice } from '@/lib/pricing'
+import { formatMoney, fmtQty, packOf, packWord, TIERS, unitPrice } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
 type Props = { params: Promise<{ slug: string }> }
@@ -27,7 +27,9 @@ export default async function ProductPage({ params }: Props) {
   const cat = getCategory(p.cat)!
   const parent = cat.parent ? getCategory(cat.parent) : undefined
   const related = cardsOf(productsIn(cat.slug).filter((x) => x.slug !== p.slug)).slice(0, 4)
-  const tiers = TIERS.filter((t) => t.minQty > p.minOrder)
+  const pack = packOf(p.step)
+  const word = pack > 1 ? packWord(p.own) : p.unit
+  const tiers = TIERS.map((t) => ({ ...t, minQty: t.packs * pack })).filter((t) => t.minQty > p.minOrder)
 
   return (
     <div className="wrap">
@@ -52,8 +54,8 @@ export default async function ProductPage({ params }: Props) {
           {p.sku && <div className="eyebrow">Артикул {p.sku}</div>}
           <h1>{p.name}</h1>
           <div className="row chips-row">
-            {stockChip(p)}
-            {p.minOrder > 1 && <span className="chip">Партия кратно {p.minOrder} {p.unit}</span>}
+            <StockChip s={p.slug} stock={p.stock} />
+            {pack > 1 && <span className="chip">В {packWord(p.own) === 'кор.' ? 'коробке' : 'упаковке'} {fmtQty(pack)} {p.unit}</span>}
             {p.palletQty ? <span className="chip">{p.palletQty} шт на паллете</span> : null}
           </div>
 
@@ -61,8 +63,9 @@ export default async function ProductPage({ params }: Props) {
             {formatMoney(p.price)}
             <small> / {p.unit}</small>
           </div>
+          <ContractPrice price={p.price} unit={p.unit} />
           <p className="tiny dim">
-            Цена в {SITE.currency} без доставки. Скидка по договору вашего юрлица применится при оформлении
+            Цена в {SITE.currency} без доставки. Скидка по договору вашей организации применится при оформлении
           </p>
           <table className="tiers" aria-label="Цена от объёма">
             <thead>
@@ -74,23 +77,37 @@ export default async function ProductPage({ params }: Props) {
             </thead>
             <tbody>
               <tr>
-                <td>от {fmtQty(p.minOrder)}</td>
+                <td>
+                  от {pack > 1 ? `1 ${word}` : fmtQty(p.minOrder)}
+                </td>
                 <td>—</td>
                 <td className="mono">{formatMoney(p.price)}</td>
               </tr>
               {tiers.map((t) => (
-                <tr key={t.minQty}>
-                  <td>от {fmtQty(t.minQty)}</td>
+                <tr key={t.packs}>
+                  <td>
+                    от {fmtQty(t.packs)} {word}
+                    {pack > 1 && <span className="tiny dim"> · {fmtQty(t.minQty)} {p.unit}</span>}
+                  </td>
                   <td className="good">−{t.discount}%</td>
-                  <td className="mono">{formatMoney(unitPrice(p.price, t.minQty))}</td>
+                  <td className="mono">{formatMoney(unitPrice(p.price, t.minQty, p.step))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <BuyBox s={p.slug} price={p.price} minOrder={p.minOrder} step={p.step} unit={p.unit} palletQty={p.palletQty} />
+          <BuyBox s={p.slug} colored={p.colored} price={p.price} minOrder={p.minOrder} step={p.step} unit={p.unit} palletQty={p.palletQty} own={p.own} />
+          {/* Нужно меньше коробки — в розницу на Wildberries */}
+          <a className="wb-btn" href={SITE.wbUrl} target="_blank" rel="noopener noreferrer">
+            <span className="wb-logo" aria-hidden="true">WB</span>
+            <span className="wb-text">
+              <b>Купить в розницу на Wildberries</b>
+              <span>Поштучно, с доставкой в пункт выдачи</span>
+            </span>
+            <Icon name="external" size={15} />
+          </a>
           <div className="note">
-            <Icon name="shield" size={15} />
-            <span>Заказ оформляется на ваше юрлицо: оплата по счёту или с отсрочкой по договору, счёт и накладные в личном кабинете</span>
+            <Icon name="doc" size={15} />
+            <span>Счёт на товар из наличия приходит в кабинет сразу после заказа. Организации и ИП платят по счёту, частные лица — через ЕРИП или при получении</span>
           </div>
 
           <div className="panel specs-panel">

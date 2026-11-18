@@ -47,6 +47,10 @@ export function CollectionCover({ c, eager = false }: { c: Collection; eager?: b
     // eslint-disable-next-line @next/next/no-img-element
     return photo ? <img className="coll-photo" src={photo} alt="" /> : <span className="coll-ph" aria-hidden="true"><Icon name="image" size={28} /></span>
   }
+  if (c.cover?.kind === 'image') {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img className="coll-photo" src={c.cover.src} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+  }
   if (c.cover?.kind === 'product') {
     return (
       <span className="coll-cut">

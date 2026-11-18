@@ -14,7 +14,7 @@
  * - демо-кабинет из старой схемы (v2, с юрлицом из России) удаляется и при входе собирается заново;
  * - из демо-кабинета убирается снятый с демо заказ «запрошена дополнительная скидка» (он ничего не показывал).
  */
-import type { Address, Company, DB, Order, OrderEvent, OrderLine, Req, ReqEvent, ReqFile, RequestItem, Terms, User } from './model'
+import type { Address, Company, DB, Order, OrderEvent, OrderLine, Req, ReqEvent, ReqFile, RequestItem, User } from './model'
 import { SITE } from './site'
 
 export const DB_VERSION = 3
@@ -42,37 +42,30 @@ const TAX_ID = new RegExp(`^\\d{${SITE.taxIdLengths.join(',')}}$`)
 
 function parseUser(v: unknown): User | null {
   if (!isObj(v)) return null
-  if (!nonEmpty(v.id) || !nonEmpty(v.email) || !str(v.pass) || !str(v.name) || !str(v.phone) || !num(v.createdAt)) return null
-  return { id: v.id, email: v.email, pass: v.pass, name: v.name, phone: v.phone, position: optStr(v.position), createdAt: v.createdAt, demo: v.demo === true ? true : undefined }
+  // Вход по коду: нужен e-mail или телефон, пароля может не быть
+  if (!nonEmpty(v.id) || !str(v.email) || !str(v.name) || !str(v.phone) || !num(v.createdAt)) return null
+  if (!v.email.trim() && !v.phone.trim()) return null
+  const buyer = v.buyer === 'person' || v.buyer === 'business' ? v.buyer : undefined
+  const activeBuyer = str(v.activeBuyer) && v.activeBuyer.length <= 40 ? v.activeBuyer : undefined
+  return { id: v.id, email: v.email, pass: str(v.pass) ? v.pass : '', name: v.name, phone: v.phone, position: optStr(v.position), buyer, activeBuyer, createdAt: v.createdAt, demo: v.demo === true ? true : undefined }
 }
 
 function parseAddress(v: unknown): Address | null {
   if (!isObj(v) || !nonEmpty(v.id) || !str(v.label) || !nonEmpty(v.address)) return null
-  return { id: v.id, label: v.label, address: v.address }
-}
-
-function parseTerms(v: unknown): Terms | null {
-  if (!isObj(v)) return null
-  if (v.kind === 'prepay') return { kind: 'prepay' }
-  if (v.kind === 'deferral' && num(v.days) && v.days > 0 && v.days <= 365 && money(v.limit)) return { kind: 'deferral', days: v.days, limit: v.limit }
-  return null
+  const geo = num(v.lat) && num(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180 ? { lat: v.lat, lon: v.lon } : {}
+  return { id: v.id, label: v.label, address: v.address, ...geo }
 }
 
 function parseCompany(v: unknown): Company | null {
   if (!isObj(v) || foreign(v, 'country')) return null
   if (!nonEmpty(v.id) || !nonEmpty(v.userId) || !nonEmpty(v.form) || !nonEmpty(v.name) || !str(v.taxId) || !TAX_ID.test(v.taxId) || !str(v.address) || !num(v.createdAt)) return null
   if (!oneOf(v.status, ['checking', 'active'] as const)) return null
-  const terms = parseTerms(v.terms)
-  if (!terms) return null
   const discount = num(v.discount) && v.discount >= 0 && v.discount < 100 ? v.discount : 0
   const m = isObj(v.manager) && str(v.manager.name) && str(v.manager.phone) ? { name: v.manager.name, phone: v.manager.phone } : { name: 'Менеджер Amina', phone: SITE.phones[0].display }
-  const tr = v.termsRequest
-  const termsRequest =
-    isObj(tr) && num(tr.at) && num(tr.days) && tr.days > 0 && money(tr.limit) && oneOf(tr.status, ['sent', 'approved'] as const)
-      ? { at: tr.at, days: tr.days, limit: tr.limit, comment: optStr(tr.comment), status: tr.status }
-      : undefined
   const n = v.next
-  const next = isObj(n) && num(n.at) && oneOf(n.step, ['verify', 'approveTerms'] as const) ? { at: n.at, step: n.step } : undefined
+  const next = isObj(n) && num(n.at) && n.step === 'verify' ? { at: n.at, step: 'verify' as const } : undefined
+  const members = list(v.members, (m) => (isObj(m) && nonEmpty(m.email) && str(m.name) && num(m.addedAt) ? { email: m.email.toLowerCase(), name: m.name, addedAt: m.addedAt } : null))
+  const accessRequests = list(v.accessRequests, (r) => (isObj(r) && nonEmpty(r.userId) && str(r.name) && str(r.email) && num(r.at) ? { userId: r.userId, name: r.name, email: r.email, at: r.at } : null))
   return {
     id: v.id,
     userId: v.userId,
@@ -85,11 +78,11 @@ function parseCompany(v: unknown): Company | null {
     bic: optStr(v.bic),
     addresses: list(v.addresses, parseAddress),
     status: v.status,
-    terms,
     discount,
     contract: optStr(v.contract),
     manager: m,
-    termsRequest,
+    members,
+    accessRequests,
     createdAt: v.createdAt,
     next,
   }
@@ -97,7 +90,7 @@ function parseCompany(v: unknown): Company | null {
 
 function parseLine(v: unknown): OrderLine | null {
   if (!isObj(v) || !nonEmpty(v.s) || !str(v.name) || !(v.sku === null || str(v.sku)) || !num(v.qty) || v.qty <= 0 || !str(v.unit) || !money(v.price) || !money(v.total)) return null
-  return { s: v.s, name: v.name, sku: v.sku, qty: v.qty, unit: v.unit, price: v.price, total: v.total }
+  return { s: v.s, name: v.name, sku: v.sku, qty: v.qty, unit: v.unit, price: v.price, total: v.total, color: optStr(v.color), print: optStr(v.print), check: v.check === true ? true : undefined }
 }
 
 function parseEvent(v: unknown): OrderEvent | null {
@@ -105,11 +98,16 @@ function parseEvent(v: unknown): OrderEvent | null {
   return { at: v.at, text: v.text, who: optStr(v.who), tone: oneOf(v.tone, ['good', 'warn', 'info'] as const) ? v.tone : undefined }
 }
 
+// approval — от старой версии с согласованием отсрочки: такой заказ возвращается в обычную проверку менеджером
 const ORDER_STATUSES = ['review', 'approval', 'invoiced', 'assembling', 'shipped', 'done', 'cancelled'] as const
 
 function parseOrder(v: unknown, companyIds: Set<string>): Order | null {
   if (!isObj(v) || foreign(v, 'region')) return null
-  if (!nonEmpty(v.id) || !nonEmpty(v.number) || !nonEmpty(v.userId) || !str(v.companyId) || !companyIds.has(v.companyId) || !num(v.createdAt)) return null
+  // Заказ частного лица — без юрлица, но с именем и телефоном покупателя
+  const p = v.person
+  const person = isObj(p) && nonEmpty(p.name) && str(p.phone) ? { name: p.name, phone: p.phone } : undefined
+  if (!nonEmpty(v.id) || !nonEmpty(v.number) || !nonEmpty(v.userId) || !str(v.companyId) || !num(v.createdAt)) return null
+  if (v.companyId ? !companyIds.has(v.companyId) : !person) return null
   if (!oneOf(v.status, ORDER_STATUSES) || !oneOf(v.payment, ['prepay', 'deferral'] as const)) return null
   if (!money(v.subtotal) || !num(v.discountPct) || !money(v.discount) || !money(v.total) || !num(v.weight)) return null
   const lines = list(v.lines, parseLine)
@@ -124,19 +122,22 @@ function parseOrder(v: unknown, companyIds: Set<string>): Order | null {
   }
   const payments = list(v.payments, (p) => (isObj(p) && num(p.at) && money(p.amount) && str(p.doc) ? { at: p.at, amount: p.amount, doc: p.doc } : null))
   const n = v.next
-  const next = isObj(n) && num(n.at) && oneOf(n.step, ['confirm', 'approve', 'ship'] as const) ? { at: n.at, step: n.step } : undefined
+  const wasApproval = v.status === 'approval'
+  const next = wasApproval ? { at: Date.now(), step: 'confirm' as const } : isObj(n) && num(n.at) && oneOf(n.step, ['confirm', 'ship'] as const) ? { at: n.at, step: n.step } : undefined
   return {
     id: v.id,
     number: v.number,
     userId: v.userId,
     companyId: v.companyId,
+    person: v.companyId ? undefined : person,
+    payMethod: oneOf(v.payMethod, ['invoice', 'erip', 'card', 'cod'] as const) ? v.payMethod : undefined,
     createdAt: v.createdAt,
-    status: v.status,
+    status: v.status === 'approval' ? 'review' : v.status,
     lines,
     subtotal: v.subtotal,
     discountPct: v.discountPct,
     discount: v.discount,
-    delivery: { code: d.code, title: d.title, cost: d.cost, address: optStr(d.address), pickup: d.pickup === true ? true : undefined },
+    delivery: { code: d.code, title: d.title, cost: d.cost, address: optStr(d.address), pickup: d.pickup === true ? true : undefined, payer: oneOf(d.payer, ['us', 'client'] as const) ? d.payer : undefined, days: optStr(d.days) },
     total: v.total,
     weight: v.weight,
     payment: v.payment,
@@ -144,7 +145,6 @@ function parseOrder(v: unknown, companyIds: Set<string>): Order | null {
     po: optStr(v.po),
     comment: optStr(v.comment),
     wantedDate: optStr(v.wantedDate),
-    approvalReason: optStr(v.approvalReason),
     invoice,
     payments,
     shippedAt: optNum(v.shippedAt),
@@ -172,7 +172,7 @@ function parseReqEvent(v: unknown): ReqEvent | null {
 function parseRequest(v: unknown): Req | null {
   if (!isObj(v) || foreign(v, 'region')) return null
   if (!nonEmpty(v.id) || !nonEmpty(v.number) || !str(v.subject) || !num(v.createdAt)) return null
-  if (!oneOf(v.kind, ['calculator', 'pick', 'custom'] as const) || !oneOf(v.status, ['new', 'in_progress', 'offer_sent'] as const)) return null
+  if (!oneOf(v.kind, ['calculator', 'pick', 'custom', 'feedback'] as const) || !oneOf(v.status, ['new', 'in_progress', 'offer_sent'] as const)) return null
   const c = v.contact
   if (!isObj(c) || !str(c.name) || !str(c.phone)) return null
   return {
@@ -207,14 +207,15 @@ export function sanitizeDB(raw: unknown): DB {
     const base = emptyDB()
     let users = uniqueBy(list(raw.users, parseUser))
     // Старая схема: демо-кабинет собран с юрлицом из России — убираем его, при входе соберётся заново
-    const staleDemo = raw.v === 2 ? new Set(users.filter((u) => u.demo || u.id === DEMO_USER_ID).map((u) => u.id)) : new Set<string>()
+    // И сохранение до 18.11: у организаций были условия «по договору» с лимитом — демо пересобирается с новой логикой отсрочки
+    const oldTerms = Array.isArray(raw.companies) && raw.companies.some((c) => isObj(c) && 'terms' in c)
+    const staleDemo = raw.v === 2 || oldTerms ? new Set(users.filter((u) => u.demo || u.id === DEMO_USER_ID || u.id.startsWith('demo-')).map((u) => u.id)) : new Set<string>()
     users = users.filter((u) => !staleDemo.has(u.id))
     const userIds = new Set(users.map((u) => u.id))
     const companies = uniqueBy(list(raw.companies, parseCompany)).filter((c) => !staleDemo.has(c.userId))
     const companyIds = new Set(companies.map((c) => c.id))
     const orders = uniqueBy(list(raw.orders, (o) => parseOrder(o, companyIds)))
       .filter((o) => !staleDemo.has(o.userId))
-      .filter((o) => !(o.userId === DEMO_USER_ID && o.approvalReason?.startsWith('Запрошена дополнительная скидка')))
     const requests = uniqueBy(list(raw.requests, parseRequest)).filter((r) => !r.userId || !staleDemo.has(r.userId))
     // Сессия: существующий пользователь или служебная метка «демо загружается» (в неё же переводим сессию удалённого демо)
     const session = str(raw.session) && (userIds.has(raw.session) || raw.session === DEMO_LOADING) ? raw.session : str(raw.session) && staleDemo.has(raw.session) ? DEMO_LOADING : null

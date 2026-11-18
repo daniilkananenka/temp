@@ -31,7 +31,7 @@ test.describe('sanitizeDB', () => {
     const db = sanitizeDB(poisonedDB())
     const c = db.companies[0]
     expect(c.addresses).toEqual([companyOk.addresses[0]])
-    expect(c.terms).toEqual({ kind: 'deferral', days: 30, limit: 5000 })
+    expect('terms' in c).toBe(false)
     const o = db.orders[0]
     expect(o.payments).toEqual([orderOk.payments[0]])
     expect(o.events).toEqual([orderOk.events[0]])
@@ -53,7 +53,7 @@ test.describe('sanitizeDB', () => {
 
   test('корректные данные проходят без потерь', () => {
     const clean = { v: DB_VERSION, users: [user], session: 'u1', companies: [], orders: [], requests: [], seq: { order: 300, invoice: 301, request: 50 } }
-    const c = { ...companyOk, addresses: [companyOk.addresses[0]] } as Record<string, unknown>
+    const c = { ...companyOk, addresses: [companyOk.addresses[0]], members: [], accessRequests: [] } as Record<string, unknown>
     delete c.country
     delete c.kpp
     const o = { ...orderOk, payments: [orderOk.payments[0]], events: [orderOk.events[0]] } as Record<string, unknown>
@@ -72,11 +72,16 @@ test.describe('sanitizeDB', () => {
     expect(db.session).toBe(DEMO_LOADING)
   })
 
-  test('снятый с демо заказ «запрошена скидка» убирается из демо-кабинета, у обычных пользователей не трогается', () => {
-    const discount = { ...orderOk, approvalReason: 'Запрошена дополнительная скидка 7% за годовой объём', status: 'approval' }
+  test('сохранение до 18.11 (условия «по договору» у организаций): демо пересобирается, заказы «на согласовании» возвращаются в проверку', () => {
+    const old = { ...orderOk, approvalReason: 'Просроченная задолженность', status: 'approval', next: { at: 1, step: 'approve' } }
     const demoUser = { ...user, id: 'demo-user', demo: true }
-    const db = sanitizeDB({ ...poisonedDB(), users: [user, demoUser], companies: [companyOk, { ...companyOk, id: 'c-demo', userId: 'demo-user' }], orders: [{ ...discount, id: 'o-147', userId: 'demo-user', companyId: 'c-demo' }, { ...discount, id: 'o-mine' }] })
+    const withTerms = { ...companyOk, terms: { kind: 'deferral', days: 30, limit: 5000 } }
+    const db = sanitizeDB({ ...poisonedDB(), users: [user, demoUser], companies: [withTerms, { ...withTerms, id: 'c-demo', userId: 'demo-user' }], orders: [{ ...old, id: 'o-147', userId: 'demo-user', companyId: 'c-demo' }, { ...old, id: 'o-mine' }] })
     expect(db.orders.map((o) => o.id)).toEqual(['o-mine'])
+    expect(db.orders[0].status).toBe('review')
+    expect(db.orders[0].next?.step).toBe('confirm')
+    expect(db.companies.map((c) => c.id)).toEqual(['c-ok'])
+    expect('terms' in db.companies[0]).toBe(false)
   })
 
   test('данные обычного пользователя из v2 переносятся с очисткой', () => {

@@ -2,20 +2,49 @@ import Link from 'next/link'
 import { BannerStrip } from '@/components/BannerStrip'
 import { HomeCollections } from '@/components/collections'
 import { Icon } from '@/components/Icon'
-import { ProductGrid } from '@/components/ProductCard'
+import { HeroPromo } from '@/components/site/HeroPromo'
+import { HomeNovelties, HomePromos } from '@/components/site/HomeBlocks'
 import { ProductImage } from '@/components/ui'
-import { banners, categories, featured, heroProducts, productsIn, toCard } from '@/lib/catalog'
+import { banners, categories, getProduct, heroProducts, productsIn, toCard, type Product } from '@/lib/catalog'
+import { DEFAULT_NOVELTIES } from '@/lib/cms-content'
 import { collectionSeed } from '@/lib/cms-seed'
 import { SITE } from '@/lib/site'
 
-const leafCats = categories.filter((c) => !c.parent)
+/** Блоки «Как заказать» и «Почему Amina» на главной: скрыты, но не удалены — вернуть можно, поставив true */
+const SHOW_HOW_AND_FACTS = false
 
-const B2B = [
-  { icon: 'building', title: 'Несколько юрлиц в одном кабинете', text: 'Добавьте свои организации и выбирайте, на какую оформить заказ' },
-  { icon: 'wallet', title: 'Отсрочка платежа по договору', text: 'Лимит, долг и сроки оплаты по каждому юрлицу видны в кабинете' },
-  { icon: 'repeat', title: 'Повтор заказа и заказ по артикулам', text: 'Прошлый заказ в корзину одним нажатием или список из Excel' },
-  { icon: 'doc', title: 'Счета и акты сверки', text: 'Счёт на оплату и акт сверки в кабинете, без писем менеджеру' },
+const leafCats = categories.filter((c) => !c.parent)
+/** Новинки по умолчанию — отрисованы при сборке; CMS может заменить список */
+const noveltySeed = DEFAULT_NOVELTIES.map(getProduct).filter((p): p is Product => !!p).map(toCard)
+
+/** Как заказать — коротко: четыре шага одной строкой каждый (вместо длинных карточек, замечание 18.11) */
+const STEPS = [
+  { icon: 'cart', title: 'Соберите корзину', text: 'из каталога или списком артикулов' },
+  { icon: 'truck', title: 'Выберите получение', text: 'цена и срок видны сразу' },
+  { icon: 'doc', title: 'Оплатите', text: 'по счёту или через ЕРИП' },
+  { icon: 'box', title: 'Получите', text: 'статусы — в кабинете' },
 ]
+
+/** Факты о компании — не кнопки: внизу страницы, без рамок (замечание Павла 16.11) */
+const FACTS = [
+  { icon: 'factory', title: 'Своё производство', text: 'Литьё и формовка в Гродно: тара всегда в наличии' },
+  { icon: 'truck', title: 'Склад в Гродно', text: 'Самовывоз, наш маршрут по Беларуси, Европочта' },
+  { icon: 'calc', title: 'Расчёт под площадку', text: 'Калькулятор посчитает тару, субстрат и агроткань' },
+  { icon: 'box', title: 'Скидка от объёма', text: 'От 10 коробок цена ниже автоматически' },
+]
+
+/** Витрина первого экрана, если промо в CMS выключено */
+function Stage() {
+  return (
+    <div className="stage" aria-hidden="true">
+      {heroProducts.slice(0, 3).map((p, k) => (
+        <div key={p.slug} className={`stage-item i${k}`}>
+          <ProductImage img={p.img} alt="" alpha eager={k === 0} />
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export default function HomePage() {
   return (
@@ -23,53 +52,30 @@ export default function HomePage() {
       <section className="hero">
         <div className="wrap">
           <div>
-            <div className="eyebrow">Производство в Гродно · опт</div>
+            <div className="eyebrow">Производство в Гродно · опт от коробки</div>
             <h1>Тара для рассады и питомников</h1>
-            <p className="lead">Мягкие и литые горшки, кассеты, грунты, удобрения и агроткань. Цены со скидкой от объёма, заказ на ваше юрлицо и оплата по счёту или с отсрочкой.</p>
+            <p className="lead">Мягкие и литые горшки, кассеты, грунты, удобрения и агроткань. Скидка от объёма, счёт сразу после заказа, доставка по всей Беларуси.</p>
             <div className="hero-actions">
               <Link className="btn btn-primary btn-lg" href="/catalog">
                 Открыть каталог
               </Link>
-              <Link className="btn btn-ghost btn-lg" href="/calculator" prefetch={false}>
-                <Icon name="calc" size={16} /> Рассчитать комплект
+              <Link className="btn btn-ghost btn-lg" href="/quick-order" prefetch={false}>
+                <Icon name="list" size={16} /> Быстрый заказ
               </Link>
             </div>
           </div>
-          <div className="stage" aria-hidden="true">
-            {heroProducts.slice(0, 3).map((p, k) => (
-              <div key={p.slug} className={`stage-item i${k}`}>
-                <ProductImage img={p.img} alt="" alpha eager={k === 0} />
-              </div>
-            ))}
-          </div>
+          <HeroPromo fallback={<Stage />} />
         </div>
       </section>
 
-      <section className="trust">
-        <div className="wrap">
-          <div className="t">
-            <span className="ic"><Icon name="factory" size={22} /></span>
-            <div><b>Своё производство</b><span>Литьё и формовка в Гродно</span></div>
-          </div>
-          <div className="t">
-            <span className="ic"><Icon name="truck" size={22} /></span>
-            <div>
-              <b>Склад в Гродно</b>
-              <span>Самовывоз или доставка по Беларуси</span>
-            </div>
-          </div>
-          <div className="t">
-            <span className="ic"><Icon name="calc" size={22} /></span>
-            <div><b>Расчёт под площадку</b><span>Тара, субстрат и агроткань списком</span></div>
-          </div>
-          <div className="t">
-            <span className="ic"><Icon name="shield" size={22} /></span>
-            <div><b>Скидка от объёма</b><span>От 500 шт цена ниже автоматически</span></div>
-          </div>
-        </div>
-      </section>
+      <BannerStrip defaults={banners} place="top" />
+
+      <HomePromos />
 
       <HomeCollections seed={collectionSeed} />
+
+      {/* Новинки — перед каталогом (просьба 19.11) */}
+      <HomeNovelties seed={noveltySeed} />
 
       <section className="section">
         <div className="wrap">
@@ -105,75 +111,71 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section b2b-band">
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Для оптовых клиентов</div>
-              <h2>Кабинет, в котором видно всё по заказам и оплатам</h2>
-              <p>Заказы на каждое юрлицо, их статусы, отсрочка с лимитом, счета, долги и акт сверки собраны в одном месте.</p>
+      <BannerStrip defaults={banners} place="middle" />
+
+      {/* Скрыто 19.11 по просьбе: блоки «Как заказать» и «Почему Amina» остаются в коде, включаются флагом SHOW_HOW_AND_FACTS */}
+      {SHOW_HOW_AND_FACTS && (
+        <>
+      <section className="section how-band">
+        <div className="wrap how-grid">
+          <div>
+            <div className="eyebrow">Как заказать</div>
+            <h2>Заказ без звонков и ожидания</h2>
+            <div className="row" style={{ marginTop: 18 }}>
+              <Link className="btn btn-primary" href="/login?demo=1" prefetch={false}>
+                Посмотреть кабинет
+              </Link>
+              <Link className="btn btn-ghost" href="/info/how-to-order" prefetch={false}>
+                Подробнее
+              </Link>
             </div>
           </div>
-          <div className="grid cols-4">
-            {B2B.map((b) => (
-              <div className="feature" key={b.title}>
-                <span className="feature-ic"><Icon name={b.icon} size={20} /></span>
-                <h3>{b.title}</h3>
-                <p>{b.text}</p>
-              </div>
+          <ol className="how-steps-mini">
+            {STEPS.map((x) => (
+              <li key={x.title}>
+                <span className="feature-ic">
+                  <Icon name={x.icon} size={18} />
+                </span>
+                <span>
+                  <b>{x.title}</b>
+                  <span className="small muted">{x.text}</span>
+                </span>
+              </li>
             ))}
-          </div>
-          <div className="row" style={{ marginTop: 22 }}>
-            <Link className="btn btn-primary btn-lg" href="/login?demo=1" prefetch={false}>
-              Посмотреть кабинет
-            </Link>
-            <Link className="btn btn-ghost btn-lg" href="/register" prefetch={false}>
-              Зарегистрировать своё юрлицо
-            </Link>
-          </div>
+          </ol>
         </div>
       </section>
 
-      <section className="section">
+      <section className="section facts-section">
         <div className="wrap">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Ходовые позиции</div>
-              <h2>Чаще всего заказывают</h2>
-            </div>
-          </div>
-          <ProductGrid items={featured.map(toCard)} />
+          <div className="eyebrow">Почему Amina</div>
+          <ul className="facts">
+            {FACTS.map((f) => (
+              <li key={f.title}>
+                <Icon name={f.icon} size={20} />
+                <span>
+                  <b>{f.title}</b>
+                  <span>{f.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
+        </>
+      )}
 
-      <BannerStrip defaults={banners} />
-
-      <section className="section">
-        <div className="wrap">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Как проходит заказ</div>
-              <h2>От корзины до отгрузки</h2>
-            </div>
-          </div>
-          <div className="steps">
-            <div className="step"><h3>Соберите заказ</h3><p>В каталоге, калькуляторе или списком артикулов. Скидка от объёма считается сразу</p></div>
-            <div className="step"><h3>Выберите юрлицо</h3><p>Условия оплаты подставятся из договора: предоплата или отсрочка с лимитом</p></div>
-            <div className="step"><h3>Менеджер подтвердит</h3><p>Проверит наличие и выставит счёт. Статус виден в кабинете</p></div>
-            <div className="step"><h3>Отгрузка и оплата</h3><p>Самовывоз или доставка. Срок оплаты и документы в кабинете</p></div>
-          </div>
-        </div>
-      </section>
+      <BannerStrip defaults={banners} place="bottom" />
 
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="wrap">
           <div className="section-head">
             <div>
               <div className="eyebrow">{SITE.name}</div>
-              <h2>Склады и самовывоз</h2>
+              <h2>Склад и самовывоз</h2>
             </div>
-            <Link className="btn btn-ghost" href="/info/delivery" prefetch={false}>
-              Доставка и оплата <Icon name="chev" size={14} />
+            <Link className="btn btn-ghost" href="/contacts" prefetch={false}>
+              Все контакты <Icon name="chev" size={14} />
             </Link>
           </div>
           <div className="wh">
@@ -185,13 +187,11 @@ export default function HomePage() {
               </div>
             ))}
             <div className="panel">
-              <b>{SITE.legalEntity}</b>
-              <span className="small muted">{SITE.legalDetails}</span>
-              {SITE.emails.map((e) => (
-                <a className="iline small link" key={e.email} href={`mailto:${e.email}`}>
-                  <Icon name="mail" size={14} /> {e.email}
-                </a>
-              ))}
+              <b>Доставка</b>
+              <span className="small muted">Наш маршрут по Беларуси, Европочта и курьерская служба. Стоимость и срок — при оформлении</span>
+              <Link className="iline small link" href="/info/delivery" prefetch={false}>
+                <Icon name="truck" size={14} /> Условия доставки
+              </Link>
             </div>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -130,4 +131,23 @@ test('порядок подборок — перетаскиванием: пер
   await expect(titles.nth(1)).toHaveText('Старт сезона рассады')
   await page.goto('/')
   await expect(page.locator('.coll-feature .coll-title')).toHaveText('Всё для клубники')
+})
+
+test('цвет — свойство товара: снятая в CMS отметка убирает выбор цвета у этого товара, у соседнего остаётся', async ({ page }) => {
+  const catalog = JSON.parse(fs.readFileSync('src/data/catalog.json', 'utf8')) as { products: { slug: string; name: string; sku: string | null; kind: string; material?: string }[] }
+  const [a, b] = catalog.products.filter((p) => p.kind === 'gorshki-litye' && p.material && p.sku)
+  await page.goto('/product/' + a.slug)
+  await expect(page.locator('.swatches')).toBeVisible()
+  await page.goto('/admin/colors')
+  await page.locator('.adm-search input').fill(a.sku!)
+  const row = page.locator('.adm-colored li', { hasText: a.name }).first()
+  await expect(row.locator('.adm-switch')).toContainText('В цвете')
+  await row.locator('.adm-switch').click()
+  await expect(row.locator('.adm-switch')).toContainText('Только чёрный')
+  await expect(row).toContainText('изменено вручную')
+  await page.goto('/product/' + a.slug)
+  await expect(page.locator('.buybox')).toBeVisible()
+  await expect(page.locator('.swatches')).toHaveCount(0)
+  await page.goto('/product/' + b.slug)
+  await expect(page.getByRole('radio', { name: 'Терракотовый' })).toBeVisible()
 })

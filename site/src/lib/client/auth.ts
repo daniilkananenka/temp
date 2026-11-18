@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
-import { financeOf, type Company, type Order } from '../model'
+import { companiesOf, financeOf, type Company, type Order } from '../model'
 import { useCatalogIndex } from './catalog-index'
-import { db, ensureDemoSeeded, tick, useDB } from './db'
+import { db, ensureDemoSeeded, tick, updateUser, useDB } from './db'
 import { useHydrated } from './store'
 
 /** Текущий пользователь; для демо-входа дожидается сборки демо-данных из каталога. */
@@ -42,18 +42,56 @@ export function useManagerSim() {
   }, [hydrated])
 }
 
-/** Данные кабинета пользователя: его юрлица, заказы, заявки и финансы по каждому юрлицу. */
+/**
+ * Данные кабинета пользователя: организации, к которым у него есть доступ (свои и куда пригласили),
+ * все заказы этих организаций (кем бы из участников они ни были оформлены), его заказы как частного лица,
+ * заявки и финансы по каждой организации.
+ */
 export function useAccount() {
   const s = useDB()
   const uid = s.session
   return useMemo(() => {
     const now = Date.now()
-    const companies = s.companies.filter((c) => c.userId === uid)
-    const orders = s.orders.filter((o) => o.userId === uid).sort((a, b) => b.createdAt - a.createdAt)
+    const me = s.users.find((u) => u.id === uid)
+    const companies = companiesOf(s.companies, me)
+    const ids = new Set(companies.map((c) => c.id))
+    const orders = s.orders.filter((o) => (o.companyId ? ids.has(o.companyId) : o.userId === uid)).sort((a, b) => b.createdAt - a.createdAt)
     const requests = s.requests.filter((r) => r.userId === uid)
-    const finance = new Map(companies.map((c) => [c.id, financeOf(c, orders, now)]))
+    const finance = new Map(companies.map((c) => [c.id, financeOf(c, s.orders, now)]))
     const companyOf = (o: Order): Company | undefined => companies.find((c) => c.id === o.companyId)
-    return { now, companies, orders, requests, finance, companyOf }
+    /** Кто оформил заказ: имя участника; «вы» — если сам пользователь */
+    const placedBy = (o: Order) => (o.userId === uid ? 'вы' : (s.users.find((u) => u.id === o.userId)?.name ?? 'участник организации'))
+    const userName = (id: string) => s.users.find((u) => u.id === id)?.name
+    const hasUser = (email: string) => s.users.some((u) => u.email === email)
+    return { now, me, companies, orders, requests, finance, companyOf, placedBy, userName, hasUser }
   }, [s, uid])
 }
 
+export type ActiveBuyer = { kind: 'person'; company?: undefined; companies: Company[] } | { kind: 'company'; company: Company; companies: Company[] }
+
+/**
+ * Для кого сейчас покупает пользователь — выбор в шапке («Покупаю для»). От него — цены в каталоге,
+ * скидка в корзине и покупатель в оформлении. Кабинет показывает всё сразу, выбор на него не влияет.
+ * Не выбрано — как при регистрации: частное лицо или первая организация.
+ */
+export function useActiveBuyer(): ActiveBuyer {
+  const s = useDB()
+  return useMemo(() => {
+    const me = s.users.find((u) => u.id === s.session)
+    const companies = companiesOf(s.companies, me)
+    const pick = me?.activeBuyer
+    if (pick === 'person') return { kind: 'person', companies }
+    const chosen = companies.find((c) => c.id === pick)
+    if (chosen) return { kind: 'company', company: chosen, companies }
+    if (me?.buyer === 'person' || !companies.length) return { kind: 'person', companies }
+    return { kind: 'company', company: companies[0], companies }
+  }, [s])
+}
+export const setActiveBuyer = (v: 'person' | string) => updateUser({ activeBuyer: v })
+
+/** Договорная скидка выбранного покупателя — чтобы показать «вашу» цену в каталоге. У частного лица её нет */
+export function useContractDiscount(): { pct: number; name: string } | null {
+  const b = useActiveBuyer()
+  const c = b.company
+  return c && c.status === 'active' && c.discount > 0 ? { pct: c.discount, name: `«${c.name}»` } : null
+}

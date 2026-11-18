@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 /**
- * Кредитный контроль: заказ с отсрочкой на юрлицо с просрочкой принимается, но не согласуется,
- * пока просрочка не погашена. Клиенту показываем, что и где оплатить, а не бессмысленный отсчёт.
+ * Отсрочку клиент нигде не выбирает и не видит как возможность: её вручную согласует менеджер по конкретному заказу.
+ * На сайте она видна только у такого заказа — срок оплаты и просрочка, если она есть.
  */
-test('просрочка: заказ ждёт погашения, кнопка ведёт к оплате всей просрочки, после оплаты идёт согласование', async ({ page }) => {
+test('отсрочка — только у заказа, где её дал менеджер: в оформлении и кабинете её нет, у заказа виден срок и просрочка', async ({ page }) => {
   test.setTimeout(90_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -12,35 +12,34 @@ test('просрочка: заказ ждёт погашения, кнопка �
   await page.click('.demo-btn')
   await expect(page.getByText('Зелёный питомник').first()).toBeVisible({ timeout: 15_000 })
 
-  // Новый заказ на «Зелёный питомник» (у него просрочен счёт по AM-…-0142)
-  await page.goto('/catalog/gorshki-litye')
+  // Кабинет и оформление: ни лимитов, ни «по договору», ни выбора отсрочки
+  await expect(page.locator('main')).not.toContainText(/Доступно \d|лимит|По договору/)
+  await page.goto('/catalog/gorshki-litye', { waitUntil: 'networkidle' })
   await page.locator('.pgrid button', { hasText: 'В корзину' }).first().click()
-  await page.goto('/checkout')
-  await page.locator('label', { hasText: 'Зелёный питомник' }).first().click()
-  await expect(page.getByText('Заказ уйдёт на согласование')).toBeVisible()
-  await page.getByRole('button', { name: 'Отправить на согласование' }).click()
+  await expect(page.getByText('Товар добавлен в корзину')).toBeVisible()
+  await page.goto('/checkout', { waitUntil: 'networkidle' })
+  // Покупатель — выбранный в шапке, сменить можно выпадающим списком
+  await expect(page.getByRole('combobox', { name: 'Покупатель' })).toContainText('Зелёный питомник')
+  await expect(page.getByText('По счёту, безналичный расчёт')).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(/отсрочк|Доступно \d|лимит|на согласовани/i)
+  await expect(page.locator('input[name=payment]')).toHaveCount(0)
+  // Просрочка по другому заказу новый заказ не держит: счёт формируется сразу
+  await page.getByRole('button', { name: 'Оформить заказ' }).click()
   await page.waitForURL(/\/account\/order\?id=/)
+  await expect(page.getByText(/счёт .* уже готов/)).toBeVisible()
 
-  // Вместо отсчёта — что погасить и куда идти
-  await expect(page.getByText(/Согласование начнётся после погашения просрочки/)).toBeVisible()
-  await expect(page.locator('.alert-demo')).toHaveCount(0)
-  const orderUrl = page.url().replace('&placed=1', '')
-  await page.getByRole('link', { name: 'Погасить просрочку' }).click()
-  await expect(page).toHaveURL(/\/account\/finance\?company=c-green/)
-
-  // Во взаиморасчётах — вся просрочка и заказ, который её ждёт
-  const panel = page.locator('.overdue-panel')
-  await expect(panel).toBeVisible()
-  await expect(panel.locator('.overdue-list li')).not.toHaveCount(0)
-  await expect(panel.getByText(/Ждут согласования/)).toBeVisible()
-  await panel.getByRole('button', { name: /Провести оплату просрочки/ }).click()
-  await expect(panel).toHaveCount(0)
-
-  // После погашения — обычный отсчёт согласования, а затем заказ уходит в работу
-  await page.goto(orderUrl)
-  await expect(page.locator('.alert-demo')).toContainText('руководитель отдела продаж согласует заказ')
-  await expect(page.getByText(/Согласование начнётся после погашения/)).toHaveCount(0)
-  await expect(page.locator('.dash-head .st').first()).toHaveText(/Собирается/, { timeout: 30_000 })
+  // Заказ с отсрочкой от менеджера: срок прошёл — видна просрочка
+  const db = await page.evaluate(() => JSON.parse(localStorage.getItem('amina-db')!))
+  const deferred = db.orders.filter((o: { payment: string }) => o.payment === 'deferral')
+  expect(deferred).toHaveLength(1)
+  await page.goto(`/account/order?id=${deferred[0].id}`, { waitUntil: 'networkidle' })
+  await expect(page.getByText(/Срок оплаты прошёл .* просрочка \d+ дн\./)).toBeVisible()
+  await expect(page.getByText(/Отсрочка оплаты по этому заказу согласована с менеджером/)).toBeVisible()
+  await expect(page.locator('.dash-head')).toContainText('Просрочен')
+  // Оплата закрывает просрочку
+  await page.getByRole('button', { name: /Провести оплату/ }).click()
+  await expect(page.getByText(/Срок оплаты прошёл/)).toHaveCount(0)
+  await expect(page.locator('.dash-head')).toContainText('Оплачен')
   expect(errors).toEqual([])
 })
 

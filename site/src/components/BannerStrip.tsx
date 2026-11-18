@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Banner } from '@/lib/cms'
-import { useBanners, useFileUrl } from '@/lib/client/cms'
+import type { BannersPlace } from '@/lib/cms-content'
+import { useBanners, useFileUrl, useHome } from '@/lib/client/cms'
 import { Icon } from './Icon'
 
 /** Картинка баннера: из каталога (WebP трёх размеров) или загруженная маркетологом в CMS. */
@@ -41,7 +42,8 @@ const AUTOPLAY = 7000
  * на копию и, когда лента остановилась, незаметно встаёт на настоящий первый; «назад» с первого —
  * наоборот: мгновенно на копию (выглядит так же) и плавно влево на последний.
  */
-export function BannerStrip({ defaults }: { defaults: { id: string; title: string; link: string }[] }) {
+export function BannerStrip({ defaults, place }: { defaults: { id: string; title: string; link: string }[]; place?: BannersPlace }) {
+  const where = useHome().bannersPlace
   const list = useBanners(defaults).filter((b) => b.on)
   const track = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(0)
@@ -100,7 +102,7 @@ export function BannerStrip({ defaults }: { defaults: { id: string; title: strin
     return () => clearTimeout(id)
   }, [at, n, hold, seen, go])
 
-  if (!n) return null
+  if (!n || (place && place !== where)) return null
   return (
     <section className="section-tight">
       <div className="wrap">

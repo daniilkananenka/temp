@@ -10,6 +10,14 @@ export type CardItem = {
   price: number
   unit: string
   minOrder: number
+  /** Единиц в упаковке */
+  step: number
+  own: boolean
+  stock: 'in' | 'order'
+  /** Подраздел каталога — для выбора цвета */
+  group: string
+  /** Размеры одной строкой — для вида «списком» */
+  specs: string
   chips: string[]
   volume?: number
   shape?: string
@@ -27,6 +35,11 @@ export const cardFromIndex = (i: IndexItem): CardItem => ({
   price: i.p,
   unit: i.u,
   minOrder: i.m,
+  step: i.st,
+  own: i.o === 1,
+  stock: i.sk,
+  group: i.g,
+  specs: '',
   chips: i.ch,
   volume: i.v,
   shape: i.sh,

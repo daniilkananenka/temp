@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import React from 'react'
-import { companyTitle, ORDER_STATUS, ORDER_STEPS, orderStepIndex, PAY_STATE, payStateOf, remainingOf, termsLabel, type Company, type Finance, type Order } from '@/lib/model'
-import { formatMoney } from '@/lib/pricing'
+import { buyerTitle, companyTitle, ORDER_STATUS, ORDER_STEPS, orderStepIndex, PAY_STATE, payStateOf, remainingOf, type Company, type Finance, type Order } from '@/lib/model'
+import { formatMoney, roundMoney } from '@/lib/pricing'
 import { Icon } from '../Icon'
 
 export const money = (v: number) => formatMoney(v)
@@ -37,43 +37,22 @@ export function OrderProgress({ o }: { o: Order }) {
   )
 }
 
-export function TermsChip({ c }: { c: Company }) {
-  if (c.status === 'checking') return <span className="st new">Проверяется</span>
-  return <span className={`st ${c.terms.kind === 'deferral' ? 'good' : 'muted'}`}>{termsLabel(c.terms)}</span>
+/** Статус организации: пока менеджер проверяет реквизиты */
+export function StatusChip({ c }: { c: Company }) {
+  return c.status === 'checking' ? <span className="st new">Проверяется</span> : null
 }
 
-/** Лимит отсрочки: сколько занято долгом и заказами в работе, сколько доступно. */
-export function LimitBar({ fin }: { fin: Finance }) {
-  if (!fin.limit) return null
-  const pct = (v: number) => `${Math.min(100, (v / fin.limit) * 100)}%`
-  const debtOk = Math.max(0, fin.debt - fin.overdue)
-  return (
-    <div className="limit">
-      <div className="limit-bar" role="img" aria-label={`Лимит ${money(fin.limit)}, доступно ${money(fin.available)}`}>
-        <span className="lb-over" style={{ width: pct(fin.overdue) }} />
-        <span className="lb-debt" style={{ width: pct(debtOk) }} />
-        <span className="lb-res" style={{ width: pct(fin.reserved) }} />
-      </div>
-      <div className="limit-legend tiny">
-        {fin.overdue > 0 && (
-          <span>
-            <i className="lb-over" /> просрочено {money(fin.overdue)}
-          </span>
-        )}
-        <span>
-          <i className="lb-debt" /> долг {money(debtOk)}
-        </span>
-        {fin.reserved > 0 && (
-          <span>
-            <i className="lb-res" /> в работе {money(fin.reserved)}
-          </span>
-        )}
-        <span>
-          <i className="lb-free" /> доступно <b>{money(fin.available)}</b> из {money(fin.limit)}
-        </span>
-      </div>
-    </div>
-  )
+/** Роль пользователя в организации */
+export function RoleChip({ owner }: { owner: boolean }) {
+  return <span className={`st ${owner ? 'info' : 'muted'}`}>{owner ? 'Владелец' : 'Участник'}</span>
+}
+
+/** Деньги по организации одной строкой — только факты по счетам, без лимитов и «доступно» */
+export function MoneyLine({ fin }: { fin: Finance }) {
+  const open = roundMoney(fin.toPay + fin.debt)
+  if (fin.overdue > 0) return <p className="small bad">Просрочена оплата: {money(fin.overdue)}</p>
+  if (open > 0) return <p className="small muted">К оплате по счетам: {money(open)}</p>
+  return <p className="small muted">Неоплаченных счетов нет</p>
 }
 
 export function CompanyName({ c, link = false }: { c: Company; link?: boolean }) {
@@ -85,14 +64,15 @@ export function CompanyName({ c, link = false }: { c: Company; link?: boolean })
   return link ? <Link href={`/account/company?id=${c.id}`}>{t}</Link> : <span>{t}</span>
 }
 
-export function OrderRow({ o, c, now }: { o: Order; c?: Company; now: number }) {
+export function OrderRow({ o, c, now, by }: { o: Order; c?: Company; now: number; by?: string }) {
   const rem = remainingOf(o)
   return (
     <Link className="orow" href={`/account/order?id=${o.id}`}>
       <span className="orow-main">
         <b className="mono">{o.number}</b>
         <span className="tiny dim">
-          {date(o.createdAt)} · {o.lines.length} поз.{c ? ` · ${companyTitle(c)}` : ''}
+          {date(o.createdAt)} · {o.lines.length} поз.{c ? ` · ${companyTitle(c)}` : !o.companyId ? ` · ${buyerTitle(o)}` : ''}
+          {by && by !== 'вы' ? ` · оформил ${by}` : ''}
         </span>
       </span>
       <span className="orow-st">

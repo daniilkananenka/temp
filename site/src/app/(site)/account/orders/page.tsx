@@ -9,13 +9,13 @@ import { Select } from '@/components/Select'
 
 const TABS: { key: string; label: string; test: (o: Order, now: number) => boolean }[] = [
   { key: 'all', label: 'Все', test: () => true },
-  { key: 'work', label: 'В работе', test: (o) => ['review', 'approval', 'invoiced', 'assembling'].includes(o.status) },
+  { key: 'work', label: 'В работе', test: (o) => ['review', 'invoiced', 'assembling'].includes(o.status) },
   { key: 'pay', label: 'К оплате', test: (o, now) => o.status === 'invoiced' || ['awaiting', 'partial', 'overdue', 'due'].includes(payStateOf(o, now)) },
   { key: 'done', label: 'Завершённые', test: (o) => o.status === 'done' || o.status === 'cancelled' },
 ]
 
 export default function OrdersPage() {
-  const { now, orders, companies, companyOf } = useAccount()
+  const { now, orders, companies, companyOf, placedBy } = useAccount()
   const [tab, setTab] = useState('all')
   const [company, setCompany] = useState('')
   const [q, setQ] = useState('')
@@ -25,7 +25,7 @@ export default function OrdersPage() {
   const list = orders.filter(
     (o) =>
       t.test(o, now) &&
-      (!company || o.companyId === company) &&
+      (!company || (company === 'person' ? !o.companyId : o.companyId === company)) &&
       (!needle || o.number.toLowerCase().includes(needle) || (o.po ?? '').toLowerCase().includes(needle) || o.lines.some((l) => (skuNeedle !== '' && (l.sku ?? '').toLowerCase().replace(/[\s-]/g, '').includes(skuNeedle)) || l.name.toLowerCase().includes(needle))),
   )
 
@@ -45,13 +45,13 @@ export default function OrdersPage() {
             </button>
           ))}
         </div>
-        {companies.length > 1 && (
+        {companies.length + (orders.some((o) => !o.companyId) ? 1 : 0) > 1 && (
           <Select
             size="sm"
-            aria-label="Юрлицо"
+            aria-label="Покупатель"
             value={company}
             onChange={setCompany}
-            options={[{ value: '', label: 'Все юрлица' }, ...companies.map((c) => ({ value: c.id, label: companyTitle(c) }))]}
+            options={[{ value: '', label: 'Все покупатели' }, ...companies.map((c) => ({ value: c.id, label: companyTitle(c) })), ...(orders.some((o) => !o.companyId) ? [{ value: 'person', label: 'Частное лицо' }] : [])]}
           />
         )}
         <input className="input input-sm" type="search" placeholder="Номер, № заявки, артикул" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск по заказам" />
@@ -59,11 +59,11 @@ export default function OrdersPage() {
       {list.length ? (
         <div className="olist">
           {list.map((o) => (
-            <OrderRow key={o.id} o={o} c={companyOf(o)} now={now} />
+            <OrderRow key={o.id} o={o} c={companyOf(o)} now={now} by={placedBy(o)} />
           ))}
         </div>
       ) : (
-        <Empty icon="box" title={orders.length ? 'Ничего не нашлось' : 'Заказов пока нет'} text={orders.length ? 'Измените фильтр' : 'Соберите корзину в каталоге и оформите заказ на своё юрлицо'} action={!orders.length ? <Link className="btn btn-primary" href="/catalog">Открыть каталог</Link> : undefined} />
+        <Empty icon="box" title={orders.length ? 'Ничего не нашлось' : 'Заказов пока нет'} text={orders.length ? 'Измените фильтр' : 'Соберите корзину в каталоге и оформите заказ как частное лицо или на организацию'} action={!orders.length ? <Link className="btn btn-primary" href="/catalog">Открыть каталог</Link> : undefined} />
       )}
     </div>
   )

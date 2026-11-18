@@ -1,7 +1,26 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { bannersFromCatalog, collectionState, DEFAULT_COLLECTIONS, emptyCMS, sanitizeCMS, type Banner, type Collection } from '../cms'
+import { bannersFromCatalog, collectionState, DEFAULT_COLLECTIONS, emptyCMS, sanitizeCMS, type Banner, type CMS, type Collection } from '../cms'
+import {
+  BASE_COLOR,
+  DEFAULT_COLORS,
+  productColors,
+  DEFAULT_CONTACTS,
+  DEFAULT_HOME,
+  DEFAULT_PAGES,
+  NEWS_URL,
+  parsePost,
+  DEFAULT_TARIFFS,
+  type ColorSettings,
+  type Contacts,
+  type HomeSettings,
+  type PageKey,
+  type PageText,
+  type Post,
+  type StockState,
+  type Tariff,
+} from '../cms-content'
 import { loadFile, saveFiles } from './files'
 import { createStore } from './store'
 
@@ -12,7 +31,7 @@ import { createStore } from './store'
 export const cmsStore = createStore('amina-cms', emptyCMS, sanitizeCMS)
 
 export const useCollections = () => cmsStore.use((s) => s.collections ?? DEFAULT_COLLECTIONS)
-export const useEdited = () => cmsStore.use((s) => s.collections !== null || s.banners !== null)
+export const useEdited = () => cmsStore.use((s) => Object.entries(s).some(([k, v]) => k !== 'v' && v !== null))
 
 /** Подборки, которые сейчас видны на сайте: опубликованы и в сроке показа. */
 export function useLiveCollections() {
@@ -24,6 +43,77 @@ export function useBanners(defaults: { id: string; title: string; link: string }
   const saved = cmsStore.use((s) => s.banners)
   return useMemo(() => saved ?? bannersFromCatalog(defaults), [saved, defaults])
 }
+
+/** Раздел CMS: сохранённая правка или исходные данные */
+const section = <K extends keyof CMS>(k: K, fallback: NonNullable<CMS[K]>) => () => cmsStore.use((s) => (s[k] ?? fallback) as NonNullable<CMS[K]>)
+const setSection = <K extends keyof CMS>(k: K) => (v: CMS[K]) => cmsStore.set((s) => ({ ...s, [k]: v }))
+
+export const useHome = section('home', DEFAULT_HOME)
+export const setHome = setSection('home') as (v: HomeSettings) => void
+/** Перенесённые с amina.by записи: один запрос на всё время работы вкладки */
+let seedPosts: Post[] | null = null
+let seedLoad: Promise<Post[]> | null = null
+const loadSeedPosts = () =>
+  (seedLoad ??= fetch(NEWS_URL)
+    .then((r) => r.json())
+    .then((list: unknown[]) => (seedPosts = list.map(parsePost).filter((p): p is Post => p !== null)))
+    .catch(() => (seedPosts = [])))
+
+/** Записи «Акций и новостей»: правки CMS или исходные, перенесённые с amina.by. null — исходные ещё загружаются */
+export function usePostsState(): Post[] | null {
+  const saved = cmsStore.use((s) => s.posts)
+  const [seed, setSeed] = useState(seedPosts)
+  useEffect(() => {
+    if (saved || seed) return
+    let alive = true
+    void loadSeedPosts().then((p) => alive && setSeed(p))
+    return () => {
+      alive = false
+    }
+  }, [saved, seed])
+  return saved ?? seed
+}
+export const usePosts = (): Post[] => usePostsState() ?? []
+export const setPosts = setSection('posts') as (v: Post[]) => void
+export const useContacts = section('contacts', DEFAULT_CONTACTS)
+export const setContacts = setSection('contacts') as (v: Contacts) => void
+export const useTariffs = section('tariffs', DEFAULT_TARIFFS)
+export const setTariffs = setSection('tariffs') as (v: Tariff[]) => void
+export const useColors = section('colors', DEFAULT_COLORS)
+export const setColors = setSection('colors') as (v: ColorSettings) => void
+export const useStockOverrides = section('stock', {})
+export const setStockOverrides = setSection('stock') as (v: Record<string, StockState>) => void
+
+export function usePage(k: PageKey): PageText {
+  const saved = cmsStore.use((s) => s.pages?.[k])
+  return saved ?? DEFAULT_PAGES[k]
+}
+export const setPage = (k: PageKey, p: PageText) => cmsStore.set((s) => ({ ...s, pages: { ...(s.pages ?? {}), [k]: p } }))
+
+/** Записи «Акций и новостей» на сайте: опубликованы, новые сверху */
+export function useLivePosts() {
+  const all = usePosts()
+  return useMemo(() => all.filter((p) => p.status === 'live').sort((a, b) => b.date.localeCompare(a.date)), [all])
+}
+
+/** Наличие товара: ручная отметка в CMS, иначе правило каталога */
+export function useStock(slug: string, fallback: StockState): StockState {
+  return cmsStore.use((s) => s.stock?.[slug] ?? fallback)
+}
+
+/** Цвета для товара раздела cat; null — товар только в базовом цвете */
+/** Палитра товара в карточке: цвет — свойство товара (отметка каталога + правка в CMS) */
+export function useColorsFor(slug: string, colored: boolean) {
+  const c = useColors()
+  return useMemo(() => {
+    const list = productColors(c, slug, colored)
+    return list ? { markup: c.markup, colors: list } : null
+  }, [c, slug, colored])
+}
+export const colorName = (c: ColorSettings, id: string | undefined) => (id && id !== BASE_COLOR ? c.colors.find((x) => x.id === id)?.name ?? null : null)
+
+/** Активен ли элемент главной по флагу и сроку показа */
+export const isShown = (x: { on: boolean }) => x.on
 
 const collections = () => cmsStore.get().collections ?? DEFAULT_COLLECTIONS
 const setCollections = (list: Collection[]) => cmsStore.set((s) => ({ ...s, collections: list }))

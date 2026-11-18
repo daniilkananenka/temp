@@ -182,6 +182,11 @@
         "source": "/catalog/dekorativnye-gorshki-dlya-cvetov",
         "destination": "/catalog/kashpo-i-vazony",
         "type": 301
+      },
+      {
+        "source": "/info/b2b",
+        "destination": "/info/payment",
+        "type": 301
       }
     ]
   }

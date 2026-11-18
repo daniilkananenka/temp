@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
 import { FILE_ACCEPT, FILE_LIMITS, fileSize, saveFiles } from '@/lib/client/files'
-import { companyTitle, type Req, type RequestItem } from '@/lib/model'
+import { companiesOf, companyTitle, type Req, type RequestItem } from '@/lib/model'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
@@ -21,7 +21,7 @@ type Props = {
 export function RequestForm({ kind, subject, items = [], messageLabel = 'Комментарий', submitLabel = 'Отправить заявку', withFiles }: Props) {
   const s = useDB()
   const user = s.session ? s.users.find((u) => u.id === s.session) : undefined
-  const company = useMemo(() => s.companies.find((c) => c.userId === user?.id), [s.companies, user])
+  const company = useMemo(() => companiesOf(s.companies, user)[0], [s.companies, user])
   const [error, setError] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [sending, setSending] = useState(false)

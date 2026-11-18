@@ -330,7 +330,9 @@ const categories = flat.map((c, i) => {
   const fbPath = path.join(ROOT, 'firebase.json')
   const fb = JSON.parse(fs.readFileSync(fbPath, 'utf8'))
   const newSlugs = new Set(flat.map((c) => c.slug))
-  fb.hosting.redirects = rows.filter((r) => !newSlugs.has(r.a.slug)).map((r) => ({ source: r.from, destination: r.to, type: 301 }))
+  // Страницы, убранные с сайта: «Отсрочка платежа» (решение 16.11 — не рекламировать отсрочку)
+  const pages = [{ source: '/info/b2b', destination: '/info/payment', type: 301 }]
+  fb.hosting.redirects = [...rows.filter((r) => !newSlugs.has(r.a.slug)).map((r) => ({ source: r.from, destination: r.to, type: 301 })), ...pages]
   fs.writeFileSync(fbPath, JSON.stringify(fb, null, 2) + '\n')
 }
 

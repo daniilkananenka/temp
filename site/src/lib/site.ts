@@ -14,7 +14,9 @@ export type Site = {
   digits: number
   phones: Phone[]
   emails: { label: string; email: string }[]
-  warehouses: { title: string; city: string; address: string; hours: string }[]
+  warehouses: { title: string; city: string; address: string; hours: string; lat: number; lon: number }[]
+  /** Розница: магазин на Wildberries (пока главная WB, без привязки к товарам) */
+  wbUrl: string
   legalEntity: string
   legalDetails: string
   bank: string
@@ -42,7 +44,8 @@ export const SITE: Site = {
     { label: 'Отдел продаж', email: 'sale01@amina.by' },
     { label: 'Заказы', email: 'zakaz@amina.by' },
   ],
-  warehouses: [{ title: 'Склад и самовывоз', city: 'Гродно', address: 'г. Гродно, ул. Горького, 91', hours: 'Пн–Пт 8:30–17:00' }],
+  warehouses: [{ title: 'Склад и самовывоз', city: 'Гродно', address: 'г. Гродно, ул. Горького, 91', hours: 'Пн–Пт 8:30–17:00', lat: 53.71205, lon: 23.81518 }],
+  wbUrl: 'https://www.wildberries.by/',
   legalEntity: 'ООО «ПНД-Групп»',
   legalDetails: '231741, Гродненская обл., Гродненский р-н, д. Новая Гожа, 16',
   bank: 'р/с BY00 DEMO 0000 0000 0000 0000 0000 · БИК DEMOBY2X',

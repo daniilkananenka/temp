@@ -10,8 +10,9 @@ import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { useColors } from '@/lib/client/cms'
 import { cancelOrder, simulatePayment } from '@/lib/client/db'
-import { DAY, overdueOrdersOf, paidOf, remainingOf } from '@/lib/model'
+import { buyerTitle, DAY, overdueOrdersOf, paidOf, PAY_METHOD, remainingOf } from '@/lib/model'
 import { fmtQty } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
@@ -27,8 +28,9 @@ function OrderView() {
   const params = useSearchParams()
   const id = params.get('id')
   const router = useRouter()
-  const { now, orders, companyOf } = useAccount()
+  const { now, orders, companyOf, placedBy } = useAccount()
   const idx = useCatalogIndex()
+  const colors = useColors()
   const o = orders.find((x) => x.id === id)
   const [, force] = useState(0)
   // Обратный отсчёт до следующего действия менеджера в демо
@@ -48,22 +50,19 @@ function OrderView() {
       </div>
     )
   }
-  const c = companyOf(o)!
+  const c = companyOf(o)
   const r = SITE
+  const manager = c?.manager ?? { name: 'Ирина Ковалёва', phone: SITE.phones[0].display }
   const rem = remainingOf(o)
   const paid = paidOf(o)
   const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
-  const canCancel = ['review', 'approval'].includes(o.status) || (o.status === 'invoiced' && paid === 0)
+  const canCancel = o.status === 'review' || (o.status === 'invoiced' && paid === 0)
   const cancelled = o.status === 'cancelled'
-  // Согласование отсрочки ждёт оплаты просроченных счетов: показываем, что именно оплатить, вместо бессмысленного отсчёта
-  const blockers = o.next?.step === 'approve' && !cancelled ? overdueOrdersOf(o.companyId, orders, now).filter((x) => x.id !== o.id) : []
-  const blockSum = blockers.reduce((s, x) => s + remainingOf(x), 0)
-  // Заказ на отсрочке, а договора об отсрочке ещё нет: ждёт одобрения запроса
-  const waitTerms = o.next?.step === 'approve' && !cancelled && o.payment === 'deferral' && c.terms.kind !== 'deferral'
-  const termsSecs = c.next?.step === 'approveTerms' ? Math.max(0, Math.ceil((c.next.at - Date.now()) / 1000)) : 0
   // Отсрочка: до отгрузки платить нечего — срок отсчитывается с даты отгрузки, кнопок оплаты не показываем
   const beforeShipment = o.payment === 'deferral' && !o.shippedAt
-  const canPay = !!o.invoice && rem > 0 && !cancelled && !beforeShipment
+  // Оплата при получении (картой на складе, наложенный платёж): по счёту платить нечего
+  const atReceipt = o.payMethod === 'card' || o.payMethod === 'cod'
+  const canPay = !!o.invoice && rem > 0 && !cancelled && !beforeShipment && !atReceipt
   const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
   const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem)}`
 
@@ -77,8 +76,8 @@ function OrderView() {
           <div>
             <h1 className="page-title mono">{o.number}</h1>
             <p className="muted small">
-              от {date(o.createdAt)} · <CompanyName c={c} link />
-              {o.po && ` · ваш № ${o.po}`}
+              от {date(o.createdAt)} · {c ? <CompanyName c={c} link /> : buyerTitle(o)}
+              {o.po && ` · ваш № ${o.po}`} · оформил {placedBy(o)}
             </p>
           </div>
           <div className="row">
@@ -90,45 +89,49 @@ function OrderView() {
 
       {params.get('placed') === '1' && !cancelled && (
         <div className="alert alert-ok">
-          <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату. Уведомления о смене статуса приходят на почту
+          {o.status === 'invoiced' ? (
+            <>
+              <b>Заказ {o.number} оформлен, счёт {o.invoice?.number} уже готов.</b> Всё в наличии — счёт сформирован автоматически, без ожидания менеджера. После оплаты заказ уйдёт на сборку
+            </>
+          ) : (
+            <>
+              <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату. Уведомления о смене статуса приходят на почту
+            </>
+          )}
         </div>
       )}
 
       <OrderProgress o={o} />
 
-      {blockers.length > 0 ? (
-        <div className="alert alert-bad action-alert">
-          <Icon name="alert" size={18} />
+      {/* Отсрочку по этому заказу согласовал менеджер — клиент её не выбирал. Видно срок и просрочку, если она есть */}
+      {o.payment === 'deferral' && !cancelled && rem > 0 && (
+        <div className={`alert ${overdueDays ? 'alert-bad' : 'alert-info'} action-alert`}>
+          <Icon name={overdueDays ? 'alert' : 'clock'} size={18} />
           <div>
-            <b>Согласование начнётся после погашения просрочки: {money(blockSum)}</b>
+            <b>
+              {overdueDays
+                ? `Срок оплаты прошёл ${date(o.invoice!.dueAt!)} — просрочка ${overdueDays} дн.`
+                : o.invoice?.dueAt
+                  ? `Оплатить до ${date(o.invoice.dueAt)}`
+                  : `Оплата — в течение ${o.deferralDays} дней после отгрузки`}
+            </b>
             <span className="small">
-              {blockers.length === 1 ? `Счёт ${blockers[0].invoice!.number}, срок был ${date(blockers[0].invoice!.dueAt!)}` : `Просроченных счетов: ${blockers.length}`}. Пока долг не погашен, отгрузку с отсрочкой не согласуют
+              Отсрочка оплаты по этому заказу согласована с менеджером {manager.name}
+              {overdueDays ? `. Осталось оплатить ${money(rem)}` : ''}
             </span>
           </div>
-          <Link className="btn btn-sm btn-bad" href={`/account/finance?company=${o.companyId}`}>
-            Погасить просрочку
-          </Link>
         </div>
-      ) : waitTerms ? (
-        <div className="alert alert-info action-alert">
-          <Icon name="wallet" size={18} />
-          <div>
-            <b>Заказ ждёт одобрения отсрочки</b>
-            <span className="small">
-              {c.termsRequest?.status === 'sent' ? `Запрос отсрочки ${c.termsRequest.days} дней на рассмотрении. ` : ''}Предоплата не нужна: заказ подтвердят сразу после одобрения.
-              {c.status === 'checking' ? ' Демо: ответ придёт после проверки реквизитов' : termsSecs ? ` Демо: менеджер одобрит отсрочку через ${termsSecs} с` : ''}
-            </span>
-          </div>
-          <Link className="btn btn-sm btn-ghost" href={`/account/company?id=${c.id}`}>
-            Запрос отсрочки
-          </Link>
-        </div>
-      ) : o.status === 'invoiced' && !cancelled ? (
+      )}
+      {o.status === 'invoiced' && !cancelled ? (
         <div className="alert alert-info action-alert">
           <Icon name="doc" size={18} />
           <div>
-            <b>Счёт выставлен, ждём оплату</b>
-            <span className="small">Заказ по предоплате: сборка начнётся после поступления оплаты по счёту {o.invoice?.number}</span>
+            <b>{o.payMethod === 'erip' ? 'Счёт в ЕРИП выставлен, ждём оплату' : 'Счёт выставлен, ждём оплату'}</b>
+            <span className="small">
+              {o.payMethod === 'erip'
+                ? `ЕРИП → «E-POS — оплата товаров и услуг» → номер ${o.invoice?.number}. Сборка начнётся после оплаты`
+                : `Сборка начнётся после поступления оплаты по счёту ${o.invoice?.number}. Оплата отмечается автоматически по выписке банка`}
+            </span>
           </div>
         </div>
       ) : (
@@ -137,15 +140,10 @@ function OrderView() {
           <div className="alert alert-demo">
             <Icon name="clock" size={16} />
             <span>
-              Демо: {o.next.step === 'approve' ? 'руководитель отдела продаж согласует заказ' : o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
+              Демо: {o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
             </span>
           </div>
         )
-      )}
-      {o.status === 'approval' && o.approvalReason && !waitTerms && (
-        <div className="alert alert-warn">
-          <b>На согласовании:</b> {o.approvalReason}
-        </div>
       )}
 
       <div className="grid cols-2 order-cards">
@@ -153,9 +151,13 @@ function OrderView() {
           <h2 className="h3">Оплата</h2>
           <dl className="kv">
             <dt>Условия</dt>
-            <dd>{o.payment === 'deferral' ? `Отсрочка ${o.deferralDays} дней после отгрузки` : 'Предоплата по счёту'}</dd>
-            <dt>Счёт</dt>
-            <dd>{cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
+            <dd>{o.payment === 'deferral' ? `Отсрочка ${o.deferralDays} дней после отгрузки — согласована менеджером` : o.payMethod && o.payMethod !== 'invoice' ? PAY_METHOD[o.payMethod] : 'Предоплата по счёту'}</dd>
+            {!atReceipt && (
+              <>
+                <dt>Счёт</dt>
+                <dd>{cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
+              </>
+            )}
             <dt>Сумма</dt>
             <dd className="mono">{money(o.total)}</dd>
             {paid > 0 && (
@@ -185,7 +187,7 @@ function OrderView() {
               </>
             )}
           </dl>
-          {o.invoice && !cancelled && (
+          {o.invoice && !cancelled && !atReceipt && (
             <div className="row" style={{ marginTop: 14 }}>
               <Link className="btn btn-ghost btn-sm" href={`/account/doc?kind=invoice&id=${o.id}`} target="_blank">
                 <Icon name="print" size={14} /> Счёт на оплату
@@ -219,7 +221,12 @@ function OrderView() {
           <h2 className="h3">Получение</h2>
           <dl className="kv">
             <dt>Способ</dt>
-            <dd>{o.delivery.title}</dd>
+            <dd>
+              {o.delivery.title}
+              {o.delivery.days && <span className="tiny dim block">{o.delivery.days}</span>}
+            </dd>
+            <dt>Стоимость</dt>
+            <dd>{o.delivery.cost ? `≈ ${money(o.delivery.cost)}, оплата перевозчику при получении` : 'бесплатно'}</dd>
             {o.delivery.address && (
               <>
                 <dt>Адрес</dt>
@@ -244,15 +251,18 @@ function OrderView() {
             <dd>≈ {fmtQty(o.weight)} кг</dd>
           </dl>
           <div className="manager-card">
-            <span className="avatar">{c.manager.name.slice(0, 1)}</span>
+            <span className="avatar">{manager.name.slice(0, 1)}</span>
             <span>
-              <b>{c.manager.name}</b>
+              <b>{manager.name}</b>
               <span className="tiny dim block">Ваш менеджер</span>
             </span>
-            <a className="btn btn-ghost btn-sm" href={`tel:${c.manager.phone.replace(/[^\d+]/g, '')}`}>
-              <Icon name="phone" size={14} /> {c.manager.phone}
+            <a className="btn btn-ghost btn-sm" href={`tel:${manager.phone.replace(/[^\d+]/g, '')}`}>
+              <Icon name="phone" size={14} /> {manager.phone}
             </a>
           </div>
+          <Link className="link small" href={`/contacts?order=${o.number}#write`}>
+            <Icon name="chat" size={13} /> Написать по заказу: вопрос, отзыв или претензия
+          </Link>
         </div>
       </div>
 
@@ -269,12 +279,13 @@ function OrderView() {
               </tr>
             </thead>
             <tbody>
-              {o.lines.map((l) => (
-                <tr key={l.s}>
+              {o.lines.map((l, i) => (
+                <tr key={`${l.s}-${i}`}>
                   <td>
                     <Link className="link-plain" href={`/product/${l.s}`}>
                       {l.name}
                     </Link>
+                    {l.color && <span className="tiny block">Цвет: {l.color}</span>}
                     {l.sku && <span className="tiny dim mono block">{l.sku}</span>}
                   </td>
                   <td className="num mono">
@@ -298,13 +309,13 @@ function OrderView() {
               <span className="mono good">−{money(o.discount)}</span>
             </div>
           )}
-          <div>
-            <span>Доставка</span>
-            <span className="mono">{o.delivery.cost ? money(o.delivery.cost) : 'бесплатно'}</span>
-          </div>
           <div className="total">
-            <span>Итого</span>
+            <span>{atReceipt ? 'К оплате при получении' : 'К оплате по счёту'}</span>
             <span className="mono">{money(o.total)}</span>
+          </div>
+          <div>
+            <span>Доставка, отдельно</span>
+            <span className="mono">{o.delivery.cost ? `≈ ${money(o.delivery.cost)}` : 'бесплатно'}</span>
           </div>
         </div>
         {o.comment && <p className="small muted" style={{ marginTop: 14 }}>Комментарий: {o.comment}</p>}
@@ -337,7 +348,8 @@ function OrderView() {
             const lines = idx ? o.lines.filter((l) => idx.has(l.s)) : o.lines
             const skipped = o.lines.length - lines.length
             if (!lines.length) return toast({ text: 'Этих товаров больше нет в каталоге', tone: 'error', key: 'cart' })
-            addToCart(lines.map((l) => ({ s: l.s, q: l.qty })))
+            // Цвет — по названию из палитры CMS; если цвет убрали из палитры, позиция встанет в чёрном
+            addToCart(lines.map((l) => ({ s: l.s, q: l.qty, c: l.color ? colors.colors.find((x) => x.name === l.color)?.id : undefined })))
             toast({
               text: skipped ? `Добавлено ${lines.length} из ${o.lines.length} поз.: остальных больше нет в каталоге` : `Товары заказа ${o.number} добавлены в корзину`,
               action: { label: 'Перейти в корзину', href: '/cart' },

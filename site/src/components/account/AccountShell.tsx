@@ -11,10 +11,12 @@ const NAV = [
   { href: '/account', label: 'Обзор', icon: 'home' },
   { href: '/account/orders', label: 'Заказы', icon: 'box' },
   { href: '/account/finance', label: 'Взаиморасчёты', icon: 'wallet' },
-  { href: '/account/companies', label: 'Юрлица', icon: 'building' },
+  { href: '/account/companies', label: 'Организации и ИП', icon: 'building' },
   { href: '/account/requests', label: 'Заявки', icon: 'chat' },
   { href: '/account/profile', label: 'Профиль', icon: 'user' },
 ]
+
+const orgCount = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'организация' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'организации' : 'организаций'}`
 
 /** Оболочка кабинета: проверка входа, меню, имитация действий менеджера. */
 export function AccountShell({ children }: { children: React.ReactNode }) {
@@ -22,7 +24,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const path = usePathname()
   useManagerSim()
-  const { finance } = useAccount()
+  const { finance, companies } = useAccount()
   const overdue = [...finance.values()].some((f) => f.overdue > 0)
 
   useEffect(() => {
@@ -49,10 +51,15 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
           <span className="avatar">{user.name.slice(0, 1)}</span>
           <span>
             <b>{user.name}</b>
-            <span className="tiny dim">{user.email}</span>
+            <span className="tiny dim">{user.email || user.phone}</span>
+            <span className="tiny who-chip">
+              <Icon name={companies.length ? 'building' : 'user'} size={13} />
+              {companies.length ? orgCount(companies.length) : 'Частное лицо'}
+            </span>
           </span>
         </div>
-        {NAV.map((n) => (
+        {/* Взаиморасчёты — только у организаций: частное лицо платит каждый заказ сразу */}
+        {NAV.filter((n) => n.href !== '/account/finance' || companies.length > 0).map((n) => (
           <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>
             <Icon name={n.icon} size={16} /> {n.label}
             {n.href === '/account/finance' && overdue && <span className="dot-bad" aria-label="есть просрочка" />}

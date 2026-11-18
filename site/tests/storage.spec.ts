@@ -19,7 +19,11 @@ const PAGES = [
   '/cart',
   '/checkout',
   '/info/delivery',
-  '/info/b2b',
+  '/info/payment',
+  '/info/how-to-order',
+  '/contacts',
+  '/news',
+  '/news/item?p=akciya-1111-v-amina-skidka-11-na-sadovye-tovary-i-udobreniya',
   '/account',
   '/account/orders',
   '/account/finance',
@@ -195,7 +199,7 @@ test('свой аккаунт только с российским и казах
   expect(saved.session).toBe('u1')
   expect(saved.companies).toEqual([])
   expect(saved.orders).toEqual([])
-  // Кабинет предлагает добавить юрлицо, а оформление не пускает без него
+  // Кабинет предлагает добавить организацию, а оформление не пускает без него
   await page.goto('/account/companies', { waitUntil: 'load' })
-  await expect(page.getByText(/Добавить юрлицо/).first()).toBeVisible()
+  await expect(page.getByText(/Добавить организацию или ИП/).first()).toBeVisible()
 })

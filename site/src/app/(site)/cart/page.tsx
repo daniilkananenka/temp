@@ -8,10 +8,13 @@ import { Icon } from '@/components/Icon'
 import { QuickAdd } from '@/components/QuickOrder'
 import { toast } from '@/components/Toaster'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { clearCart, normalizeCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
+import { clearCart, lineKey, normalizeCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
+import { colorName, useColors } from '@/lib/client/cms'
+import { useActiveBuyer, useContractDiscount } from '@/lib/client/auth'
 import { useSession } from '@/lib/client/db'
+import { companyTitle } from '@/lib/model'
 import { useHydrated } from '@/lib/client/store'
-import { formatMoney, fmtQty, nextTier, roundMoney, tierDiscount, unitPrice } from '@/lib/pricing'
+import { formatMoney, fmtQty, nextTier, packOf, packWord, roundMoney, tierDiscount, unitPrice, withMarkup } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
 export default function CartPage() {
@@ -19,6 +22,10 @@ export default function CartPage() {
   const cart = useCart()
   const idx = useCatalogIndex()
   const user = useSession()
+  // Скидка по договору — того покупателя, что выбран в шапке («Покупаю для»)
+  const buyer = useActiveBuyer()
+  const contract = useContractDiscount()
+  const colors = useColors()
 
   // Позиции, которых уже нет в каталоге, не показываем «пустой корзиной», а убираем и говорим об этом
   useEffect(() => {
@@ -34,13 +41,15 @@ export default function CartPage() {
       .map((l) => ({ l, it: idx.get(l.s) }))
       .filter((x) => x.it)
       .map(({ l, it }) => {
-        const up = unitPrice(it!.p, l.q)
-        return { l, it: it!, up, total: roundMoney(up * l.q), disc: tierDiscount(l.q), next: nextTier(l.q) }
+        const color = colorName(colors, l.c)
+        const base = color ? withMarkup(it!.p, colors.markup) : it!.p
+        const up = unitPrice(base, l.q, it!.st)
+        return { l, it: it!, color, base, up, total: roundMoney(up * l.q), disc: tierDiscount(l.q, it!.st), next: nextTier(l.q, it!.st) }
       })
-  }, [cart, idx])
+  }, [cart, idx, colors])
   const subtotal = roundMoney(rows.reduce((s, r) => s + r.total, 0))
   const weight = Math.round(rows.reduce((s, r) => s + r.it.w * r.l.q, 0))
-  const saved = roundMoney(rows.reduce((s, r) => s + (r.it.p - r.up) * r.l.q, 0))
+  const saved = roundMoney(rows.reduce((s, r) => s + (r.base - r.up) * r.l.q, 0))
 
   return (
     <div className="wrap">
@@ -77,8 +86,8 @@ export default function CartPage() {
         <div className="cart">
           <div className="stack">
             <div className="cart-items">
-              {rows.map(({ l, it, up, total, disc, next }) => (
-                <div className="cart-row" key={l.s}>
+              {rows.map(({ l, it, color, up, total, disc, next }) => (
+                <div className="cart-row" key={lineKey(l)}>
                   <Link className="ci" href={`/product/${it.s}`} prefetch={false}>
                     {it.i ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -91,17 +100,27 @@ export default function CartPage() {
                     <Link className="name" href={`/product/${it.s}`} prefetch={false}>
                       {it.n}
                     </Link>
+                    {color && (
+                      <div className="small">
+                        Цвет: <b>{color}</b> <span className="dim">· +{colors.markup}%</span>
+                        {(!it.pq || l.q < it.pq) && <span className="tiny warn-ink block">Меньше паллеты: менеджер проверит остатки цветных и подтвердит заказ</span>}
+                      </div>
+                    )}
                     <div className="meta">
                       {it.k && <span className="mono">{it.k} · </span>}
                       {formatMoney(up)} / {it.u}
                       {disc > 0 && <span className="good"> · −{disc}% за объём</span>}
                     </div>
-                    {next && <div className="tiny dim">ещё {fmtQty(next.minQty - l.q)} {it.u} до скидки {next.discount}%</div>}
+                    {next && (
+                      <div className="tiny dim">
+                        ещё {packOf(it.st) > 1 ? `${fmtQty(Math.ceil((next.minQty - l.q) / it.st))} ${packWord(it.o === 1)}` : `${fmtQty(next.minQty - l.q)} ${it.u}`} до скидки {next.discount}%
+                      </div>
+                    )}
                   </div>
                   <div className="right">
-                    <QtyInput size="sm" value={l.q} min={it.m} step={it.st} onChange={(q) => setQty(l.s, q)} />
+                    <QtyInput size="sm" value={l.q} min={it.m} step={it.st} own={it.o === 1} unit={it.u} onChange={(q) => setQty(l.s, q, l.c)} />
                     <b className="mono">{formatMoney(total)}</b>
-                    <button type="button" className="link-btn" onClick={() => setQty(l.s, 0)}>
+                    <button type="button" className="link-btn" onClick={() => setQty(l.s, 0, l.c)}>
                       Удалить
                     </button>
                   </div>
@@ -130,15 +149,24 @@ export default function CartPage() {
                 <span className="mono">−{formatMoney(saved)}</span>
               </div>
             )}
+            {contract && (
+              <div className="line good">
+                <span>Скидка по договору {contract.pct}%</span>
+                <span className="mono">−{formatMoney(roundMoney((subtotal * contract.pct) / 100))}</span>
+              </div>
+            )}
             <div className="line total">
               <span>Товары</span>
-              <span className="mono">{formatMoney(subtotal)}</span>
+              <span className="mono">{formatMoney(contract ? roundMoney(subtotal - roundMoney((subtotal * contract.pct) / 100)) : subtotal)}</span>
             </div>
-            <p className="tiny dim">Скидка по договору юрлица и доставка посчитаются при оформлении. Цены в {SITE.currency}</p>
+            <p className="tiny dim">
+              {user && buyer.companies.length > 0 ? `Покупатель: ${buyer.company ? companyTitle(buyer.company) : 'частное лицо'} — сменить можно в шапке или при оформлении. ` : ''}
+              Доставка посчитается при оформлении. Цены в {SITE.currency}
+            </p>
             <Link className="btn btn-primary btn-lg btn-block" href={user ? '/checkout' : '/login?next=/checkout'}>
               Оформить заказ <Icon name="arrow" size={16} />
             </Link>
-            {!user && <p className="tiny dim center">Нужен вход: заказ оформляется на ваше юрлицо</p>}
+            {!user && <p className="tiny dim center">Нужен вход: заказы, счета и статусы видны в кабинете. Регистрация — минута</p>}
           </aside>
         </div>
       )}
