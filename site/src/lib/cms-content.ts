@@ -1,25 +1,23 @@
 /**
- * Разделы CMS кроме подборок и баннеров: главная (промо первого экрана, бегущая строка, место карусели),
+ * Разделы CMS кроме подборок и баннеров: главная (товары первого экрана, бегущая строка, место карусели),
  * акции и новости, контакты, тексты страниц, тарифы доставки, цвета горшков и наличие товаров.
  *
  * Как и подборки, в демо правки живут в браузере (lib/client/cms.ts). null в сохранении — раздел
  * не трогали, показываем исходные данные отсюда. Модуль общий для сервера и браузера.
  */
-import type { Accent, Cover } from './cms'
+import type { Cover } from './cms'
 
 // ---------- Главная ----------
 
-/** Промо на первом экране: акция, новинка или подборка — вместо статичной картинки с горшками */
-export type HeroPromo = {
-  on: boolean
-  eyebrow: string
-  title: string
-  text: string
-  cta: string
-  link: string
-  cover: Cover | null
-  accent: Accent
-}
+/**
+ * Товары на первом экране главной (до четырёх): крупное фото без фона и цветная надпись — сразу понятно, что это.
+ * Кликаются: ведут на товар или на выбранную страницу (акция, подборка).
+ * badge — выделенная часть надписи («−11%», «Новинка»); пусто у товара со скидкой — подставим процент. tone — цвет.
+ */
+export type ShowcaseTone = 'clay' | 'green' | 'sun' | 'ink'
+export const SHOWCASE_TONES: Record<ShowcaseTone, string> = { clay: 'Терракотовый', green: 'Зелёный', sun: 'Жёлтый', ink: 'Тёмный' }
+export type ShowcaseItem = { slug: string; badge: string; title: string; tone: ShowcaseTone; link: string }
+export const SHOWCASE_MAX = 4
 
 /** Показ — только переключателем «вкл/выкл»: сроков по датам нет (на демо их не проверить) */
 export type Ticker = { on: boolean; text: string; link: string }
@@ -33,7 +31,7 @@ export const BANNERS_PLACE: Record<BannersPlace, string> = {
 }
 
 /** novelties — товары блока «Новинки» на главной, в порядке показа */
-export type HomeSettings = { hero: HeroPromo; ticker: Ticker; bannersPlace: BannersPlace; novelties: string[] }
+export type HomeSettings = { showcase: ShowcaseItem[]; ticker: Ticker; bannersPlace: BannersPlace; novelties: string[] }
 
 /** Исходные новинки: позиции, которые Amina сама отмечает «Новинка» в каталоге, и новая серия кашпо */
 export const DEFAULT_NOVELTIES = [
@@ -44,16 +42,12 @@ export const DEFAULT_NOVELTIES = [
 ]
 
 export const DEFAULT_HOME: HomeSettings = {
-  hero: {
-    on: true,
-    eyebrow: 'Новинка сезона',
-    title: 'Цветные литые горшки',
-    text: 'Терракотовый, зелёный, синий и ещё четыре цвета. От одной паллеты — в производство под ваш заказ',
-    cta: 'Выбрать горшки',
-    link: '/catalog/gorshki-litye',
-    cover: { kind: 'product', img: '38349bb9a0be' },
-    accent: 'clay',
-  },
+  showcase: [
+    { slug: 'kasseta-16-yacheek-135-ml-595x195x127147mm-klubnika-lite-ist', badge: 'Эксклюзив', title: 'Кассеты для клубники', tone: 'green', link: '' },
+    { slug: 'gorshok-cvetochnyj-violetta-3-o430-mm-27-l-korichnevyj', badge: 'Новинка', title: 'Садовые горшки', tone: 'sun', link: '' },
+    { slug: 'omu-osennee-3-kg', badge: '', title: 'Удобрения на осень', tone: 'clay', link: '/news' },
+    { slug: 'gorshok-d9sm-h70mm-obem-03l-formovannyj', badge: '0,2–80 л', title: 'Горшки для рассады', tone: 'ink', link: '/catalog/gorshki-i-kontejnery' },
+  ],
   ticker: { on: true, text: 'До 30 ноября — скидка 11% на удобрения и грунты для осенней посадки', link: '/news' },
   bannersPlace: 'middle',
   novelties: DEFAULT_NOVELTIES,
@@ -292,7 +286,6 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const date = (v: unknown) => (typeof v === 'string' && DATE.test(v) ? v : '')
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
 const IMG_ID = /^[a-z0-9-]{1,40}$/
-const ACCENTS: Accent[] = ['berry', 'blue', 'green', 'clay', 'amber', 'ink']
 const link = (v: unknown) => {
   const s = str(v, 300)
   return s.startsWith('/') ? s : ''
@@ -306,21 +299,25 @@ export function parseCover(v: unknown): Cover | null {
   return null
 }
 
+const TONES = Object.keys(SHOWCASE_TONES) as ShowcaseTone[]
+function parseShowcase(v: unknown): ShowcaseItem[] {
+  if (!Array.isArray(v)) return DEFAULT_HOME.showcase
+  const seen = new Set<string>()
+  const out: ShowcaseItem[] = []
+  for (const x of v) {
+    if (!isObj(x) || typeof x.slug !== 'string' || !SLUG.test(x.slug) || seen.has(x.slug)) continue
+    seen.add(x.slug)
+    out.push({ slug: x.slug, badge: str(x.badge, 16), title: str(x.title, 40), tone: TONES.includes(x.tone as ShowcaseTone) ? (x.tone as ShowcaseTone) : 'clay', link: link(x.link) })
+    if (out.length >= SHOWCASE_MAX) break
+  }
+  return out
+}
+
 export function parseHome(v: unknown): HomeSettings | null {
-  if (!isObj(v) || !isObj(v.hero) || !isObj(v.ticker)) return null
-  const h = v.hero
+  if (!isObj(v) || !isObj(v.ticker)) return null
   const t = v.ticker
   return {
-    hero: {
-      on: h.on === true,
-      eyebrow: str(h.eyebrow, 40),
-      title: str(h.title, 80),
-      text: str(h.text, 220),
-      cta: str(h.cta, 40),
-      link: link(h.link) || '/catalog',
-      cover: parseCover(h.cover),
-      accent: ACCENTS.includes(h.accent as Accent) ? (h.accent as Accent) : 'clay',
-    },
+    showcase: parseShowcase(v.showcase),
     ticker: { on: t.on === true, text: str(t.text, 160), link: link(t.link) },
     bannersPlace: v.bannersPlace === 'top' || v.bannersPlace === 'bottom' ? v.bannersPlace : 'middle',
     novelties: Array.isArray(v.novelties) ? [...new Set(v.novelties.filter((s): s is string => typeof s === 'string' && SLUG.test(s)))].slice(0, 12) : DEFAULT_NOVELTIES,

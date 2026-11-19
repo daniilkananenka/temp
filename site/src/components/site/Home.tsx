@@ -1,46 +1,25 @@
 import Link from 'next/link'
-import type { CSSProperties } from 'react'
-import { products } from '@/lib/catalog'
-import { formatMoney } from '@/lib/pricing'
+import { getProduct } from '@/lib/catalog'
+import { DEFAULT_HOME } from '@/lib/cms-content'
 import { Icon } from '../Icon'
+import { HeroShowcase, type ShowcaseInfo } from './HeroShowcase'
 
 /**
  * Главная: первый экран и «о компании». Факты — с amina.by (главная и «О компании», 18.11):
  * производство с 2008 года, более 5800 клиентов, горшки 0,2–80 л, кассеты 6–104 ячейки, две технологии.
  */
 
-const POT_KINDS = new Set(['gorshki-myagkie', 'gorshki-litye'])
-/** Самый дешёвый горшок — для приписки «от … за штуку» */
-const potFrom = Math.min(...products.filter((p) => POT_KINDS.has(p.kind) && p.unit === 'шт').map((p) => p.price))
-
-/**
- * Товары, которые «летают» вокруг заголовка, — фото без фона и короткие приписки. Только украшение: не кликаются,
- * для экранного диктора скрыты. Шахматкой: слева край — ближе к тексту — край, справа наоборот, на разной высоте.
- * pos — место в процентах от первого экрана, r — наклон, d — сдвиг анимации, чтобы качались вразнобой.
- * in — сдвинут к тексту (на экране уже 1280 отодвигается к краю). На телефоне не показываем.
- */
-type Floater = { img: string; tag: string; pos: CSSProperties; w: number; r: number; d: number; in?: 'l' | 'r'; tone?: 'green' | 'clay' | 'ink' }
-const FLOATERS: Floater[] = [
-  { img: 'e9a694f4147e', tag: 'садовые кашпо', pos: { left: '3%', top: '7%' }, w: 150, r: -8, d: 0, tone: 'clay' },
-  { img: '4d5ef0eee976', tag: `от ${formatMoney(potFrom)} / шт`, pos: { left: '10%', top: '40%' }, w: 170, r: 5, d: 2.1, in: 'l', tone: 'green' },
-  { img: 'a0c99e78b543', tag: 'эксклюзив · клубника', pos: { left: '2%', bottom: '7%' }, w: 210, r: -4, d: 1.6, tone: 'green' },
-  { img: 'a48f0cca831b', tag: 'новинка · кашпо', pos: { right: '9%', top: '12%' }, w: 118, r: 7, d: 1.2, in: 'r' },
-  { img: '2aa1e3908478', tag: 'до 80 литров', pos: { right: '2%', top: '36%' }, w: 190, r: -5, d: 0.6, tone: 'ink' },
-  { img: 'fef486681137', tag: '−17% на сумки', pos: { right: '11%', bottom: '8%' }, w: 128, r: 6, d: 2.6, in: 'r', tone: 'clay' },
-]
+/** Исходный набор товаров первого экрана — с фото со сборки, чтобы был виден сразу, без мигания */
+const KNOWN: Record<string, ShowcaseInfo> = Object.fromEntries(
+  DEFAULT_HOME.showcase.flatMap((s) => {
+    const p = getProduct(s.slug)
+    return p ? [[s.slug, { img: p.img, ...(p.sale ? { sale: p.sale } : {}) }]] : []
+  }),
+)
 
 export function HomeHero() {
   return (
     <section className="h-hero">
-      <div className="h-floaters" aria-hidden="true">
-        {FLOATERS.map((f) => (
-          <span key={f.img} className={`h-fly${f.in ? ` in-${f.in}` : ''}`} style={{ ...f.pos, width: f.w, ['--r' as string]: `${f.r}deg`, animationDelay: `-${f.d}s` }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/img/p/${f.img}-a560.webp`} alt="" width={560} height={560} fetchPriority="low" />
-            <span className={`h-tag ${f.tone ?? ''}`}>{f.tag}</span>
-          </span>
-        ))}
-      </div>
       <div className="wrap h-hero-copy">
         <h1>
           Горшки и кассеты
@@ -57,6 +36,7 @@ export function HomeHero() {
           </Link>
         </div>
       </div>
+      <HeroShowcase known={KNOWN} />
     </section>
   )
 }

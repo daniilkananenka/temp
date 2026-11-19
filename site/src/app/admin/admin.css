@@ -219,3 +219,11 @@
   .adm-stock li { grid-template-columns: 44px minmax(0, 1fr); row-gap: 8px; }
   .adm-stock li > :nth-child(3) { grid-column: 2; justify-self: start; }
 }
+
+/* Главная: товары первого экрана — товар и под ним поля надписи */
+.adm-show { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-show > li { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 10px 12px 12px 6px; transition: box-shadow 0.22s ease, border-color 0.22s ease; }
+.adm-show.is-sorting { overflow: visible; }
+.adm-show-head { display: grid; grid-template-columns: 28px 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 13.5px; }
+.adm-show-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 10px 0 0 40px; }
+@media (max-width: 760px) { .adm-show-fields { grid-template-columns: minmax(0, 1fr); margin-left: 6px; } }

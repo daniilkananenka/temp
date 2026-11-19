@@ -1395,8 +1395,8 @@ a.ticker-in:hover .ticker-track > span:first-child { text-decoration: underline;
     radial-gradient(40% 55% at 94% 70%, #f6e3d6 0%, rgb(246 227 214 / 0%) 70%),
     var(--paper); }
 .h-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background-image: radial-gradient(rgb(29 92 60 / 14%) 1px, transparent 1.4px); background-size: 22px 22px; -webkit-mask-image: radial-gradient(70% 70% at 50% 50%, #000 30%, transparent 75%); mask-image: radial-gradient(70% 70% at 50% 50%, #000 30%, transparent 75%); }
-.h-hero-copy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: 128px 120px; max-width: 920px; }
-.h-hero h1 { font-size: clamp(40px, 6.6vw, 92px); line-height: 0.98; letter-spacing: -0.045em; font-weight: 800; }
+.h-hero-copy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: 176px 176px; max-width: 760px; }
+.h-hero h1 { font-size: clamp(40px, 5.6vw, 80px); line-height: 0.98; letter-spacing: -0.045em; font-weight: 800; }
 .h-accent { color: var(--green); background: linear-gradient(90deg, var(--green) 0%, var(--green-500) 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .h-hero .lead { font-size: clamp(16.5px, 1.5vw, 20px); line-height: 1.5; color: var(--ink-2); max-width: 54ch; margin: 22px 0 30px; text-wrap: balance; }
 .h-hero .hero-actions { justify-content: center; }
@@ -1404,17 +1404,47 @@ a.ticker-in:hover .ticker-track > span:first-child { text-decoration: underline;
 /* Две кнопки одной ширины — «Заказать» не теряется рядом с «Сделать расчёт» */
 .h-hero .hero-actions { display: grid; grid-template-columns: repeat(2, 240px); }
 .h-hero .hero-actions .btn { justify-content: center; }
-.h-floaters { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.h-fly { position: absolute; display: block; transform: rotate(var(--r)); animation: h-bob 7s ease-in-out infinite; will-change: transform; }
-.h-fly:nth-child(2n) { animation-duration: 8.5s; }
-.h-fly:nth-child(3n) { animation-duration: 6.2s; }
-.h-fly img { width: 100%; height: auto; display: block; filter: drop-shadow(0 22px 22px rgb(23 32 27 / 22%)); }
-.h-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%) rotate(calc(var(--r) * -1.4)); white-space: nowrap; padding: 6px 12px; border-radius: 100px; background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; box-shadow: 0 10px 24px -12px rgb(23 32 27 / 45%); border: 1px solid var(--line); }
-.h-tag.green { background: var(--green); color: #fff; border-color: transparent; }
-.h-tag.clay { background: var(--clay); color: #fff; border-color: transparent; }
-.h-tag.ink { background: var(--ink); color: #fff; border-color: transparent; }
-@keyframes h-bob { 0%, 100% { transform: translateY(0) rotate(var(--r)); } 50% { transform: translateY(-16px) rotate(calc(var(--r) + 2deg)); } }
-@media (prefers-reduced-motion: reduce) { .h-fly { animation: none; } }
+/* Товары первого экрана (CMS → Главная): по два слева и справа от заголовка — крупное фото без фона
+   и цветная надпись под ним («−11% Удобрения на осень»). Кликаются */
+.h-show { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.hs-item { position: absolute; width: 330px; display: flex; flex-direction: column; align-items: center; pointer-events: auto; color: var(--ink); text-decoration: none; }
+.hs-1 { left: max(16px, 3.5%); top: 4%; }
+.hs-2 { right: max(16px, 3.5%); top: 4%; }
+.hs-3 { left: max(16px, 7.5%); bottom: 4%; }
+.hs-4 { right: max(16px, 7.5%); bottom: 4%; }
+/* Надпись бывает шире фото: прижимаем её к внешнему краю, лишнее уходит к заголовку, а не за край экрана */
+.hs-1, .hs-3 { align-items: flex-start; }
+.hs-2, .hs-4 { align-items: flex-end; }
+.hs-img { align-self: center; }
+.hs-img { position: relative; display: block; width: 320px; height: 280px; animation: h-bob 7s ease-in-out infinite; }
+/* Подложка — шестиугольник в цвет надписи, как соты на баннерах Amina: у фото появляется цвет и вес */
+.hs-img::before { content: ''; position: absolute; inset: 4% 12%; z-index: -1; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); background: var(--hs-bg); transform: rotate(var(--hs-r, -6deg)); transition: transform 0.4s ease; }
+.hs-2 .hs-img::before, .hs-4 .hs-img::before { --hs-r: 7deg; }
+.hs-item:hover .hs-img::before { transform: rotate(0deg) scale(1.05); }
+.hs-2 .hs-img { animation-duration: 8.4s; animation-delay: -2s; }
+.hs-3 .hs-img { animation-duration: 6.6s; animation-delay: -1s; }
+.hs-4 .hs-img { animation-duration: 7.8s; animation-delay: -3s; }
+.hs-img img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 22px 20px rgb(23 32 27 / 24%)); transition: transform 0.3s ease; }
+/* Надпись: выделенная часть (−11%, Новинка) — крупно, дальше — что это. Чуть наклонена, как стикер */
+.hs-tag { display: inline-flex; align-items: baseline; gap: 8px; margin-top: -10px; padding: 10px 16px; border-radius: 100px; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; transform: rotate(-3deg); box-shadow: 0 14px 28px -14px rgb(23 32 27 / 60%); transition: transform 0.25s ease; }
+.hs-2 .hs-tag, .hs-4 .hs-tag { transform: rotate(3deg); }
+.hs-tag b { font: 800 18px/1 var(--font-display); letter-spacing: -0.01em; }
+/* Обрезаем у строк пустоту над заглавными и под базовой линией — текст ровно посередине плашки */
+.hs-tag > * { text-box: trim-both cap alphabetic; }
+.tone-clay { --hs-bg: linear-gradient(150deg, #f7dccb, #efc2a6); }
+.tone-green { --hs-bg: linear-gradient(150deg, #d6efdd, #b5e0c2); }
+.tone-sun { --hs-bg: linear-gradient(150deg, #fcefc4, #f7dc8e); }
+.tone-ink { --hs-bg: linear-gradient(150deg, #e6ebe7, #cfd8d2); }
+.tone-clay .hs-tag { background: var(--clay); color: #fff; }
+.tone-green .hs-tag { background: var(--green); color: #fff; }
+.tone-sun .hs-tag { background: #f6c443; color: var(--ink); }
+.tone-ink .hs-tag { background: var(--ink); color: #fff; }
+.hs-item:hover .hs-img img { transform: scale(1.07) translateY(-4px); }
+.hs-item:hover .hs-tag { transform: rotate(0deg) scale(1.04); }
+.hs-item:focus-visible { outline: none; }
+.hs-item:focus-visible .hs-tag { outline: 2px solid var(--green-500); outline-offset: 3px; }
+@keyframes h-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .hs-img { animation: none; } .hs-tag, .hs-img img { transition: none; } }
 
 
 /* О компании: текст слева; справа фото и две главные цифры поверх него — год и клиенты */
@@ -1447,10 +1477,17 @@ body:has(.h-about) .site-footer { margin-top: 0; }
 .sale-track::-webkit-scrollbar { display: none; }
 .sale-track > * { scroll-snap-align: start; }
 
-/* Сдвинутый к тексту слева — на экране уже 1280 чуть отходит к краю, иначе задел бы заголовок; справа запас есть */
-@media (max-width: 1280px) { .h-fly.in-l { translate: -3vw 0; } }
+/* Уже 1360 товары чуть меньше; уже 1100 — рядом с заголовком не помещаются: встают рядком под кнопками */
+@media (max-width: 1360px) { .hs-item { width: 270px; } .hs-img { width: 260px; height: 230px; } .hs-1 { left: 32px; } .hs-2 { right: 32px; } .hs-3 { left: 52px; } .hs-4 { right: 52px; } .hs-tag { font-size: 14px; } .hs-tag b { font-size: 16px; } }
 @media (max-width: 1100px) {
-  .h-fly { scale: 0.8; }
+  .h-hero-copy { padding-block: 96px 40px; }
+  .h-show { position: static; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; max-width: var(--maxw); margin-inline: auto; padding: 8px 16px 64px; }
+  .hs-item { position: relative; inset: auto; width: auto; align-items: center; }
+  .hs-img { width: 100%; max-width: 200px; height: 170px; }
+  .hs-tag { flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; white-space: normal; text-align: center; padding: 9px 12px; font-size: 13px; border-radius: 14px; }
+  .hs-tag b { font-size: 15px; }
+}
+@media (max-width: 1100px) {
   .sale-track { grid-auto-columns: calc((100% - 2 * 16px) / 3); }
 }
 @media (max-width: 860px) {
@@ -1461,9 +1498,12 @@ body:has(.h-about) .site-footer { margin-top: 0; }
   .h-stat-clients { right: 14px; top: 14px; }
 }
 @media (max-width: 760px) {
-  /* Телефон: без летающих товаров — на узком экране они громоздятся вокруг текста */
-  .h-floaters { display: none; }
-  .h-hero-copy { padding-block: 56px 60px; }
+  /* Телефон: товары плиткой 2×2 под кнопками, фото поменьше, без покачивания; надпись переносится */
+  .h-hero-copy { padding-block: 48px 24px; }
+  .h-show { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding-bottom: 40px; }
+  .hs-img { height: 130px; animation: none; }
+  .hs-tag { flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 100%; white-space: normal; text-align: center; padding: 8px 11px; font-size: 12px; border-radius: 14px; }
+  .hs-tag b { font-size: 14px; }
   .h-hero h1 { font-size: 40px; }
   .h-hero .lead { margin: 16px 0 22px; }
   .h-hero .hero-actions { align-self: stretch; grid-template-columns: 1fr; }
