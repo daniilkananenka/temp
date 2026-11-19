@@ -100,3 +100,49 @@ export function Empty({ icon, title, text, action }: { icon: string; title: stri
     </div>
   )
 }
+
+export type AttentionItem = { key: string; tone: 'bad' | 'info'; icon: string; title: string; sub?: string; action?: React.ReactNode }
+
+/**
+ * «Требует внимания» — одна строка с числом и самым важным пунктом; по нажатию раскрывается компактный список.
+ * Просрочка подсвечивает строку красным, остальное — спокойным синим. Нет пунктов — ничего не показываем.
+ */
+export function Attention({ items }: { items: AttentionItem[] }) {
+  if (!items.length) return null
+  const bad = items.some((i) => i.tone === 'bad')
+  const first = items[0]
+  return (
+    <details className={`attn${bad ? ' bad' : ''}`}>
+      <summary>
+        <span className="attn-ic">
+          <Icon name="bell" size={16} />
+          <span className="attn-n">{items.length}</span>
+        </span>
+        <span className="attn-text">
+          <b>Требует внимания</b>
+          {/* Вторая строка есть всегда — шапка не меняет высоту при открытии и блок не дёргается */}
+          <span className="attn-first">
+            {first.title}
+            {items.length > 1 && <span className="dim"> · и ещё {items.length - 1}</span>}
+          </span>
+          <span className="attn-open">Свернуть</span>
+        </span>
+        <Icon name="chev" size={14} className="attn-chev" />
+      </summary>
+      <ul className="attn-list">
+        {items.map((i) => (
+          <li key={i.key} className={i.tone}>
+            <span className="attn-li-ic">
+              <Icon name={i.icon} size={17} />
+            </span>
+            <span className="attn-body">
+              <b>{i.title}</b>
+              {i.sub && <span className="tiny">{i.sub}</span>}
+            </span>
+            {i.action && <span className="attn-act">{i.action}</span>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}

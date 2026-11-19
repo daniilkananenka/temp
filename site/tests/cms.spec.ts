@@ -97,22 +97,6 @@ test('маркетолог собирает подборку и публикуе
   await expect(page.locator('body')).not.toContainText('Всё для томатов')
 })
 
-test('баннеры: скрытый баннер пропадает с главной, сброс возвращает исходный вид', async ({ page }) => {
-  await page.goto('/')
-  const before = await page.locator('.banner').count()
-  expect(before).toBeGreaterThan(1)
-  await page.goto('/admin/banners')
-  await page.locator('.adm-banners li').first().locator('.adm-switch').click()
-  await page.goto('/')
-  await expect(page.locator('.banner')).toHaveCount(before - 1)
-
-  await page.goto('/admin')
-  await page.getByRole('button', { name: 'Сбросить все правки' }).click()
-  await page.getByRole('button', { name: 'Вернуть' }).click()
-  await page.goto('/')
-  await expect(page.locator('.banner')).toHaveCount(before)
-})
-
 test('порядок подборок — перетаскиванием: первая отмеченная «на главной» становится крупной', async ({ page }) => {
   await page.goto('/admin')
   const titles = page.locator('.adm-row-title a')

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { BASE_COLOR } from '@/lib/cms-content'
 import { useContractDiscount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
-import { useColorsFor, useStock } from '@/lib/client/cms'
+import { useColorsFor } from '@/lib/client/cms'
 import { formatMoney, fmtQty, nextTier, normalizeQty, packOf, packWord, roundMoney, tierDiscount, withMarkup } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
@@ -85,19 +85,19 @@ export function QtyInput({ value, onChange, min, step, size, own = false, unit =
   )
 }
 
-/** Наличие: правило каталога или ручная отметка маркетинга в CMS */
-export function StockChip({ s, stock }: { s: string; stock: 'in' | 'order' }) {
-  const st = useStock(s, stock)
-  return st === 'in' ? <span className="chip chip-green">В наличии</span> : <span className="chip chip-amber">Под заказ</span>
+/** Наличие — по правилу каталога: своё производство в наличии, сопутствующее под заказ (в рабочей версии — из учётной системы) */
+export function StockChip({ stock }: { stock: 'in' | 'order' }) {
+  return stock === 'in' ? <span className="chip chip-green">В наличии</span> : <span className="chip chip-amber">Под заказ</span>
 }
 
 /** Цена в карточке: базовая, а после входа — ещё и цена по договору юрлица */
-export function CardPrice({ price, unit }: { price: number; unit: string }) {
+export function CardPrice({ price, unit, old }: { price: number; unit: string; old?: number }) {
   const my = useContractDiscount()
   const mine = my ? roundMoney(price * (1 - my.pct / 100)) : price
   return (
     <span className="price-stack">
-      <span className="price">
+      {old ? <s className="price-old">{formatMoney(old)}</s> : null}
+      <span className={`price${old ? ' price-sale' : ''}`}>
         {formatMoney(price)}
         <small> / {unit}</small>
       </span>

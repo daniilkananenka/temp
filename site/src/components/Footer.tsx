@@ -20,7 +20,6 @@ export function Footer() {
             </Link>
           ))}
           <Link href="/calculator" prefetch={false}>Калькулятор питомниковода</Link>
-          <Link href="/quick-order" prefetch={false}>Быстрый заказ по артикулам</Link>
         </div>
         <div>
           <h2 className="fh">Покупателям</h2>
@@ -31,7 +30,6 @@ export function Footer() {
           <Link href="/account" prefetch={false}>Личный кабинет</Link>
           <Link href="/register" prefetch={false}>Регистрация</Link>
           <Link href="/info/custom" prefetch={false}>Изготовление на заказ</Link>
-          <Link href="/info/about" prefetch={false}>О производстве</Link>
           <Link href="/contacts" prefetch={false}>Контакты</Link>
         </div>
         <div>

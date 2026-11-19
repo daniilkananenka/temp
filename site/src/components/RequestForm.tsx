@@ -1,5 +1,6 @@
 'use client'
 
+import { enterToNextField } from '@/lib/client/forms'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRequest, useDB } from '@/lib/client/db'
 import { FILE_ACCEPT, FILE_LIMITS, fileSize, saveFiles } from '@/lib/client/files'
@@ -60,6 +61,7 @@ export function RequestForm({ kind, subject, items = [], messageLabel = 'Ком�
   // поля запроса очищены, контакты сохранены, чтобы можно было сразу отправить ещё одну заявку
   return (
     <form
+      onKeyDown={enterToNextField}
       className="stack"
       onSubmit={async (e) => {
         e.preventDefault()

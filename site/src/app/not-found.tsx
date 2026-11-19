@@ -7,7 +7,7 @@ export default function NotFound() {
     <div className="wrap">
       <div className="panel empty" style={{ margin: '48px auto', maxWidth: 520 }}>
         <h1 className="h2">Страница не найдена</h1>
-        <p className="muted">Возможно, товар переехал. Поищите по артикулу или откройте каталог</p>
+        <p className="muted">Возможно, товар переехал. Найдите его через поиск или откройте каталог</p>
         <Link className="btn btn-primary" href="/catalog">
           Открыть каталог
         </Link>

@@ -31,6 +31,7 @@ const P: Record<string, React.ReactNode> = {
   shield: <path d="M8 1.5l5.5 2v4c0 4-3 6.5-5.5 7.5C5.5 14 2.5 11.5 2.5 7.5v-4zM5.6 8l1.6 1.6L10.5 6" />,
   check: <path d="M3 8.5l3.2 3.2L13 4.5" />,
   chev: <path d="M6 3l5 5-5 5" />,
+  bell: <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.2 1.5H2.8zM6.5 14.5a1.5 1.5 0 0 0 3 0" />,
   phone: <path d="M3.2 1.8h2.5l1.2 3-1.6 1.1a8 8 0 0 0 4.8 4.8l1.1-1.6 3 1.2v2.5a1.4 1.4 0 0 1-1.5 1.4A12.6 12.6 0 0 1 1.8 3.3a1.4 1.4 0 0 1 1.4-1.5z" />,
   doc: <path d="M4 1.5h5l3 3v10H4zM9 1.5v3h3M6 8h4M6 11h4" />,
   bolt: <path d="M9 1.5L3 9h4l-1 5.5L13 7H9z" />,

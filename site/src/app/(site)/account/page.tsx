@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { CompanyName, date, dateTime, Empty, money, MoneyLine, OrderRow, RoleChip, StatusChip } from '@/components/account/bits'
+import { Attention, CompanyName, date, dateTime, Empty, money, MoneyLine, OrderRow, RoleChip, StatusChip } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
 import { useAccount } from '@/lib/client/auth'
@@ -63,80 +63,67 @@ export default function AccountHome() {
           </div>
         ))}
 
-      {(asks.length > 0 || overdue.length > 0 || awaiting.length > 0 || companies.some((c) => c.status === 'checking')) && (
-        <div className="stack">
-          {asks.map(({ c, r }) => (
-            <div key={`${c.id}-${r.userId}`} className="alert alert-info action-alert">
-              <Icon name="user" size={18} />
-              <div>
-                <b>
-                  {r.name} просит доступ к {companyTitle(c)}
-                </b>
-                <span className="small">
-                  {r.email} · с доступом сможет оформлять заказы организации и видеть все её заказы
-                </span>
-              </div>
-              <span className="row">
+      {/* Всё, что ждёт действия, — одной строкой: раскрывается по нажатию, не занимает пол-экрана */}
+      <Attention
+        items={[
+          ...overdue.map((o) => ({
+            key: `od-${o.id}`,
+            tone: 'bad' as const,
+            icon: 'alert',
+            title: `Просрочена оплата ${money(remainingOf(o))} по счёту ${o.invoice!.number}`,
+            sub: `${buyerTitle(o, companyOf(o))} · срок был ${date(o.invoice!.dueAt!)}`,
+            action: (
+              <Link className="btn btn-sm btn-bad" href={`/account/order?id=${o.id}`}>
+                Оплатить
+              </Link>
+            ),
+          })),
+          ...asks.map(({ c, r }) => ({
+            key: `ask-${c.id}-${r.userId}`,
+            tone: 'info' as const,
+            icon: 'user',
+            title: `${r.name} просит доступ к ${companyTitle(c)}`,
+            sub: `${r.phone} · сможет оформлять заказы организации и видеть все её заказы`,
+            action: (
+              <>
                 <button type="button" className="btn btn-sm btn-primary" onClick={() => (approveAccess(c.id, r.userId), toast({ text: `${r.name} теперь участник ${companyTitle(c)}`, key: 'access' }))}>
                   Дать доступ
                 </button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => declineAccess(c.id, r.userId)}>
                   Отклонить
                 </button>
-              </span>
-            </div>
-          ))}
-          {overdue.map((o) => (
-            <div key={o.id} className="alert alert-bad action-alert">
-              <Icon name="alert" size={18} />
-              <div>
-                <b>
-                  Просрочена оплата {money(remainingOf(o))} по счёту {o.invoice!.number}
-                </b>
-                <span className="small">
-                  {buyerTitle(o, companyOf(o))} · срок оплаты был {date(o.invoice!.dueAt!)}
-                </span>
-              </div>
-              <Link className="btn btn-sm btn-bad" href={`/account/order?id=${o.id}`}>
-                Оплатить
-              </Link>
-            </div>
-          ))}
-          {awaiting.map((o) => (
-            <div key={o.id} className="alert alert-info action-alert">
-              <Icon name="doc" size={18} />
-              <div>
-                <b>
-                  Счёт {o.invoice?.number} на {money(o.total)} ждёт оплаты
-                </b>
-                <span className="small">
-                  {buyerTitle(o, companyOf(o))} · заказ {o.number} отгрузим после поступления оплаты
-                </span>
-              </div>
+              </>
+            ),
+          })),
+          ...awaiting.map((o) => ({
+            key: `aw-${o.id}`,
+            tone: 'info' as const,
+            icon: 'doc',
+            title: `Счёт ${o.invoice?.number} на ${money(o.total)} ждёт оплаты`,
+            sub: `${buyerTitle(o, companyOf(o))} · заказ ${o.number} отгрузим после оплаты`,
+            action: (
               <Link className="btn btn-sm btn-ghost" href={`/account/order?id=${o.id}`}>
                 Счёт
               </Link>
-            </div>
-          ))}
-          {companies
+            ),
+          })),
+          ...companies
             .filter((c) => c.status === 'checking')
-            .map((c) => (
-              <div key={c.id} className="alert alert-info action-alert">
-                <Icon name="clock" size={18} />
-                <div>
-                  <b>{companyTitle(c)}: менеджер проверяет реквизиты</b>
-                  <span className="small">Заказ можно оформить уже сейчас, счёт придёт после проверки</span>
-                </div>
-              </div>
-            ))}
-        </div>
-      )}
+            .map((c) => ({
+              key: `chk-${c.id}`,
+              tone: 'info' as const,
+              icon: 'clock',
+              title: `${companyTitle(c)}: менеджер проверяет реквизиты`,
+              sub: 'Заказ можно оформить уже сейчас, счёт придёт после проверки',
+            })),
+        ]}
+      />
 
       {companies.length > 0 && (
         <section>
           <div className="sub-head">
             <h2 className="h3">Организации и ИП</h2>
-            <Link className="link small" href="/account/companies">
+            <Link className="link small" href="/account/profile#orgs">
               Все организации →
             </Link>
           </div>

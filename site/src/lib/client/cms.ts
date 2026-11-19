@@ -18,7 +18,6 @@ import {
   type PageKey,
   type PageText,
   type Post,
-  type StockState,
   type Tariff,
 } from '../cms-content'
 import { loadFile, saveFiles } from './files'
@@ -81,8 +80,6 @@ export const useTariffs = section('tariffs', DEFAULT_TARIFFS)
 export const setTariffs = setSection('tariffs') as (v: Tariff[]) => void
 export const useColors = section('colors', DEFAULT_COLORS)
 export const setColors = setSection('colors') as (v: ColorSettings) => void
-export const useStockOverrides = section('stock', {})
-export const setStockOverrides = setSection('stock') as (v: Record<string, StockState>) => void
 
 export function usePage(k: PageKey): PageText {
   const saved = cmsStore.use((s) => s.pages?.[k])
@@ -94,11 +91,6 @@ export const setPage = (k: PageKey, p: PageText) => cmsStore.set((s) => ({ ...s,
 export function useLivePosts() {
   const all = usePosts()
   return useMemo(() => all.filter((p) => p.status === 'live').sort((a, b) => b.date.localeCompare(a.date)), [all])
-}
-
-/** Наличие товара: ручная отметка в CMS, иначе правило каталога */
-export function useStock(slug: string, fallback: StockState): StockState {
-  return cmsStore.use((s) => s.stock?.[slug] ?? fallback)
 }
 
 /** Цвета для товара раздела cat; null — товар только в базовом цвете */

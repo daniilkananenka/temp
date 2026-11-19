@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { financeOf, payStateOf, remainingOf } from '../src/lib/model'
+import { companiesOf, financeOf, payStateOf, remainingOf } from '../src/lib/model'
 import { DB_VERSION, DEMO_LOADING, emptyDB, sanitizeDB } from '../src/lib/sanitize'
 import { companyOk, FOREIGN_NAMES, orderOk, poisonedDB, requestOk, staleDemoDB, user } from './fixtures'
 
@@ -62,6 +62,28 @@ test.describe('sanitizeDB', () => {
     delete r.region
     const db = sanitizeDB({ ...clean, companies: [c], orders: [o], requests: [r] })
     expect(JSON.parse(JSON.stringify(db))).toEqual({ ...clean, companies: [c], orders: [o], requests: [r] })
+  })
+
+  test('участники организации по e-mail (до 18.11) переводятся на номер телефона их аккаунта', () => {
+    const colleague = { ...user, id: 'u2', email: 'kollega@example.by', name: 'Коллега', phone: '+375 33 111-22-33' }
+    const c = {
+      ...companyOk,
+      members: [
+        { email: 'Kollega@example.by', name: 'Коллега', addedAt: 1 },
+        // Приглашён по почте, но так и не зарегистрировался — номера нет, участник отпадает
+        { email: 'nobody@example.by', name: 'Никто', addedAt: 2 },
+        { phone: '+375 29 555-12-34', name: 'По номеру', addedAt: 3 },
+      ],
+      accessRequests: [{ userId: 'u2', name: 'Коллега', email: 'kollega@example.by', at: 4 }],
+    }
+    const db = sanitizeDB({ v: DB_VERSION, users: [user, colleague], session: 'u1', companies: [c], orders: [], requests: [], seq: {} })
+    expect(db.companies[0].members).toEqual([
+      { phone: '+375 33 111-22-33', name: 'Коллега', addedAt: 1 },
+      { phone: '+375 29 555-12-34', name: 'По номеру', addedAt: 3 },
+    ])
+    expect(db.companies[0].accessRequests).toEqual([{ userId: 'u2', name: 'Коллега', phone: '+375 33 111-22-33', at: 4 }])
+    // Доступ — по номеру в любом формате
+    expect(companiesOf(db.companies, { id: 'u9', phone: '80331112233' }).map((x) => x.id)).toEqual(['c-ok'])
   })
 
   test('старый демо-кабинет (v2) удаляется целиком, сессия ждёт пересборки демо', () => {

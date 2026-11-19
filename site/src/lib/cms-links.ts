@@ -5,7 +5,6 @@ export const linkTargets = [
   { group: 'Страницы', items: [
     { href: '/catalog', label: 'Каталог' },
     { href: '/calculator', label: 'Калькулятор питомниковода' },
-    { href: '/quick-order', label: 'Быстрый заказ по артикулам' },
     { href: '/news', label: 'Акции и новости' },
     { href: '/news?tab=promo', label: 'Акции' },
     { href: '/info/delivery', label: 'Доставка' },
@@ -13,7 +12,6 @@ export const linkTargets = [
     { href: '/info/how-to-order', label: 'Как сделать заказ' },
     { href: '/contacts', label: 'Контакты' },
     { href: '/info/custom', label: 'Изготовление на заказ' },
-    { href: '/info/about', label: 'О производстве' },
   ] },
   { group: 'Разделы каталога', items: topCategories.flatMap((t) => [
     { href: `/catalog/${t.slug}`, label: t.title },

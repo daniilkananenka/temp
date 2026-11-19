@@ -23,13 +23,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const nav: { href: string; label: string; icon: string; on: boolean; count?: number; group?: string }[] = [
     { href: '/admin/home', label: 'Главная страница', icon: 'home', on: at('/admin/home'), group: 'Витрина' },
     { href: '/admin', label: 'Подборки', icon: 'layers', on: path === '/admin' || path.startsWith('/admin/collection'), count: collections.length },
-    { href: '/admin/banners', label: 'Баннеры', icon: 'image', on: at('/admin/banners') },
     { href: '/admin/posts', label: 'Акции и новости', icon: 'spark', on: at('/admin/posts') || at('/admin/post'), count: posts.length },
     { href: '/admin/contacts', label: 'Контакты', icon: 'phone', on: at('/admin/contacts'), group: 'Страницы' },
     { href: '/admin/pages', label: 'Тексты страниц', icon: 'doc', on: at('/admin/pages') },
     { href: '/admin/delivery', label: 'Доставка', icon: 'truck', on: at('/admin/delivery'), group: 'Товары и заказ' },
     { href: '/admin/colors', label: 'Цвета горшков', icon: 'eye', on: at('/admin/colors') },
-    { href: '/admin/stock', label: 'Наличие', icon: 'box', on: at('/admin/stock') },
   ]
   return (
     <div className="adm">

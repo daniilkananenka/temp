@@ -20,7 +20,7 @@ import {
 } from '@/lib/cms-content'
 import type { IndexItem } from '@/lib/catalog'
 import { searchIndex, useCatalogIndex } from '@/lib/client/catalog-index'
-import { newId, setColors, setContacts, setPage, setStockOverrides, setTariffs, useColors, useContacts, usePage, useStockOverrides, useTariffs } from '@/lib/client/cms'
+import { newId, setColors, setContacts, setPage, setTariffs, useColors, useContacts, usePage, useTariffs } from '@/lib/client/cms'
 import { formatMoney } from '@/lib/pricing'
 import { confirmDialog } from '../ConfirmDialog'
 import { Icon } from '../Icon'
@@ -440,78 +440,6 @@ export function ColorsEditor() {
           )}
         </section>
       </div>
-    </>
-  )
-}
-
-// ---------- Наличие ----------
-export function StockEditor() {
-  const idx = useCatalogIndex()
-  const marks = useStockOverrides()
-  const [q, setQ] = useState('')
-  const [only, setOnly] = useState(false)
-  const items = useMemo(() => {
-    if (!idx) return []
-    if (q.trim().length >= 2) return searchIndex(idx, q, 60)
-    const all = [...idx.values()]
-    return (only ? all.filter((i) => marks[i.s]) : all.filter((i) => marks[i.s]).concat(all.filter((i) => !marks[i.s]).slice(0, 30))).slice(0, 200)
-  }, [idx, q, only, marks])
-  const mark = (s: string, v: 'in' | 'order' | null) => {
-    const next = { ...marks }
-    if (v) next[s] = v
-    else delete next[s]
-    setStockOverrides(next)
-  }
-  const manual = Object.keys(marks).length
-  return (
-    <>
-      <Head title="Наличие" text="Остатки на сайте не показываем — только «В наличии» или «Под заказ». По умолчанию своё производство в наличии, сопутствующие товары под заказ. Здесь можно отметить отдельный товар вручную. Позиции «под заказ» менеджер проверяет до выставления счёта." />
-      <div className="adm-picker-bar" style={{ marginBottom: 12 }}>
-        <div className="adm-search">
-          <Icon name="search" size={15} />
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найти товар: название или артикул" aria-label="Найти товар" />
-        </div>
-        <label className="check small">
-          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Только отмеченные вручную · {manual}
-        </label>
-      </div>
-      {!idx ? (
-        <div className="skeleton" style={{ height: 300 }} />
-      ) : (
-        <ul className="adm-stock">
-          {items.map((i) => {
-            const st = marks[i.s] ?? i.sk
-            return (
-              <li key={i.s}>
-                {i.i ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/img/p/${i.i}-240.webp`} alt="" width={44} height={44} loading="lazy" />
-                ) : (
-                  <span className="adm-stock-ph" />
-                )}
-                <span className="adm-row-main">
-                  <Link href={`/product/${i.s}`} target="_blank" className="small">
-                    {i.n}
-                  </Link>
-                  <span className="tiny dim">
-                    {i.k ? `${i.k} · ` : ''}
-                    {i.o ? 'своё производство' : 'сопутствующий'} · по правилу {i.sk === 'in' ? 'в наличии' : 'под заказ'}
-                    {marks[i.s] && ' · отмечено вручную'}
-                  </span>
-                </span>
-                <div className="seg seg-sm" role="group" aria-label={`Наличие: ${i.n}`}>
-                  <button type="button" aria-pressed={st === 'in'} onClick={() => mark(i.s, i.sk === 'in' ? null : 'in')}>
-                    В наличии
-                  </button>
-                  <button type="button" aria-pressed={st === 'order'} onClick={() => mark(i.s, i.sk === 'order' ? null : 'order')}>
-                    Под заказ
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
     </>
   )
 }

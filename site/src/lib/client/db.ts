@@ -1,7 +1,7 @@
 'use client'
 
 import type { IndexItem } from '../catalog'
-import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type PayMethod, type Person, type Req, type User, type Buyer, remainingOf } from '../model'
+import { DAY, type Company, type DB, type Order, type OrderEvent, type OrderLine, type PayMethod, type Person, type Req, type User, type Buyer, phoneKey, remainingOf, samePhone } from '../model'
 import { DEMO_LOADING, DEMO_USER_ID, emptyDB, sanitizeDB } from '../sanitize'
 import { SITE } from '../site'
 import { formatMoney, normalizeQty, roundMoney, unitPrice, withMarkup } from '../pricing'
@@ -32,7 +32,7 @@ const MANAGER = { name: 'Ирина Ковалёва', phone: '+375 29 286-80-60
 
 // ---------- Учётные записи: вход по коду, без пароля ----------
 /**
- * Вход и регистрация — одноразовым кодом на e-mail или телефон. Пароля нет: нечего забыть и нечего украсть
+ * Вход и регистрация — одноразовым кодом в SMS на телефон. Пароля нет: нечего забыть и нечего украсть
  * из чужой утечки. Код — 6 цифр, живёт 10 минут, 5 попыток, повторная отправка не чаще раза в минуту.
  * В рабочей версии код создаёт и проверяет сервер (хранит только хеш), отправка — почтовый сервис и SMS-шлюз.
  * В демо код «приходит» уведомлением на экране.
@@ -54,7 +54,6 @@ export function parseContact(raw: string): Contact | null {
   if (!/^375(25|29|33|44)\d{7}$/.test(d)) return null
   return { kind: 'phone', value: `+375 ${d.slice(3, 5)} ${d.slice(5, 8)}-${d.slice(8, 10)}-${d.slice(10)}` }
 }
-const phoneKey = (p: string) => p.replace(/\D/g, '').slice(-9)
 const findUser = (c: Contact) => db.get().users.find((u) => (c.kind === 'email' ? u.email === c.value : !!u.phone && phoneKey(u.phone) === phoneKey(c.value)))
 
 /** Куда отправлен код: «o.pe•••@zelpitomnik.by», «+375 29 •••-•0-12» */
@@ -74,7 +73,7 @@ export function sendCode(c: Contact, now = Date.now()): { code: string; wait?: n
 
 export type CodeResult = { ok: false; error: string } | { ok: true; known: true } | { ok: true; known: false; contact: Contact }
 
-/** Проверить код. Знакомый e-mail/телефон — сразу вход; новый — дальше короткая анкета */
+/** Проверить код. Знакомый номер — сразу вход; новый — аккаунт создаёт signUp, без анкеты */
 export function checkCode(c: Contact, code: string, now = Date.now()): CodeResult {
   if (!pending || pending.contact.value !== c.value) return { ok: false, error: 'Запросите код ещё раз' }
   if (now - pending.sentAt > CODE.ttl) return { ok: false, error: 'Код устарел — отправьте новый' }
@@ -85,7 +84,7 @@ export function checkCode(c: Contact, code: string, now = Date.now()): CodeResul
     return { ok: false, error: left > 0 ? `Неверный код. Осталось попыток: ${left}` : 'Слишком много попыток — отправьте новый код' }
   }
   pending = null
-  if (c.kind === 'email' && c.value === DEMO_EMAIL && !findUser(c)) {
+  if (c.kind === 'phone' && phoneKey(c.value) === phoneKey(DEMO_PHONE) && !findUser(c)) {
     loginDemo()
     return { ok: true, known: true }
   }
@@ -95,23 +94,37 @@ export function checkCode(c: Contact, code: string, now = Date.now()): CodeResul
   return { ok: true, known: true }
 }
 
-/** Новый аккаунт после подтверждённого кода: имя, как покупает, второй контакт */
-export function signUp(input: { contact: Contact; name: string; buyer: Buyer; email?: string; phone?: string; position?: string }): string | null {
-  const email = (input.contact.kind === 'email' ? input.contact.value : (input.email ?? '').trim().toLowerCase())
-  const phone = input.contact.kind === 'phone' ? input.contact.value : (parseContact(input.phone ?? '')?.value ?? (input.phone ?? '').trim())
-  if (input.buyer === 'business' && !email) return 'Укажите e-mail: на него придут счета и приглашения коллег'
-  if (email && input.contact.kind === 'phone' && findUser({ kind: 'email', value: email })) return 'Этот e-mail уже привязан к другому аккаунту. Войдите по нему'
-  const user: User = { id: uid(), email, pass: '', name: input.name.trim(), phone, position: input.position?.trim() || undefined, buyer: input.buyer, createdAt: Date.now() }
+/**
+ * Новый аккаунт сразу после подтверждённого номера — без анкеты. Имя и организацию (по УНП или названию)
+ * спрашиваем при первом оформлении заказа; потом по тому же номеру входят в готовый кабинет
+ */
+export function signUp(contact: Contact) {
+  const user: User = { id: uid(), email: '', pass: '', name: '', phone: contact.value, createdAt: Date.now() }
   db.set((s) => ({ ...s, users: [...s.users, user], session: user.id }))
-  return null
 }
 
-/** Выход. Флаг нужен, чтобы кабинет не перекинул на страницу входа, пока идёт переход на главную. */
+/**
+ * Выход. Сначала уходим на главную (go — переход), сессию стираем, когда главная уже открылась: иначе кабинет
+ * успевает показать пустые заглушки. Флаг — чтобы кабинет не перекинул на страницу входа, пока идёт переход.
+ */
 export let loggingOut = false
-export const logout = () => {
+export const logout = (go?: () => void) => {
   loggingOut = true
-  db.set((s) => ({ ...s, session: null }))
-  setTimeout(() => (loggingOut = false), 1500)
+  let done = false
+  const clear = () => {
+    if (done) return
+    done = true
+    removeEventListener('pagehide', clear)
+    db.set((s) => ({ ...s, session: null }))
+    setTimeout(() => (loggingOut = false), 1500)
+  }
+  if (!go) return clear()
+  // Ушли со страницы раньше, чем открылась главная (закрыли вкладку, ввели адрес) — всё равно выходим
+  addEventListener('pagehide', clear)
+  go()
+  const start = Date.now()
+  const wait = () => (done ? undefined : location.pathname === '/' || Date.now() - start > 3000 ? clear() : requestAnimationFrame(wait))
+  requestAnimationFrame(wait)
 }
 
 export function updateUser(patch: Partial<Pick<User, 'name' | 'phone' | 'position' | 'email' | 'buyer' | 'activeBuyer'>>) {
@@ -120,7 +133,7 @@ export function updateUser(patch: Partial<Pick<User, 'name' | 'phone' | 'positio
 
 // ---------- Юрлица ----------
 /** deliveries — адреса доставки, их можно указать сразу несколько (питомник, склад…) */
-export type CompanyInput = Pick<Company, 'form' | 'name' | 'taxId' | 'address' | 'bankAccount' | 'bankName' | 'bic'> & { deliveries?: { label: string; address: string }[] }
+export type CompanyInput = Pick<Company, 'form' | 'name' | 'taxId' | 'address' | 'bankAccount' | 'bankName' | 'bic'> & { deliveries?: { label: string; address: string; point?: { lat: number; lon: number } }[] }
 
 /** Организация с таким УНП уже есть на сайте: добавить её второй раз нельзя, только запросить доступ у владельца */
 export const findCompanyByTaxId = (taxId: string) => db.get().companies.find((c) => c.taxId === taxId.trim())
@@ -138,7 +151,7 @@ export function addCompany(input: CompanyInput): Company {
     bankAccount: input.bankAccount?.trim() || undefined,
     bankName: input.bankName?.trim() || undefined,
     bic: input.bic?.trim() || undefined,
-    addresses: (input.deliveries ?? []).filter((a) => a.address.trim()).map((a, i) => ({ id: uid(), label: a.label.trim() || (i ? `Адрес ${i + 1}` : 'Основной адрес'), address: a.address.trim() })),
+    addresses: (input.deliveries ?? []).filter((a) => a.address.trim()).map((a, i) => ({ id: uid(), label: a.label.trim() || (i ? `Адрес ${i + 1}` : 'Основной адрес'), address: a.address.trim(), ...(a.point ? { lat: a.point.lat, lon: a.point.lon } : {}) })),
     status: 'checking',
     discount: 0,
     manager: MANAGER,
@@ -164,33 +177,34 @@ export function requestAccess(companyId: string) {
   const now = Date.now()
   db.set((s) => ({
     ...s,
-    companies: s.companies.map((c) => (c.id === companyId && !c.accessRequests.some((r) => r.userId === u.id) ? { ...c, accessRequests: [...c.accessRequests, { userId: u.id, name: u.name, email: u.email, at: now }] } : c)),
+    companies: s.companies.map((c) => (c.id === companyId && !c.accessRequests.some((r) => r.userId === u.id) ? { ...c, accessRequests: [...c.accessRequests, { userId: u.id, name: u.name || u.phone, phone: u.phone, at: now }] } : c)),
   }))
 }
 
-/** Владелец пригласил участника по e-mail: доступ появится сразу или после регистрации с этой почтой */
-export function inviteMember(companyId: string, email: string, name: string): string | null {
-  const e = email.trim().toLowerCase()
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) return 'Укажите e-mail сотрудника'
-  const c = db.get().companies.find((x) => x.id === companyId)
+/** Владелец пригласил участника по номеру телефона: доступ появится сразу или после первого входа с этим номером */
+/** Пригласить по номеру. Имя не спрашиваем — его укажет сам сотрудник в своём кабинете */
+export function inviteMember(companyId: string, phone: string): string | null {
+  const p = parseContact(phone)
+  if (p?.kind !== 'phone') return 'Укажите мобильный номер сотрудника: +375 29 123-45-67'
+  const s = db.get()
+  const c = s.companies.find((x) => x.id === companyId)
   if (!c) return 'Организация не найдена'
-  const owner = db.get().users.find((u) => u.id === c.userId)
-  if (owner?.email === e || c.members.some((m) => m.email === e)) return 'У этого человека уже есть доступ'
-  const u = db.get().users.find((x) => x.email === e)
-  const member = { email: e, name: name.trim() || u?.name || e, addedAt: Date.now() }
-  updateCompany(companyId, { members: [...c.members, member], accessRequests: c.accessRequests.filter((r) => r.email !== e) })
+  const owner = s.users.find((u) => u.id === c.userId)
+  if (samePhone(owner?.phone, p.value) || c.members.some((m) => samePhone(m.phone, p.value))) return 'У этого человека уже есть доступ'
+  const member = { phone: p.value, name: '', addedAt: Date.now() }
+  updateCompany(companyId, { members: [...c.members, member], accessRequests: c.accessRequests.filter((r) => !samePhone(r.phone, p.value)) })
   return null
 }
 
-export function removeMember(companyId: string, email: string) {
-  db.set((s) => ({ ...s, companies: s.companies.map((c) => (c.id === companyId ? { ...c, members: c.members.filter((m) => m.email !== email) } : c)) }))
+export function removeMember(companyId: string, phone: string) {
+  db.set((s) => ({ ...s, companies: s.companies.map((c) => (c.id === companyId ? { ...c, members: c.members.filter((m) => !samePhone(m.phone, phone)) } : c)) }))
 }
 
 export function approveAccess(companyId: string, userId: string) {
   const c = db.get().companies.find((x) => x.id === companyId)
   const r = c?.accessRequests.find((x) => x.userId === userId)
   if (!c || !r) return
-  updateCompany(companyId, { members: [...c.members.filter((m) => m.email !== r.email), { email: r.email, name: r.name, addedAt: Date.now() }], accessRequests: c.accessRequests.filter((x) => x.userId !== userId) })
+  updateCompany(companyId, { members: [...c.members.filter((m) => !samePhone(m.phone, r.phone)), { phone: r.phone, name: r.name, addedAt: Date.now() }], accessRequests: c.accessRequests.filter((x) => x.userId !== userId) })
 }
 
 export function declineAccess(companyId: string, userId: string) {
@@ -198,13 +212,13 @@ export function declineAccess(companyId: string, userId: string) {
 }
 
 /** Передать организацию: новый владелец — участник с аккаунтом; прежний остаётся участником */
-export function transferOwnership(companyId: string, email: string): string | null {
+export function transferOwnership(companyId: string, phone: string): string | null {
   const s = db.get()
   const c = s.companies.find((x) => x.id === companyId)
-  const to = s.users.find((u) => u.email === email)
+  const to = s.users.find((u) => samePhone(u.phone, phone))
   const from = s.users.find((u) => u.id === c?.userId)
   if (!c || !to) return 'Передать можно участнику, который уже зарегистрирован на сайте'
-  const members = [...c.members.filter((m) => m.email !== email), ...(from ? [{ email: from.email, name: from.name, addedAt: Date.now() }] : [])]
+  const members = [...c.members.filter((m) => !samePhone(m.phone, phone)), ...(from ? [{ phone: from.phone, name: from.name || from.phone, addedAt: Date.now() }] : [])]
   updateCompany(companyId, { userId: to.id, members })
   return null
 }
@@ -406,7 +420,7 @@ export function tick(now = Date.now()): boolean {
       if (c.accessRequests.length > due.length) pending = true
       if (due.length) {
         changed = true
-        c = { ...c, members: [...c.members, ...due.map((r) => ({ email: r.email, name: r.name, addedAt: now }))], accessRequests: c.accessRequests.filter((r) => r.at + SIM.access > now) }
+        c = { ...c, members: [...c.members, ...due.map((r) => ({ phone: r.phone, name: r.name, addedAt: now }))], accessRequests: c.accessRequests.filter((r) => r.at + SIM.access > now) }
       }
     }
     if (!c.next) return c
@@ -503,6 +517,8 @@ export function tick(now = Date.now()): boolean {
 
 // ---------- Демо-аккаунт ----------
 export const DEMO_EMAIL = 'o.petrova@zelpitomnik.by'
+/** Номер демо-пользователя: вход по нему открывает демо-кабинет */
+export const DEMO_PHONE = '+375 29 000-00-00'
 const DEMO_ID = DEMO_USER_ID
 /** Старые сохранения в браузере хранят демо-пользователя под прежней почтой — узнаём его и по id */
 /** Демо-пользователь и его «коллеги» (участники и владельцы организаций демо-кабинета) */
@@ -560,7 +576,7 @@ export function resetDemo() {
 
 function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const userId = DEMO_ID
-  const user: User = { id: userId, email: DEMO_EMAIL, pass: '', name: 'Ольга Петрова', phone: '+375 29 000-00-00', position: 'Закупщик', buyer: 'business', createdAt: now - 400 * DAY, demo: true }
+  const user: User = { id: userId, email: DEMO_EMAIL, pass: '', name: 'Ольга Петрова', phone: DEMO_PHONE, position: 'Закупщик', buyer: 'business', createdAt: now - 400 * DAY, demo: true }
   // Коллеги из организаций демо-кабинета: агроном оформляет заказы «Зелёного питомника», у «Сад-Профи» свой владелец
   const lock = ''
   const igor: User = { id: 'demo-igor', email: 'i.melnik@zelpitomnik.by', pass: lock, name: 'Игорь Мельник', phone: '+375 29 111-22-33', position: 'Агроном', createdAt: now - 300 * DAY, demo: true }
@@ -580,10 +596,11 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     ],
     status: 'active', discount: 5, contract: '47/2025 от 14.01.2025', manager: MANAGER, createdAt: now - 400 * DAY,
     members: [
-      { email: igor.email, name: igor.name, addedAt: now - 300 * DAY },
-      { email: 'snab@zelpitomnik.by', name: 'Снабжение', addedAt: now - 3 * DAY },
+      { phone: igor.phone, name: igor.name, addedAt: now - 300 * DAY },
+      // Приглашён по номеру, ещё не заходил на сайт
+      { phone: '+375 29 555-12-34', name: '', addedAt: now - 3 * DAY },
     ],
-    accessRequests: [{ userId: sergey.id, name: sergey.name, email: sergey.email, at: now - DAY }],
+    accessRequests: [{ userId: sergey.id, name: sergey.name, phone: sergey.phone, at: now - DAY }],
   }
   const berry: Company = {
     id: 'c-berry', userId, form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Ягодное, 3',
@@ -595,7 +612,7 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     bankAccount: 'BY86 ALFA 3012 0000 0000 0000 0000', bankName: 'ЗАО «Альфа-Банк»', bic: 'ALFABY2X',
     addresses: [{ id: 'a4', label: 'Садовый центр', address: 'Минский р-н, д. Боровляны, ул. Лесная, 5' }],
     status: 'active', discount: 3, contract: '112/2026 от 03.03.2026', manager: MANAGER, createdAt: now - 200 * DAY,
-    members: [{ email: DEMO_EMAIL, name: user.name, addedAt: now - 200 * DAY }], accessRequests: [],
+    members: [{ phone: user.phone, name: user.name, addedAt: now - 200 * DAY }], accessRequests: [],
   }
 
   let n = 141

@@ -70,9 +70,6 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
               <Link href="/calculator" prefetch={false} onClick={() => setOpen(false)}>
                 <Icon name="calc" size={14} /> Калькулятор питомниковода
               </Link>
-              <Link href="/quick-order" prefetch={false} onClick={() => setOpen(false)}>
-                <Icon name="list" size={14} /> Быстрый заказ по артикулам
-              </Link>
             </span>
           </div>
         </div>

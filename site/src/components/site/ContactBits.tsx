@@ -16,18 +16,13 @@ export function HeaderPhone() {
   )
 }
 
-/** На телефоне: «Быстрый заказ» и «Позвонить» прямо в шапке, под палец (просьба Сергея 16.11: 2/3 клиентов с iPhone) */
+/** На телефоне: «Позвонить» в шапке (просьба Сергея 16.11: 2/3 клиентов с iPhone) — одной иконкой, без текста: звонки не продвигаем */
 export function MobileQuick() {
   const { mainPhone } = useContacts()
   return (
     <span className="m-quick">
-      <Link className="m-btn" href="/quick-order" prefetch={false}>
-        <Icon name="list" size={17} />
-        <span>Быстрый заказ</span>
-      </Link>
       <a className="m-btn m-call" href={telHref(mainPhone)} aria-label={`Позвонить: ${mainPhone}`}>
-        <Icon name="phone" size={17} />
-        <span>Позвонить</span>
+        <Icon name="phone" size={20} />
       </a>
     </span>
   )

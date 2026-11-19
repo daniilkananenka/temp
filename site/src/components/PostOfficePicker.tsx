@@ -50,6 +50,8 @@ export function PostOfficePicker({ value, onChange, invalid }: { value: PostOffi
       if (!alive || !box.current) return
       const m = l.map(box.current, { center: value ? [value.lat, value.lon] : BY_CENTER, zoom: value ? 14 : 6, scrollWheelZoom: true, wheelPxPerZoomLevel: 120 })
       l.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© участники OpenStreetMap' }).addTo(m)
+      // Без приставки «Leaflet» с флагом; подпись OpenStreetMap оставляем — её требует лицензия тайлов (ODbL)
+      m.attributionControl.setPrefix(false)
       for (const p of POST_OFFICES) {
         const dot = l.circleMarker([p.lat, p.lon], { radius: 7, fillColor: '#1d5c3c', fillOpacity: 1, color: '#fff', weight: 2 }).addTo(m)
         dot.bindTooltip(`№ ${p.n} · ${p.city}, ${p.address}`, { direction: 'top', offset: [0, -6] })

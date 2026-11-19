@@ -11,7 +11,7 @@ import { RequestForm } from './RequestForm'
 import { Select } from './Select'
 
 const PAGE = 24
-const POPULAR = ['кассета', 'горшок литой', 'агроткань', 'субстрат', 'осмокот', 'IC35B']
+const POPULAR = ['кассета', 'горшок литой', 'агроткань', 'субстрат', 'осмокот', 'кашпо']
 type Sort = 'relevance' | 'price' | '-price' | 'name'
 type Sections = Record<string, { title: string; top: string }>
 
@@ -72,7 +72,7 @@ export function SearchResults({ sections }: { sections: Sections }) {
       {!q ? (
         <div className="search-head">
           <h1 className="page-title">Поиск по каталогу</h1>
-          <p className="muted">Введите название или артикул в строке поиска вверху. Например:</p>
+          <p className="muted">Введите в строке поиска вверху, что ищете. Например:</p>
           <Popular />
         </div>
       ) : (
@@ -139,7 +139,8 @@ export function SearchResults({ sections }: { sections: Sections }) {
           {list.length > limit && (
             <div className="more">
               <button type="button" className="btn btn-ghost btn-lg" onClick={() => setLimit((l) => l + PAGE)}>
-                Показать ещё {Math.min(PAGE, list.length - limit)} из {list.length - limit}
+                Показать ещё {Math.min(PAGE, list.length - limit)}
+                {list.length - limit > PAGE && <span className="dim"> · осталось {list.length - limit}</span>}
               </button>
             </div>
           )}
@@ -148,7 +149,7 @@ export function SearchResults({ sections }: { sections: Sections }) {
             <div className="panel search-empty">
               <div className="stack">
                 <h2 className="h3">По запросу «{q}» ничего не нашлось</h2>
-                <p className="muted">Проверьте написание, сократите запрос до одного слова или поищите по артикулу. Часто ищут:</p>
+                <p className="muted">Проверьте написание или сократите запрос до одного слова. Часто ищут:</p>
                 <Popular />
                 <Link className="link" href="/catalog">
                   Открыть каталог <Icon name="chev" size={12} />

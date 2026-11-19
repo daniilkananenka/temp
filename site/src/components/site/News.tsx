@@ -35,7 +35,7 @@ export function PostCard({ p }: { p: Post }) {
     <Link className="post-card" href={postHref(p)} prefetch={false}>
       <Cover p={p} />
       <span className="post-body">
-        <span className="row" style={{ gap: 8 }}>
+        <span className="row post-meta" style={{ gap: 8 }}>
           <span className={`chip ${p.kind === 'promo' ? 'chip-clay' : ''}`}>{POST_KIND[p.kind]}</span>
           <span className="tiny dim mono">{postDate(p.date)}</span>
           {p.kind === 'promo' && p.term && <span className="tiny good">{p.term}</span>}
@@ -149,7 +149,7 @@ function NewsItemInner() {
       {p.status === 'draft' && <div className="alert alert-demo" style={{ marginTop: 12 }}>Черновик: покупатели его не видят</div>}
       <article className="post">
         <div className="post-head">
-          <span className="row" style={{ gap: 8 }}>
+          <span className="row post-meta" style={{ gap: 8 }}>
             <span className={`chip ${p.kind === 'promo' ? 'chip-clay' : ''}`}>{POST_KIND[p.kind]}</span>
             <span className="tiny dim mono">{postDate(p.date)}</span>
             {p.kind === 'promo' && p.term && <span className="small good">Действует {p.term}</span>}

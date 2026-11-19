@@ -28,10 +28,6 @@ export function Header() {
           <SearchBox />
         </div>
         <nav className="header-actions" aria-label="Кабинет и корзина">
-          <Link className="icon-btn hide-sm" href="/quick-order" prefetch={false}>
-            <Icon name="list" size={20} />
-            <span className="lbl">Быстрый заказ</span>
-          </Link>
           <AccountLink />
           <CartLink />
         </nav>

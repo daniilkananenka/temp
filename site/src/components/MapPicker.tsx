@@ -23,6 +23,9 @@ export function MapPicker({ value, onChange, invalid }: { value: Picked | null; 
   const map = useRef<LMap | null>(null)
   const marker = useRef<Marker | null>(null)
   const L = useRef<typeof import('leaflet') | null>(null)
+  // Текущий адрес для обработчиков карты: они создаются один раз и иначе видят адрес на момент открытия
+  const current = useRef(value)
+  current.current = value
 
   const pin = (p: Point) => {
     const l = L.current
@@ -46,6 +49,17 @@ export function MapPicker({ value, onChange, invalid }: { value: Picked | null; 
     setNote('')
     try {
       const address = await reverse(p)
+      if (address === 'abroad') {
+        // Метку возвращаем на прежний адрес (или убираем): за границу не возим
+        const prev = current.current
+        if (prev) pin(prev.point)
+        else {
+          marker.current?.remove()
+          marker.current = null
+        }
+        setNote('Доставляем только по Беларуси — отметьте место в Беларуси')
+        return
+      }
       if (!address) {
         setNote('Здесь нет населённого пункта — отметьте точку у дома или на улице')
         return
@@ -88,6 +102,8 @@ export function MapPicker({ value, onChange, invalid }: { value: Picked | null; 
       const start = value?.point
       const m = l.map(box.current, { center: start ? [start.lat, start.lon] : BY_CENTER, zoom: start ? 16 : 6, scrollWheelZoom: true, wheelPxPerZoomLevel: 120 })
       l.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© участники OpenStreetMap' }).addTo(m)
+      // Без приставки «Leaflet» с флагом; подпись OpenStreetMap оставляем — её требует лицензия тайлов (ODbL)
+      m.attributionControl.setPrefix(false)
       // На мелком масштабе точное место не отметить: нажатие сначала приближает карту к нему
       m.on('click', (e) => {
         // Мелкий масштаб: мягко приближаем до уровня города (улицы уже видны), дальше — колесом или кнопками
@@ -134,7 +150,16 @@ export function MapPicker({ value, onChange, invalid }: { value: Picked | null; 
       <div ref={box} className="map-box" aria-label="Карта: нажмите, чтобы отметить место доставки" />
       <div className={`map-picked${value ? ' on' : ''}`} id="naddr" tabIndex={-1}>
         <Icon name="pin" size={15} />
-        <span>{busy ? 'Определяем адрес…' : value ? <b>{value.address}</b> : note || 'Найдите адрес поиском или приблизьте карту и нажмите на дом'}</span>
+        <span>{busy ? (
+            'Определяем адрес…'
+          ) : value ? (
+            <>
+              <b>{value.address}</b>
+              {note && <span className="tiny dim block">{note}</span>}
+            </>
+          ) : (
+            note || 'Найдите адрес поиском или приблизьте карту и нажмите на дом'
+          )}</span>
       </div>
       {value && note && !busy && <p className="tiny warn-ink">{note}</p>}
     </div>

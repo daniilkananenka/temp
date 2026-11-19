@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { useState } from 'react'
 import type { CardItem } from '@/lib/card'
 import { addToCart } from '@/lib/client/cart'
-import { useStock } from '@/lib/client/cms'
 import { formatMoney, fmtQty, packOf, packWord, roundMoney, unitPrice } from '@/lib/pricing'
 import { CardPrice, QtyInput } from './cart-controls'
 import { Icon } from './Icon'
@@ -34,7 +33,7 @@ export function ProductRows({ items }: { items: CardItem[] }) {
 
 function Row({ p }: { p: CardItem }) {
   const [qty, setQty] = useState(p.minOrder)
-  const stock = useStock(p.slug, p.stock)
+  const stock = p.stock
   const pack = packOf(p.step)
   const size = [p.volume ? `${String(p.volume).replace('.', ',')} л` : null, p.specs || p.chips.filter((c) => !c.endsWith(' л')).join(' · ') || null].filter(Boolean).join(' · ')
   return (

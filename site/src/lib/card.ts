@@ -8,6 +8,9 @@ export type CardItem = {
   cat: string
   img: string | null
   price: number
+  /** Цена до скидки и скидка, % — товар в акции */
+  old?: number
+  sale?: number
   unit: string
   minOrder: number
   /** Единиц в упаковке */
@@ -33,6 +36,7 @@ export const cardFromIndex = (i: IndexItem): CardItem => ({
   cat: i.c,
   img: i.i,
   price: i.p,
+  ...(i.op ? { old: i.op, sale: i.sp } : {}),
   unit: i.u,
   minOrder: i.m,
   step: i.st,

@@ -131,7 +131,7 @@ function Finance() {
         <h2 className="h3">Счета</h2>
         {inv.length ? (
           <div className="table-wrap">
-            <table className="data">
+            <table className="data stack-sm">
               <thead>
                 <tr>
                   <th>Счёт</th>
@@ -154,18 +154,18 @@ function Finance() {
                         </Link>
                         <span className="tiny dim block">{date(o.invoice!.issuedAt)}</span>
                       </td>
-                      <td>
+                      <td data-label="Заказ">
                         <Link className="link-plain mono" href={`/account/order?id=${o.id}`}>
                           {o.number}
                         </Link>
                       </td>
-                      <td className="num mono">{money(o.total)}</td>
-                      <td className="num mono">{money(paidOf(o))}</td>
-                      <td className={late ? 'bad' : ''}>
+                      <td className="num mono" data-label="Сумма">{money(o.total)}</td>
+                      <td className="num mono" data-label="Оплачено">{money(paidOf(o))}</td>
+                      <td className={late ? 'bad' : ''} data-label="Срок оплаты">
                         {due ? date(due) : 'после отгрузки'}
                         {late && <span className="tiny block">просрочка {Math.floor((now - due) / DAY)} дн.</span>}
                       </td>
-                      <td>
+                      <td data-label="Статус">
                         <PayBadge o={o} now={now} />
                       </td>
                     </tr>

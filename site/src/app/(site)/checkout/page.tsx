@@ -1,9 +1,13 @@
 'use client'
 
+import { enterToNextField } from '@/lib/client/forms'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
+import { CompanyLookup } from '@/components/CompanyLookup'
+import { InlinePhoneLogin } from '@/components/AuthForms'
 import { Icon } from '@/components/Icon'
+import { toast } from '@/components/Toaster'
 import { MapPicker, type Picked } from '@/components/MapPicker'
 import { PostOfficePicker } from '@/components/PostOfficePicker'
 import { Select } from '@/components/Select'
@@ -12,11 +16,12 @@ import { postOfficeTitle, type PostOffice } from '@/lib/europost'
 import { setActiveBuyer, useAccount, useActiveBuyer, useAuth, useManagerSim } from '@/lib/client/auth'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { clearCart, normalizeCart, pruneCart, useCart } from '@/lib/client/cart'
-import { colorName, useColors, useStockOverrides, useTariffs } from '@/lib/client/cms'
-import { addAddress, placeOrder, priceLines, type LineInput } from '@/lib/client/db'
+import { colorName, useColors, useTariffs } from '@/lib/client/cms'
+import { addAddress, addCompany, findCompanyByTaxId, placeOrder, priceLines, updateUser, type LineInput } from '@/lib/client/db'
 import { geocode, kmFromWarehouse } from '@/lib/client/geo'
 import { companyTitle, isOwner, PAY_METHOD, type PayMethod } from '@/lib/model'
 import { fmtQty, formatMoney, roundMoney } from '@/lib/pricing'
+import { findInRegistry, type RegistryEntry } from '@/lib/registry'
 
 type Buyer = 'company' | 'person'
 
@@ -35,7 +40,6 @@ export default function CheckoutPage() {
   const { companies, finance } = useAccount()
   const tariffs = useTariffs()
   const colors = useColors()
-  const stock = useStockOverrides()
   const active = useActiveBuyer()
   const [tariffId, setTariffId] = useState('')
   const [addressId, setAddressId] = useState('')
@@ -48,14 +52,20 @@ export default function CheckoutPage() {
   const [addrError, setAddrError] = useState(false)
   const [personPay, setPersonPay] = useState<PayMethod | ''>('')
   const [personError, setPersonError] = useState('')
+  // Новая организация прямо в оформлении: по УНП или названию. Создаётся вместе с заказом
+  const [choice, setChoice] = useState<'auto' | 'new' | 'set'>('auto')
+  const [newCo, setNewCo] = useState<RegistryEntry | null>(null)
+  const [coError, setCoError] = useState(false)
+  const [nameError, setNameError] = useState(false)
 
-  useEffect(() => {
-    if (ready && !user) router.replace('/login?next=/checkout')
-  }, [ready, user, router])
+  // Не вошёл — номер подтверждается прямо здесь, в шаге «Покупатель» (InlinePhoneLogin), без страницы входа
+  const guest = ready && !user
 
   // Покупатель — тот, кто выбран в шапке («Покупаю для»); смена здесь меняет и выбор в шапке
-  const kind: Buyer = active.kind
-  const company = active.company
+  // Впервые оформляет и организаций ещё нет — сразу предлагаем найти свою (частное лицо — в том же списке)
+  const adding = choice === 'new' || (choice === 'auto' && companies.length === 0 && user?.activeBuyer !== 'person')
+  const kind: Buyer = adding ? 'company' : active.kind
+  const company = adding ? undefined : active.company
 
   /** Строки заказа: цветной вариант — с наценкой; под заказ и цветные меньше паллеты проверит менеджер */
   const lines: LineInput[] = useMemo(
@@ -66,11 +76,11 @@ export default function CheckoutPage() {
             if (!item) return []
             const color = colorName(colors, l.c) ?? undefined
             const underPallet = !!color && (!item.pq || l.q < item.pq)
-            const onOrder = (stock[l.s] ?? item.sk) === 'order'
+            const onOrder = item.sk === 'order'
             return [{ item, qty: l.q, color, markup: color ? colors.markup : 0, check: underPallet || onOrder }]
           })
         : [],
-    [cart, idx, colors, stock],
+    [cart, idx, colors],
   )
   const priced = useMemo(() => priceLines(lines), [lines])
   const discount = company ? roundMoney((priced.subtotal * company.discount) / 100) : 0
@@ -83,7 +93,6 @@ export default function CheckoutPage() {
   const pickup = tariff?.kind === 'pickup'
   const needsCheck = priced.lines.some((l) => l.check)
   const prepayAuto = company?.status === 'active' && !needsCheck
-  const autoInvoice = kind === 'company' ? prepayAuto : !needsCheck
   const addresses = company?.addresses ?? []
   const isPost = tariff?.kind === 'post'
   const saved = addressId === 'new' || !addresses.length ? undefined : (addresses.find((a) => a.id === addressId) ?? addresses[0])
@@ -105,7 +114,7 @@ export default function CheckoutPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pointKey])
 
-  if (!ready || !user || (cart.length > 0 && !idx)) return <div className="wrap"><div className="skeleton" style={{ height: 480, marginTop: 24 }} /></div>
+  if (!ready || (cart.length > 0 && !idx)) return <div className="wrap"><div className="skeleton" style={{ height: 480, marginTop: 24 }} /></div>
 
   if (cart.length === 0 && !placing) {
     return (
@@ -128,15 +137,11 @@ export default function CheckoutPage() {
 
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!tariff || !quote) return
+    if (!user || !tariff || !quote) return
     const f = new FormData(e.currentTarget)
-    const addr = pickup ? undefined : address?.trim()
-    if (!pickup && !addr) {
-      setAddrError(true)
-      document.getElementById('naddr')?.focus()
-      return
-    }
     let person: { name: string; phone: string } | undefined
+    // Имя спрашиваем один раз — при первом заказе
+    let name = user.name
     if (kind === 'person') {
       person = { name: String(f.get('pname') ?? '').trim(), phone: String(f.get('pphone') ?? '').trim() }
       if (!person.name || person.phone.replace(/\D/g, '').length < 9) {
@@ -144,16 +149,41 @@ export default function CheckoutPage() {
         document.getElementById('pname')?.focus()
         return
       }
-    } else if (!company) return
-    if (company && !pickup && !isPost && saveAddress && picked && !company.addresses.some((a) => a.address === picked.address)) addAddress(company.id, 'Адрес доставки', picked.address, picked.point)
+      name ||= person.name
+    } else {
+      if (!name) {
+        name = String(f.get('uname') ?? '').trim()
+        if (!name) {
+          setNameError(true)
+          document.getElementById('uname')?.focus()
+          return
+        }
+      }
+      if (adding && (!newCo || findCompanyByTaxId(newCo.taxId) || findInRegistry(newCo.taxId)?.onSite)) {
+        if (newCo) setNewCo(null)
+        setCoError(true)
+        document.getElementById('co-q')?.focus()
+        return
+      }
+      if (!adding && !company) return
+    }
+    const addr = pickup ? undefined : address?.trim()
+    if (!pickup && !addr) {
+      setAddrError(true)
+      document.getElementById('naddr')?.focus()
+      return
+    }
+    if (!user.name) updateUser({ name })
+    const target = adding && newCo ? addCompany({ form: newCo.form, name: newCo.name, taxId: newCo.taxId, address: newCo.address }) : company
+    if (adding && target) setActiveBuyer(target.id)
+    if (target && !pickup && !isPost && saveAddress && picked && !target.addresses.some((a) => a.address === picked.address)) addAddress(target.id, 'Адрес доставки', picked.address, picked.point)
     setPlacing(true)
     const o = placeOrder({
-      companyId: company?.id ?? '',
+      companyId: target?.id ?? '',
       person,
       payMethod: kind === 'person' ? pm : 'invoice',
       lines,
       delivery: { code: tariff.id, title: tariff.title, cost: quote.cost, address: addr, pickup: pickup || undefined, payer: tariff.payer === 'us' || quote.cost === 0 ? 'us' : 'client', days: tariff.days },
-      po: String(f.get('po') ?? ''),
       comment: String(f.get('comment') ?? ''),
     })
     clearCart()
@@ -170,19 +200,25 @@ export default function CheckoutPage() {
       <h1 className="page-title" style={{ margin: '12px 0 18px' }}>
         Оформление заказа
       </h1>
-      <form className="cart" onSubmit={submit}>
+      <form className="cart" onSubmit={submit} onKeyDown={enterToNextField}>
         <div className="stack">
           <section className="panel">
             <h2 className="h3 step-title">
               <span className="step-n">1</span> Покупатель
             </h2>
+            {!user ? (
+              <InlinePhoneLogin onDone={(known) => known && toast({ text: 'Вы вошли — покупатель и цены по вашему кабинету', key: 'login' })} />
+            ) : (
+              <>
             {/* Покупатель — тот, что выбран в шапке; сменить можно здесь же выпадающим списком (синхронно с шапкой).
                 Ошибка тут дорогая — счёт уйдёт не на ту организацию, поэтому покупатель всегда на виду */}
             <Select
               aria-label="Покупатель"
-              value={kind === 'person' ? 'person' : (company?.id ?? '')}
+              value={adding ? 'new' : kind === 'person' ? 'person' : (company?.id ?? '')}
               onChange={(v) => {
-                if (v === 'new') return router.push('/account/companies/new?next=/checkout')
+                setCoError(false)
+                if (v === 'new') return setChoice('new')
+                setChoice('set')
                 setActiveBuyer(v)
                 setAddressId('')
                 setPersonError('')
@@ -195,18 +231,55 @@ export default function CheckoutPage() {
                   group: 'Организации и ИП',
                 })),
                 { value: 'person', label: 'Частное лицо', hint: 'без реквизитов: ЕРИП, картой или при получении', group: 'Для себя' },
-                { value: 'new', label: '+ Добавить организацию или ИП' },
+                { value: 'new', label: companies.length ? '+ Другая организация или ИП' : 'Организация или ИП', hint: 'найдём по УНП или названию' },
               ]}
             />
+            {kind === 'company' && !user.name && (
+              <div className="field" style={{ marginTop: 14 }}>
+                <label htmlFor="uname">Ваше имя</label>
+                <input className="input" id="uname" name="uname" autoComplete="name" placeholder="Как к вам обращаться" onChange={() => setNameError(false)} aria-invalid={nameError ? true : undefined} />
+                {nameError && (
+                  <span className="hint field-error" role="alert">
+                    Как к вам обращаться?
+                  </span>
+                )}
+              </div>
+            )}
+            {adding && (
+              <>
+                <CompanyLookup
+                  mine={companies}
+                  value={newCo}
+                  invalid={coError}
+                  onChange={(v) => (setNewCo(v), setCoError(false))}
+                  onMine={(id) => (setChoice('set'), setActiveBuyer(id), setNewCo(null), setCoError(false))}
+                />
+                {coError && (
+                  <span className="hint field-error" role="alert">
+                    Найдите организацию по УНП или названию
+                  </span>
+                )}
+              </>
+            )}
             {kind === 'person' && (
               <div className="form-grid reveal" style={{ marginTop: 14 }}>
+                {/* Имя и телефон — из профиля, здесь не меняются: телефон — это вход, имя правится в профиле.
+                    Имени в профиле ещё нет — спрашиваем один раз, оно сохранится в профиль */}
                 <div className="field">
                   <label htmlFor="pname">Имя и фамилия</label>
-                  <input className="input" id="pname" name="pname" defaultValue={user.name} onChange={() => setPersonError('')} aria-invalid={personError ? true : undefined} />
+                  <input className="input" id="pname" name="pname" defaultValue={user.name} readOnly={!!user.name} onChange={() => setPersonError('')} aria-invalid={personError ? true : undefined} />
+                  {!!user.name && (
+                    <span className="tiny dim">
+                      Имя меняется в{' '}
+                      <Link className="link" href="/account/profile">
+                        профиле
+                      </Link>
+                    </span>
+                  )}
                 </div>
                 <div className="field">
                   <label htmlFor="pphone">Телефон</label>
-                  <input className="input" id="pphone" name="pphone" type="tel" defaultValue={user.phone} onChange={() => setPersonError('')} />
+                  <input className="input" id="pphone" name="pphone" type="tel" defaultValue={user.phone} readOnly={!!user.phone} onChange={() => setPersonError('')} />
                 </div>
                 {personError && (
                   <span className="hint field-error full" role="alert">
@@ -215,9 +288,13 @@ export default function CheckoutPage() {
                 )}
               </div>
             )}
+              </>
+            )}
           </section>
 
-          {(company || kind === 'person') && (
+          {/* Пока номер не подтверждён — следующие шаги видны, но не активны */}
+          <div className={`stack${guest ? ' checkout-locked' : ''}`} inert={guest || undefined} aria-disabled={guest || undefined}>
+          {(company || adding || kind === 'person') && (
             <section className="panel">
               <h2 className="h3 step-title">
                 <span className="step-n">2</span> Получение
@@ -274,7 +351,7 @@ export default function CheckoutPage() {
                             Отметьте место доставки на карте, чтобы оформить заказ
                           </span>
                         )}
-                        {company && picked && (
+                        {(company || adding) && picked && (
                           <label className="check">
                             <input type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} /> Сохранить адрес в карточке организации
                           </label>
@@ -291,7 +368,7 @@ export default function CheckoutPage() {
           )}
 
           {/* Организации платят по счёту. Отсрочку здесь не предлагаем: её разово согласует менеджер */}
-          {kind === 'company' && company && (
+          {kind === 'company' && (company || adding) && (
             <section className="panel">
               <h2 className="h3 step-title">
                 <span className="step-n">3</span> Оплата
@@ -335,7 +412,7 @@ export default function CheckoutPage() {
             </section>
           )}
 
-          {(company || kind === 'person') && (
+          {(company || adding || kind === 'person') && (
             <section className="panel">
               <h2 className="h3 step-title">
                 <span className="step-n">4</span> Дополнительно
@@ -347,18 +424,10 @@ export default function CheckoutPage() {
                   </label>
                   <textarea className="input" id="comment" name="comment" rows={2} placeholder="Время приёмки, вопросы по заказу…" />
                 </div>
-                {kind === 'company' && (
-                  <div className="field">
-                    <label htmlFor="po">
-                      Номер заявки для счёта <span className="dim">— необязательно</span>
-                    </label>
-                    <input className="input" id="po" name="po" placeholder="Например, З-145" />
-                    <span className="tiny dim">Укажем в счёте, чтобы бухгалтерии было проще найти заказ</span>
-                  </div>
-                )}
               </div>
             </section>
           )}
+          </div>
         </div>
 
         <aside className="summary">
@@ -396,10 +465,10 @@ export default function CheckoutPage() {
             <span className="mono">{!quote ? '—' : quote.cost ? `≈ ${formatMoney(quote.cost)}` : 'бесплатно'}</span>
           </div>
           {quote && quote.cost > 0 && <p className="tiny dim">Доставка оплачивается перевозчику при получении и в счёт не входит</p>}
-          <button className="btn btn-primary btn-lg btn-block" disabled={(kind === 'company' && !company) || !tariff || placing || priced.lines.length === 0}>
+          <button className="btn btn-primary btn-lg btn-block" disabled={!user || (kind === 'company' && !company && !adding) || !tariff || placing || priced.lines.length === 0}>
             Оформить заказ
           </button>
-          <p className="tiny dim center">{autoInvoice ? 'Счёт сформируется сразу, статус заказа — в кабинете' : 'Заказ уйдёт менеджеру, статус будет виден в кабинете'}</p>
+          {guest && <p className="tiny dim center">Подтвердите номер телефона в шаге «Покупатель» — и заказ можно оформлять</p>}
         </aside>
       </form>
     </div>

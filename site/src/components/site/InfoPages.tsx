@@ -73,7 +73,8 @@ function DeliveryCalc({ tariffs }: { tariffs: Tariff[] }) {
     <div className="panel stack">
       <h3>Рассчитать доставку</h3>
       <div className="form-grid">
-        <div className="field">
+        {/* Без поля суммы вес — на всю ширину карточки: ровный правый край, как у поиска адреса */}
+        <div className={`field${bySum ? '' : ' full'}`}>
           <label htmlFor="dc-kg">Вес заказа, кг</label>
           <input className="input mono" id="dc-kg" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
         </div>
@@ -211,9 +212,6 @@ export function HowPage() {
         <div className="row" style={{ marginTop: 24 }}>
           <Link className="btn btn-primary btn-lg" href="/catalog">
             Открыть каталог
-          </Link>
-          <Link className="btn btn-ghost btn-lg" href="/quick-order" prefetch={false}>
-            Быстрый заказ по артикулам
           </Link>
         </div>
       </div>

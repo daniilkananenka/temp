@@ -54,14 +54,16 @@ export default async function ProductPage({ params }: Props) {
           {p.sku && <div className="eyebrow">Артикул {p.sku}</div>}
           <h1>{p.name}</h1>
           <div className="row chips-row">
-            <StockChip s={p.slug} stock={p.stock} />
+            <StockChip stock={p.stock} />
             {pack > 1 && <span className="chip">В {packWord(p.own) === 'кор.' ? 'коробке' : 'упаковке'} {fmtQty(pack)} {p.unit}</span>}
             {p.palletQty ? <span className="chip">{p.palletQty} шт на паллете</span> : null}
           </div>
 
           <div className="pdp-price">
-            {formatMoney(p.price)}
+            {p.oldPrice ? <s className="price-old">{formatMoney(p.oldPrice)}</s> : null}
+            <span className={p.oldPrice ? 'price-sale' : undefined}>{formatMoney(p.price)}</span>
             <small> / {p.unit}</small>
+            {p.sale ? <span className="sale-badge inline">−{p.sale}%</span> : null}
           </div>
           <ContractPrice price={p.price} unit={p.unit} />
           <p className="tiny dim">

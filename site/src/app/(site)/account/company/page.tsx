@@ -5,12 +5,13 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useState } from 'react'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { date, money, OrderRow, RoleChip, StatusChip } from '@/components/account/bits'
-import { CompanyForm } from '@/components/account/CompanyForm'
+import { AddressAdder } from '@/components/account/AddressAdder'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
 import { useAccount } from '@/lib/client/auth'
+import { egrByTaxId } from '@/lib/client/egr'
 import { addAddress, approveAccess, declineAccess, inviteMember, removeAddress, removeCompany, removeMember, transferOwnership, updateCompany } from '@/lib/client/db'
-import { companyTitle, isOwner, type Company } from '@/lib/model'
+import { companyTitle, isOwner, samePhone, type Company } from '@/lib/model'
 import { SITE } from '@/lib/site'
 
 export default function Page() {
@@ -26,14 +27,14 @@ function CompanyView() {
   const router = useRouter()
   const { me, companies, finance, orders, now, placedBy } = useAccount()
   const c = companies.find((x) => x.id === params.get('id'))
-  const [editing, setEditing] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const [addr, setAddr] = useState(false)
   const [error, setError] = useState('')
   // Ушли из юрлица или удалили его — сразу уводим в список, без мигания «не найдено»
   const [gone, setGone] = useState(false)
   const leave = (text: string) => {
     setGone(true)
-    router.replace('/account/companies')
+    router.replace('/account/profile#orgs')
     toast({ text })
   }
 
@@ -42,7 +43,7 @@ function CompanyView() {
     return (
       <div className="panel empty">
         <h3>Организация не найдена</h3>
-        <Link className="btn btn-ghost" href="/account/companies">
+        <Link className="btn btn-ghost" href="/account/profile#orgs">
           К списку
         </Link>
       </div>
@@ -53,11 +54,24 @@ function CompanyView() {
   const mine = orders.filter((o) => o.companyId === c.id)
   const owner = isOwner(c, me?.id)
 
+  /** Перечитать организацию в ЕГР: новое название или адрес подставляем сами; не нашли или не действует — так и пишем */
+  const syncEgr = async () => {
+    setSyncing(true)
+    const { data: e } = await egrByTaxId(c.taxId)
+    setSyncing(false)
+    if (!e) return toast({ text: `${r.taxIdLabel} ${c.taxId} не нашёлся в ЕГР — напишите менеджеру`, tone: 'error', key: 'egr' })
+    if (!e.active) toast({ text: `По данным ЕГР организация ${(e.state ?? 'не действует').toLowerCase()} — менеджер свяжется с вами`, tone: 'error', key: 'egr' })
+    const patch = { form: e.form, name: e.name, address: e.address || c.address }
+    const changed = patch.form !== c.form || patch.name !== c.name || patch.address !== c.address
+    if (changed) updateCompany(c.id, patch)
+    if (e.active) toast({ text: changed ? 'Реквизиты обновлены по данным ЕГР' : 'Реквизиты совпадают с ЕГР — всё актуально', key: 'egr' })
+  }
+
   return (
     <div className="stack-lg">
       <div>
-        <Link className="back-link small" href="/account/companies">
-          <Icon name="back" size={14} /> Организации и ИП
+        <Link className="back-link small" href="/account/profile#orgs">
+          <Icon name="back" size={14} /> Профиль и организации
         </Link>
         <div className="dash-head">
           <div>
@@ -119,84 +133,48 @@ function CompanyView() {
             </button>
           )}
         </div>
-        {c.addresses.length === 0 && !addr && <p className="muted small">Адресов нет: при заказе можно выбрать самовывоз со склада или ввести адрес</p>}
+        {c.addresses.length === 0 && !addr && <p className="muted small">Адресов нет: при заказе можно выбрать самовывоз со склада или отметить место на карте</p>}
         <ul className="addr-list">
           {c.addresses.map((a) => (
             <li key={a.id}>
-              <Icon name="pin" size={14} />
-              <span>
-                <b>{a.label}</b> · {a.address}
+              <span className="addr-ic">
+                <Icon name="pin" size={16} />
               </span>
-              <button type="button" className="link-btn" onClick={() => removeAddress(c.id, a.id)} aria-label={`Удалить адрес ${a.label}`}>
+              <span className="addr-text">
+                <b>{a.label}</b>
+                <span className="small muted">{a.address}</span>
+              </span>
+              <button type="button" className="icon-btn-sm" onClick={() => removeAddress(c.id, a.id)} aria-label={`Удалить адрес ${a.label}`}>
                 <Icon name="trash" size={14} />
               </button>
             </li>
           ))}
         </ul>
-        {addr && (
-          <form
-            className="form-grid reveal"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const fd = new FormData(e.currentTarget)
-              if (!String(fd.get('address')).trim()) return
-              addAddress(c.id, String(fd.get('label')), String(fd.get('address')))
-              setAddr(false)
-            }}
-          >
-            <div className="field">
-              <label htmlFor="a-l">Название</label>
-              <input className="input" id="a-l" name="label" placeholder="Питомник, склад…" />
-            </div>
-            <div className="field">
-              <label htmlFor="a-a">Адрес</label>
-              <input className="input" id="a-a" name="address" required />
-            </div>
-            <div className="row full">
-              <button className="btn btn-primary btn-sm">Сохранить</button>
-              <button type="button" className="link-btn" onClick={() => setAddr(false)}>
-                Отмена
-              </button>
-            </div>
-          </form>
-        )}
+        {addr && <AddressAdder first={c.addresses.length === 0} onAdd={(a) => (addAddress(c.id, a.label, a.address, a.point), setAddr(false))} onCancel={() => setAddr(false)} />}
       </div>
 
+      {/* Реквизиты — из ЕГР, руками не правятся. Изменилось что-то у организации — одна кнопка: перечитать ЕГР */}
       <div className="panel">
         <div className="sub-head">
           <h2 className="h3">Реквизиты</h2>
-          {!editing && owner && (
-            <button type="button" className="link-btn" onClick={() => setEditing(true)}>
-              <Icon name="edit" size={13} /> изменить
+          {owner && (
+            <button type="button" className="link-btn" disabled={syncing} onClick={() => void syncEgr()}>
+              <Icon name="repeat" size={13} /> {syncing ? 'Проверяем в ЕГР…' : 'Обновить из ЕГР'}
             </button>
           )}
         </div>
-        {editing ? (
-          <CompanyForm
-            initial={c}
-            submitLabel="Сохранить"
-            onSubmit={(v) => {
-              updateCompany(c.id, { form: v.form, name: v.name, taxId: v.taxId, address: v.address, bankAccount: v.bankAccount, bankName: v.bankName, bic: v.bic })
-              setEditing(false)
-            }}
-          />
-        ) : (
-          <dl className="kv">
-            <dt>Юр. адрес</dt>
-            <dd>{c.address}</dd>
-            <dt>Р/с</dt>
-            <dd className="mono">{c.bankAccount || '—'}</dd>
-            <dt>Банк</dt>
-            <dd>
-              {c.bankName || '—'}
-              {c.bic ? `, БИК ${c.bic}` : ''}
-            </dd>
-            <dt>Менеджер</dt>
-            <dd>
-              {c.manager.name}, {c.manager.phone}
-            </dd>
-          </dl>
-        )}
+        <dl className="kv">
+          <dt>Организация</dt>
+          <dd>{companyTitle(c)}</dd>
+          <dt>{r.taxIdLabel}</dt>
+          <dd className="mono">{c.taxId}</dd>
+          <dt>Юр. адрес</dt>
+          <dd>{c.address || '—'}</dd>
+          <dt>Менеджер</dt>
+          <dd>
+            {c.manager.name}, {c.manager.phone}
+          </dd>
+        </dl>
       </div>
 
       <section>
@@ -243,11 +221,11 @@ function CompanyView() {
 }
 
 /**
- * Участники организации. Владелец приглашает сотрудников по e-mail и убирает их, когда человек уходит;
+ * Участники организации. Владелец приглашает сотрудников по номеру телефона и убирает их, когда человек уходит;
  * может передать организацию другому участнику. Участник видит список и может выйти из организации.
  */
 function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (text: string) => void }) {
-  const { me, userName, hasUser } = useAccount()
+  const { me, userName, hasUser, memberName } = useAccount()
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const ownerName = userName(c.userId) ?? 'Владелец'
@@ -272,16 +250,17 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
           </span>
         </li>
         {c.members.map((m) => {
-          const registered = hasUser(m.email)
-          const isMe = m.email === me?.email
+          const registered = hasUser(m.phone)
+          const isMe = samePhone(m.phone, me?.phone)
+          const name = memberName(m)
           return (
-            <li key={m.email}>
-              <span className="avatar">{m.name.slice(0, 1)}</span>
+            <li key={m.phone}>
+              <span className="avatar">{name.slice(0, 1)}</span>
               <span>
-                <b>{m.name}</b>
+                <b>{name}</b>
                 {isMe && <span className="dim"> · вы</span>}
                 <span className="tiny dim block">
-                  {m.email} · {registered ? 'участник' : 'приглашён, ещё не заходил на сайт'}
+                  <span className="nowrap">{m.phone}</span> · {registered ? 'участник' : 'приглашён, ещё не заходил на сайт'}
                 </span>
               </span>
               {owner && (
@@ -291,10 +270,10 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
                       type="button"
                       className="link-btn small"
                       onClick={async () => {
-                        const ok = await confirmDialog({ title: `Передать ${companyTitle(c)}?`, text: `Владельцем станет ${m.name}: он сможет приглашать и убирать участников. Вы останетесь участником.`, ok: 'Передать' })
+                        const ok = await confirmDialog({ title: `Передать ${companyTitle(c)}?`, text: `Владельцем станет ${name}: он сможет приглашать и убирать участников. Вы останетесь участником.`, ok: 'Передать' })
                         if (!ok) return
-                        const err = transferOwnership(c.id, m.email)
-                        toast(err ? { text: err, tone: 'error', key: 'members' } : { text: `Владелец теперь ${m.name}`, key: 'members' })
+                        const err = transferOwnership(c.id, m.phone)
+                        toast(err ? { text: err, tone: 'error', key: 'members' } : { text: `Владелец теперь ${name}`, key: 'members' })
                       }}
                     >
                       Сделать владельцем
@@ -304,8 +283,8 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
                     type="button"
                     className="link-btn danger small"
                     onClick={async () => {
-                      const ok = await confirmDialog({ title: `Убрать ${m.name}?`, text: 'Доступ к организации и её заказам закроется сразу. История заказов останется.', ok: 'Убрать', danger: true })
-                      if (ok) removeMember(c.id, m.email)
+                      const ok = await confirmDialog({ title: `Убрать ${name}?`, text: 'Доступ к организации и её заказам закроется сразу. История заказов останется.', ok: 'Убрать', danger: true })
+                      if (ok) removeMember(c.id, m.phone)
                     }}
                   >
                     Убрать
@@ -319,7 +298,7 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
                   onClick={async () => {
                     if (!(await confirmDialog({ title: 'Выйти из организации?', text: 'Заказы организации пропадут из вашего кабинета.', ok: 'Выйти', danger: true }))) return
                     onLeave(`Вы вышли из ${companyTitle(c)}`)
-                    removeMember(c.id, m.email)
+                    removeMember(c.id, m.phone)
                   }}
                 >
                   Выйти
@@ -337,7 +316,7 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
               <div>
                 <b>{r.name} просит доступ</b>
                 <span className="small">
-                  {r.email} · {date(r.at)}
+                  <span className="nowrap">{r.phone}</span> · {date(r.at)}
                 </span>
               </div>
               <span className="row">
@@ -358,20 +337,17 @@ function Members({ c, owner, onLeave }: { c: Company; owner: boolean; onLeave: (
           onSubmit={(e) => {
             e.preventDefault()
             const fd = new FormData(e.currentTarget)
-            const err = inviteMember(c.id, String(fd.get('email') ?? ''), String(fd.get('name') ?? ''))
+            const err = inviteMember(c.id, String(fd.get('phone') ?? ''))
             if (err) return setError(err)
             setError('')
             setAdding(false)
-            toast({ text: 'Доступ открыт. Сотрудник увидит организацию, когда войдёт с этой почтой', key: 'members' })
+            toast({ text: 'Доступ открыт. Сотрудник увидит организацию, когда войдёт на сайт с этим номером', key: 'members' })
           }}
         >
           <div className="field">
-            <label htmlFor="m-name">Имя</label>
-            <input className="input" id="m-name" name="name" placeholder="Иван Сидоров" />
-          </div>
-          <div className="field">
-            <label htmlFor="m-email">E-mail</label>
-            <input className="input" id="m-email" name="email" type="email" placeholder="ivan@company.by" required onChange={() => setError('')} />
+            <label htmlFor="m-phone">Телефон</label>
+            <input className="input" id="m-phone" name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="+375 29 123-45-67" required onChange={() => setError('')} />
+            <span className="tiny dim">Сотрудник войдёт по этому номеру кодом из SMS, имя укажет сам</span>
           </div>
           {error && <div className="alert alert-error full">{error}</div>}
           <div className="row full">

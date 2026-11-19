@@ -56,7 +56,7 @@ export function ContactsPage() {
           <div className="stack">
             <div className="panel" id="write">
               <h2 className="h3">Написать нам</h2>
-              <p className="small muted">
+              <p className="small muted" style={{ margin: '6px 0 16px' }}>
                 Вопрос по заказу, отзыв или претензия — прочитает руководитель отдела продаж. Можно и на почту <a className="link" href={`mailto:${c.feedbackEmail}`}>{c.feedbackEmail}</a>
               </p>
               <Suspense fallback={null}>

@@ -191,7 +191,10 @@ export function CatalogView({
       </div>
 
       {hasFilters && (
-        <div className="filters-inline" data-open={open}>
+        // Обёртка для плавного раскрытия на телефоне (высота 0fr ↔ 1fr); на компьютере панель открыта всегда
+        <div className="filters-slide" data-open={open}>
+          <div className="filters-slide-in">
+        <div className="filters-inline">
           {/* Кнопки — переключатели: повторное нажатие снимает выбор, без отдельной «любой» */}
           {shapes.length > 1 && (
             <div className="fgroup">
@@ -231,6 +234,8 @@ export function CatalogView({
             </button>
           )}
         </div>
+          </div>
+        </div>
       )}
 
       {list.length ? (
@@ -246,7 +251,7 @@ export function CatalogView({
       ) : (
         <div className="panel empty">
           <h3>Ничего не нашлось</h3>
-          <p className="muted">Попробуйте убрать фильтры или поискать по артикулу</p>
+          <p className="muted">Попробуйте убрать фильтры или поискать по названию</p>
           <p>
             <b>Не нашли нужное?</b> Оставьте заявку, и менеджер поможет подобрать товар или аналог
           </p>
@@ -258,7 +263,8 @@ export function CatalogView({
       {list.length > limit && (
         <div className="more">
           <button type="button" className="btn btn-ghost btn-lg" onClick={() => setLimit((l) => l + PAGE)}>
-            Показать ещё {Math.min(PAGE, list.length - limit)} из {list.length - limit}
+            Показать ещё {Math.min(PAGE, list.length - limit)}
+                {list.length - limit > PAGE && <span className="dim"> · осталось {list.length - limit}</span>}
           </button>
         </div>
       )}

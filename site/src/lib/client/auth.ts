@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
-import { companiesOf, financeOf, type Company, type Order } from '../model'
+import { companiesOf, financeOf, samePhone, type Company, type Order } from '../model'
 import { useCatalogIndex } from './catalog-index'
 import { db, ensureDemoSeeded, tick, updateUser, useDB } from './db'
 import { useHydrated } from './store'
@@ -62,8 +62,11 @@ export function useAccount() {
     /** Кто оформил заказ: имя участника; «вы» — если сам пользователь */
     const placedBy = (o: Order) => (o.userId === uid ? 'вы' : (s.users.find((u) => u.id === o.userId)?.name ?? 'участник организации'))
     const userName = (id: string) => s.users.find((u) => u.id === id)?.name
-    const hasUser = (email: string) => s.users.some((u) => u.email === email)
-    return { now, me, companies, orders, requests, finance, companyOf, placedBy, userName, hasUser }
+    /** Есть ли на сайте аккаунт с этим номером (приглашённый уже заходил) */
+    const hasUser = (phone: string) => s.users.some((u) => samePhone(u.phone, phone))
+    /** Как показать участника: имя из его аккаунта, иначе сохранённое (из запроса доступа), иначе «Участник» */
+    const memberName = (m: { phone: string; name: string }) => s.users.find((u) => samePhone(u.phone, m.phone))?.name || m.name || 'Участник'
+    return { now, me, companies, orders, requests, finance, companyOf, placedBy, userName, hasUser, memberName }
   }, [s, uid])
 }
 

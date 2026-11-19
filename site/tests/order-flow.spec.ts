@@ -112,7 +112,9 @@ test('частное лицо: без юрлица, счёт в ЕРИП; адр
 test('организация добавляется один раз: повторный УНП — запрос доступа у владельца', async ({ page }) => {
   test.setTimeout(90_000)
   await demo(page)
-  // Владелец «Зелёного питомника» — демо-пользователь. Заходит новый человек из той же компании
+  // Владелец «Зелёного питомника» — демо-пользователь. Заходит новый человек из той же компании.
+  // Пишем в базу со служебного адреса, где сайт не запущен: иначе демо в фоне успевает записать свою сессию поверх
+  await page.goto('/data/index.json')
   await page.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('amina-db')!)
     db.users.push({ id: 'u-new', email: 'new@test.by', pass: 'x', name: 'Сергей Новый', phone: '+375 29 123-45-67', createdAt: Date.now() })
@@ -120,11 +122,9 @@ test('организация добавляется один раз: повто�
     localStorage.setItem('amina-db', JSON.stringify(db))
   })
   await page.goto('/account/companies/new', { waitUntil: 'networkidle' })
-  await page.getByLabel('Название без кавычек').fill('Зелёный питомник')
-  await page.locator('#cf-tax').fill('590123456')
-  await page.locator('#cf-addr').fill('г. Гродно')
-  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
-  await expect(page.getByText(/уже добавлена на сайт/)).toBeVisible()
+  // Одно поле, как в оформлении: УНП занятой организации — второй раз не добавить, но можно попросить доступ
+  await page.locator('#co-q').fill('590123456')
+  await expect(page.getByText(/уже зарегистрирована на сайте/)).toBeVisible()
   await page.getByRole('button', { name: 'Запросить доступ' }).click()
   await expect(page.getByText(/Запрос отправлен владельцу/)).toBeVisible()
 })

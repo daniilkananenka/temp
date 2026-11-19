@@ -13,6 +13,7 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
     <article className="pcard">
       <Link className="thumb" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false}>
         <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
+        {p.sale ? <span className="sale-badge">−{p.sale}%</span> : null}
       </Link>
       <div className="body">
         <span className="sku">{p.sku ?? ' '}</span>
@@ -27,7 +28,7 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
           </div>
         )}
         <div className="price-row">
-          <CardPrice price={p.price} unit={p.unit} />
+          <CardPrice price={p.price} unit={p.unit} old={p.old} />
           {pack && <span className="moq">{pack}</span>}
         </div>
         <AddToCartButton s={p.slug} qty={p.minOrder} label={pack ? `В корзину · 1 ${packWord(p.own)}` : 'В корзину'} />

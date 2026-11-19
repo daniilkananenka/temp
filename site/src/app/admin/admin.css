@@ -154,6 +154,10 @@
   .adm-body { grid-template-columns: minmax(0, 1fr); }
   .adm-side { position: static; height: auto; flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .adm-side a { white-space: nowrap; }
+  /* Подпись группы в ленте — по центру строки, как пункты, без верхнего отступа из вертикального меню */
+  .adm-side { align-items: center; }
+  .adm-side .adm-side-group { margin: 0 2px 0 14px; white-space: nowrap; flex: none; }
+  .adm-side .adm-side-group:first-child { margin-left: 4px; }
   .adm-reset { margin: 0 0 0 auto; white-space: nowrap; }
   .adm-main { padding: 18px 16px 32px; }
   .adm-row { grid-template-columns: 28px 56px minmax(0, 1fr); }
@@ -210,3 +214,8 @@
 .md-tools button.i { font-style: italic; font-family: Georgia, serif; }
 .md-input { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.55; min-height: 240px; resize: vertical; }
 .md-preview { min-height: 240px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: var(--r); background: var(--surface); max-width: none; }
+/* Телефон: в списках товаров (наличие, цвета) кнопки и переключатели — строкой под названием, название не ломается по слову */
+@media (max-width: 640px) {
+  .adm-stock li { grid-template-columns: 44px minmax(0, 1fr); row-gap: 8px; }
+  .adm-stock li > :nth-child(3) { grid-column: 2; justify-self: start; }
+}

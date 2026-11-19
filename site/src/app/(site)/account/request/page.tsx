@@ -57,7 +57,16 @@ function RequestView() {
 
       {r.status === 'offer_sent' && (
         <div className="alert alert-ok">
-          <b>Менеджер отправил предложение{r.contact.email ? ` на ${r.contact.email}` : ''}.</b> Если нужно что-то уточнить, ответьте на письмо или позвоните менеджеру
+          {/* Почта у заявки необязательна: без неё предложение не «в письме» — менеджер свяжется по телефону */}
+          {r.contact.email ? (
+            <>
+              <b>Менеджер отправил предложение на {r.contact.email}.</b> Если нужно что-то уточнить, ответьте на письмо или позвоните менеджеру
+            </>
+          ) : (
+            <>
+              <b>Менеджер подготовил предложение.</b> Он свяжется с вами по телефону {r.contact.phone}; если нужно что-то уточнить — позвоните ему
+            </>
+          )}
         </div>
       )}
 
@@ -102,7 +111,7 @@ function RequestView() {
         <section className="panel">
           <h2 className="h3">Позиции</h2>
           <div className="table-wrap">
-            <table className="data">
+            <table className="data stack-sm">
               <thead>
                 <tr>
                   <th>Товар</th>
@@ -118,8 +127,8 @@ function RequestView() {
                         {i.name}
                       </Link>
                     </td>
-                    <td className="num mono">{i.qty ? `${fmtQty(i.qty)} ${i.unit}` : '—'}</td>
-                    <td className="small muted">{i.note ?? ''}</td>
+                    <td className="num mono" data-label="Кол-во">{i.qty ? `${fmtQty(i.qty)} ${i.unit}` : '—'}</td>
+                    <td className="small muted" data-label="Примечание">{i.note ?? ''}</td>
                   </tr>
                 ))}
               </tbody>

@@ -95,7 +95,9 @@ test.describe('навигация', () => {
   test('на телефоне «Каталог» ведёт на страницу разделов', async ({ browser }) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     await page.goto('/')
-    await page.locator('.nav-catalog').click()
+    // Шапка на телефоне — в один ряд, «Каталог» — в нижней панели
+    await expect(page.locator('.nav-catalog')).toBeHidden()
+    await page.locator('.tabbar a', { hasText: 'Каталог' }).click()
     await expect(page).toHaveURL(/\/catalog$/)
     await expect(page.locator('.cat-card').first()).toBeVisible()
     await page.close()

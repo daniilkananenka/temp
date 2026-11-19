@@ -56,7 +56,8 @@ function parseAddress(v: unknown): Address | null {
   return { id: v.id, label: v.label, address: v.address, ...geo }
 }
 
-function parseCompany(v: unknown): Company | null {
+/** phoneOf — номер пользователя по e-mail или id: старые сохранения хранили участников по почте */
+function parseCompany(v: unknown, phoneOf: (by: { email?: string; userId?: string }) => string | undefined = () => undefined): Company | null {
   if (!isObj(v) || foreign(v, 'country')) return null
   if (!nonEmpty(v.id) || !nonEmpty(v.userId) || !nonEmpty(v.form) || !nonEmpty(v.name) || !str(v.taxId) || !TAX_ID.test(v.taxId) || !str(v.address) || !num(v.createdAt)) return null
   if (!oneOf(v.status, ['checking', 'active'] as const)) return null
@@ -64,8 +65,17 @@ function parseCompany(v: unknown): Company | null {
   const m = isObj(v.manager) && str(v.manager.name) && str(v.manager.phone) ? { name: v.manager.name, phone: v.manager.phone } : { name: 'Менеджер Amina', phone: SITE.phones[0].display }
   const n = v.next
   const next = isObj(n) && num(n.at) && n.step === 'verify' ? { at: n.at, step: 'verify' as const } : undefined
-  const members = list(v.members, (m) => (isObj(m) && nonEmpty(m.email) && str(m.name) && num(m.addedAt) ? { email: m.email.toLowerCase(), name: m.name, addedAt: m.addedAt } : null))
-  const accessRequests = list(v.accessRequests, (r) => (isObj(r) && nonEmpty(r.userId) && str(r.name) && str(r.email) && num(r.at) ? { userId: r.userId, name: r.name, email: r.email, at: r.at } : null))
+  // Участники — по номеру телефона. В сохранениях до 18.11 — по e-mail: берём номер аккаунта с этой почтой, без аккаунта участник отпадает
+  const members = list(v.members, (m) => {
+    if (!isObj(m) || !str(m.name) || !num(m.addedAt)) return null
+    const phone = nonEmpty(m.phone) ? m.phone : nonEmpty(m.email) ? phoneOf({ email: m.email.toLowerCase() }) : undefined
+    return phone ? { phone, name: m.name, addedAt: m.addedAt } : null
+  })
+  const accessRequests = list(v.accessRequests, (r) => {
+    if (!isObj(r) || !nonEmpty(r.userId) || !str(r.name) || !num(r.at)) return null
+    const phone = nonEmpty(r.phone) ? r.phone : phoneOf({ userId: r.userId })
+    return phone ? { userId: r.userId, name: r.name, phone, at: r.at } : null
+  })
   return {
     id: v.id,
     userId: v.userId,
@@ -212,7 +222,8 @@ export function sanitizeDB(raw: unknown): DB {
     const staleDemo = raw.v === 2 || oldTerms ? new Set(users.filter((u) => u.demo || u.id === DEMO_USER_ID || u.id.startsWith('demo-')).map((u) => u.id)) : new Set<string>()
     users = users.filter((u) => !staleDemo.has(u.id))
     const userIds = new Set(users.map((u) => u.id))
-    const companies = uniqueBy(list(raw.companies, parseCompany)).filter((c) => !staleDemo.has(c.userId))
+    const phoneOf = ({ email, userId }: { email?: string; userId?: string }) => users.find((u) => (userId ? u.id === userId : !!email && u.email.toLowerCase() === email))?.phone.trim() || undefined
+    const companies = uniqueBy(list(raw.companies, (c) => parseCompany(c, phoneOf))).filter((c) => !staleDemo.has(c.userId))
     const companyIds = new Set(companies.map((c) => c.id))
     const orders = uniqueBy(list(raw.orders, (o) => parseOrder(o, companyIds)))
       .filter((o) => !staleDemo.has(o.userId))

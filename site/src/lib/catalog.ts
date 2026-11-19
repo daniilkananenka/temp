@@ -42,6 +42,9 @@ export type Product = {
   studio: boolean
   /** Цена за единицу, BYN. Товары без цены на сайт не попадают (scripts/build-data.mjs) */
   price: number
+  /** Цена до скидки и скидка, % — товар в акции (SALE); price уже со скидкой, она действует и в корзине */
+  oldPrice?: number
+  sale?: number
   unit: string
   minOrder: number
   step: number
@@ -60,7 +63,7 @@ export type Product = {
 export type Category = { slug: string; title: string; short: string; parent: string | null; sort: number; description: string; image: string | null }
 export type TreeNode = { slug: string; title: string; parent?: string | null; broken?: string; notInMenu?: boolean; count?: number }
 
-/** Компактная запись для клиента: поиск, корзина, быстрый заказ, кабинет. */
+/** Компактная запись для клиента: поиск, корзина, кабинет. */
 export type IndexItem = {
   s: string
   n: string
@@ -88,6 +91,9 @@ export type IndexItem = {
   pq?: number
   /** Выпускается в цвете */
   cl?: 1
+  /** Цена до скидки и скидка, % */
+  op?: number
+  sp?: number
 }
 
 type Raw = {
@@ -123,10 +129,29 @@ export const categories = [...data.categories].sort((a, b) => a.sort - b.sort)
  */
 /** Литые и мягкие горшки своего производства выпускаются в цвете — исходная отметка товара, CMS правит её по каждому товару */
 const COLORED_KINDS = new Set(['gorshki-litye', 'gorshki-myagkie'])
+/**
+ * Товары со скидкой — блок «Акции» на главной amina.by (18.11), цены как там: amina — источник правды.
+ * old — цена до скидки, price — со скидкой, sale — процент на плашке. Цена снижена везде, в корзине и счёте тоже.
+ * В рабочей версии — из ERP или CMS.
+ */
+export const SALE: Record<string, { old: number; price: number; sale: number }> = {
+  'omu-osennee-3-kg': { old: 10.3, price: 9.17, sale: 11 },
+  'setka-zatenyayushaya-30-35-2-m-50-m-35-gm2-rossiya': { old: 71.17, price: 63.34, sale: 11 },
+  'setka-zatenyayushaya-30-35-3-m-100-m-35-gm2': { old: 213.5, price: 190.02, sale: 11 },
+  'sumka-s-ruchkami-t875-1002535-120-gm2-20sht': { old: 12, price: 10, sale: 17 },
+  'udobrenie-bona-forte-granulirovannoe-prolongirovannoe-dlya-g': { old: 28, price: 24.92, sale: 11 },
+  'udobrenie-bona-forte-zhidkoe-dlya-hvojnyh-rastenij-kanistra': { old: 27, price: 24.03, sale: 11 },
+}
 export const products: Product[] = data.products.map((p) => {
   const own = !!p.material
-  return { ...p, own, stock: own ? 'in' : 'order', colored: own && COLORED_KINDS.has(p.kind) }
+  const sale = SALE[p.slug]
+  const priced = sale ? { price: sale.price, oldPrice: sale.old, sale: sale.sale } : {}
+  // У части товаров Amina вместо артикула «0» — считаем, что артикула нет
+  const sku = p.sku && p.sku !== '0' ? p.sku : null
+  return { ...p, ...priced, sku, own, stock: own ? 'in' : 'order', colored: own && COLORED_KINDS.has(p.kind) }
 })
+/** Товары со скидкой — для главной, по убыванию скидки */
+export const saleProducts = () => products.filter((p) => p.sale).sort((a, b) => (b.sale ?? 0) - (a.sale ?? 0))
 /** Полное дерево каталога Amina, включая разделы без товаров в демо (для проверки) */
 export const aminaTree = data.aminaTree
 export const productsOfKind = (kind: string) => products.filter((p) => p.kind === kind)
@@ -188,6 +213,7 @@ export const toCard = (p: Product): CardItem => ({
   cat: p.kind,
   img: p.img,
   price: p.price,
+  ...(p.oldPrice ? { old: p.oldPrice, sale: p.sale } : {}),
   unit: p.unit,
   minOrder: p.minOrder,
   step: p.step,
@@ -222,6 +248,7 @@ export const toIndex = (p: Product): IndexItem => ({
   sk: p.stock,
   ...(p.palletQty ? { pq: p.palletQty } : {}),
   ...(p.colored ? { cl: 1 as const } : {}),
+  ...(p.oldPrice ? { op: p.oldPrice, sp: p.sale } : {}),
 })
 
 export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

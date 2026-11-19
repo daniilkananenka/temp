@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { IndexItem } from '../catalog'
 
 /**
- * Компактный индекс каталога (/data/index.json, ~8 КБ gzip): поиск, корзина, быстрый заказ, кабинет.
+ * Компактный индекс каталога (/data/index.json, ~8 КБ gzip): поиск, корзина, кабинет.
  * Грузится один раз по требованию, а не в каждом бандле.
  */
 let cache: Map<string, IndexItem> | null = null
@@ -58,11 +58,4 @@ export function searchIndex(idx: Map<string, IndexItem>, q: string, limit = 8) {
     if (score) out.push({ item, score: score + (item.i ? 1 : 0) })
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.item)
-}
-
-/** Поиск позиции по артикулу для быстрого заказа. */
-export function findBySku(idx: Map<string, IndexItem>, sku: string) {
-  const k = sku.toLowerCase().replace(/[\s-]/g, '')
-  for (const item of idx.values()) if ((item.k ?? '').toLowerCase().replace(/[\s-]/g, '') === k) return item
-  return null
 }

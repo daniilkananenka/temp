@@ -95,7 +95,7 @@ function OrderView() {
             </>
           ) : (
             <>
-              <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату. Уведомления о смене статуса приходят на почту
+              <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату
             </>
           )}
         </div>
@@ -260,7 +260,7 @@ function OrderView() {
               <Icon name="phone" size={14} /> {manager.phone}
             </a>
           </div>
-          <Link className="link small" href={`/contacts?order=${o.number}#write`}>
+          <Link className="link small manager-write" href={`/contacts?order=${o.number}#write`}>
             <Icon name="chat" size={13} /> Написать по заказу: вопрос, отзыв или претензия
           </Link>
         </div>
@@ -269,7 +269,7 @@ function OrderView() {
       <div className="panel">
         <h2 className="h3">Состав заказа</h2>
         <div className="table-wrap">
-          <table className="data">
+          <table className="data stack-sm">
             <thead>
               <tr>
                 <th>Товар</th>
@@ -288,11 +288,11 @@ function OrderView() {
                     {l.color && <span className="tiny block">Цвет: {l.color}</span>}
                     {l.sku && <span className="tiny dim mono block">{l.sku}</span>}
                   </td>
-                  <td className="num mono">
+                  <td className="num mono" data-label="Кол-во">
                     {fmtQty(l.qty)} {l.unit}
                   </td>
-                  <td className="num mono">{money(l.price)}</td>
-                  <td className="num mono">{money(l.total)}</td>
+                  <td className="num mono" data-label="Цена">{money(l.price)}</td>
+                  <td className="num mono" data-label="Сумма">{money(l.total)}</td>
                 </tr>
               ))}
             </tbody>

@@ -15,7 +15,6 @@ const PAGES = [
   '/catalog',
   `/product/${product}`,
   '/calculator',
-  '/quick-order',
   '/cart',
   '/checkout',
   '/info/delivery',
@@ -89,7 +88,16 @@ async function expectHealthy(page: Page, path: string, errors: string[]) {
   await page.goto(path, { waitUntil: 'load' })
   // Даём клиентскому коду прочитать сохранение и дорисовать кабинет
   await page.waitForTimeout(600)
-  const text = await page.locator('body').innerText()
+  // Названия товаров не проверяем: страна производства в названии («Сетка затеняющая…, Россия») — не чужая витрина
+  const text = await page.evaluate(() => {
+    const body = document.body.cloneNode(true) as HTMLElement
+    body.querySelectorAll('.pcard').forEach((el) => el.remove())
+    document.body.append(body)
+    body.style.cssText = 'position:absolute;left:-99999px;top:0'
+    const t = body.innerText
+    body.remove()
+    return t
+  })
   expect(text, `${path}: экран ошибки`).not.toMatch(/Application error|client-side exception|Unhandled Runtime Error/)
   for (const word of FORBIDDEN) {
     if (path.startsWith('/news/') && COUNTRY_OK_IN_NEWS.has(word)) continue

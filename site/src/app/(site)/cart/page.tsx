@@ -5,14 +5,13 @@ import { useEffect, useMemo } from 'react'
 import { confirmDialog } from '@/components/ConfirmDialog'
 import { QtyInput } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
-import { QuickAdd } from '@/components/QuickOrder'
 import { toast } from '@/components/Toaster'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { clearCart, lineKey, normalizeCart, pruneCart, setQty, useCart } from '@/lib/client/cart'
 import { colorName, useColors } from '@/lib/client/cms'
 import { useActiveBuyer, useContractDiscount } from '@/lib/client/auth'
-import { useSession } from '@/lib/client/db'
 import { companyTitle } from '@/lib/model'
+import { useSession } from '@/lib/client/db'
 import { useHydrated } from '@/lib/client/store'
 import { formatMoney, fmtQty, nextTier, packOf, packWord, roundMoney, tierDiscount, unitPrice, withMarkup } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
@@ -23,8 +22,8 @@ export default function CartPage() {
   const idx = useCatalogIndex()
   const user = useSession()
   // Скидка по договору — того покупателя, что выбран в шапке («Покупаю для»)
-  const buyer = useActiveBuyer()
   const contract = useContractDiscount()
+  const buyer = useActiveBuyer()
   const colors = useColors()
 
   // Позиции, которых уже нет в каталоге, не показываем «пустой корзиной», а убираем и говорим об этом
@@ -72,13 +71,10 @@ export default function CartPage() {
       ) : cart.length === 0 ? (
         <div className="panel empty">
           <h3>Корзина пуста</h3>
-          <p className="muted">Добавьте товары из каталога, повторите прошлый заказ из кабинета или вставьте список артикулов</p>
+          <p className="muted">Добавьте товары из каталога или повторите прошлый заказ из кабинета</p>
           <div className="row center-row">
             <Link className="btn btn-primary" href="/catalog">
               Открыть каталог
-            </Link>
-            <Link className="btn btn-ghost" href="/quick-order">
-              Заказ по артикулам
             </Link>
           </div>
         </div>
@@ -119,20 +115,16 @@ export default function CartPage() {
                   </div>
                   <div className="right">
                     <QtyInput size="sm" value={l.q} min={it.m} step={it.st} own={it.o === 1} unit={it.u} onChange={(q) => setQty(l.s, q, l.c)} />
-                    <b className="mono">{formatMoney(total)}</b>
-                    <button type="button" className="link-btn" onClick={() => setQty(l.s, 0, l.c)}>
-                      Удалить
+                    <b className="mono cart-sum">{formatMoney(total)}</b>
+                    {/* На телефоне — значок корзины: текст «Удалить» не помещается рядом со счётчиком и суммой */}
+                    <button type="button" className="link-btn cart-del" aria-label={`Удалить ${it.n}`} onClick={() => setQty(l.s, 0, l.c)}>
+                      <Icon name="trash" size={15} />
+                      <span>Удалить</span>
                     </button>
                   </div>
                 </div>
               ))}
             </div>
-            <details className="panel quick-add-panel">
-              <summary>
-                <Icon name="plus" size={14} /> Добавить по артикулу или списком
-              </summary>
-              <QuickAdd compact />
-            </details>
           </div>
           <aside className="summary">
             <div className="line">
@@ -160,13 +152,13 @@ export default function CartPage() {
               <span className="mono">{formatMoney(contract ? roundMoney(subtotal - roundMoney((subtotal * contract.pct) / 100)) : subtotal)}</span>
             </div>
             <p className="tiny dim">
-              {user && buyer.companies.length > 0 ? `Покупатель: ${buyer.company ? companyTitle(buyer.company) : 'частное лицо'} — сменить можно в шапке или при оформлении. ` : ''}
+              {user && buyer.companies.length > 0 ? `Покупатель: ${buyer.company ? companyTitle(buyer.company) : 'частное лицо'} — сменить можно в меню кабинета или при оформлении. ` : ''}
               Доставка посчитается при оформлении. Цены в {SITE.currency}
             </p>
-            <Link className="btn btn-primary btn-lg btn-block" href={user ? '/checkout' : '/login?next=/checkout'}>
+            <Link className="btn btn-primary btn-lg btn-block" href="/checkout">
               Оформить заказ <Icon name="arrow" size={16} />
             </Link>
-            {!user && <p className="tiny dim center">Нужен вход: заказы, счета и статусы видны в кабинете. Регистрация — минута</p>}
+            {!user && <p className="tiny dim center">Без регистрации: номер телефона подтвердите кодом прямо при оформлении</p>}
           </aside>
         </div>
       )}

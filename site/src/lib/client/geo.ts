@@ -34,16 +34,20 @@ export async function geocode(text: string): Promise<Point | null> {
   return hit ? { lat: Number(hit.lat), lon: Number(hit.lon) } : null
 }
 
-type Addr = { city?: string; town?: string; village?: string; hamlet?: string; suburb?: string; county?: string; state?: string; road?: string; pedestrian?: string; footway?: string; house_number?: string }
+type Addr = { country_code?: string; city?: string; town?: string; village?: string; hamlet?: string; suburb?: string; county?: string; state?: string; road?: string; pedestrian?: string; footway?: string; house_number?: string }
 
 /** Сельсовет, район, номер трассы («H23168», «М1») — не адрес, такое не подставляем */
 const notPlace = (v?: string) => !v || /(сельсовет|сельский совет|совет|район|область)/i.test(v)
 const notStreet = (v?: string) => !v || /^[A-ZА-ЯНМРE]-?\d+/.test(v.trim())
 
-/** Адрес по точке: «г. Гродно, улица Советская, 12». null — в точке нет населённого пункта и улицы */
-export async function reverse(p: Point): Promise<string | null> {
+/**
+ * Адрес по точке: «г. Гродно, улица Советская, 12». null — в точке нет населённого пункта и улицы,
+ * 'abroad' — точка за пределами Беларуси (возим только по Беларуси)
+ */
+export async function reverse(p: Point): Promise<string | null | 'abroad'> {
   const j = (await (await fetch(`${GEO}/reverse?format=jsonv2&lat=${p.lat}&lon=${p.lon}&zoom=18&addressdetails=1&accept-language=ru`)).json()) as { address?: Addr }
   const a = j.address ?? {}
+  if (a.country_code && a.country_code !== 'by') return 'abroad'
   const town = [a.city, a.town].find((x) => !notPlace(x))
   const village = [a.village, a.hamlet, a.suburb].find((x) => !notPlace(x))
   const place = town ? `г. ${town}` : village ? `${a.county && !/совет/i.test(a.county) ? `${a.county}, ` : ''}${village}` : ''

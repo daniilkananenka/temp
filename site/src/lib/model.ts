@@ -22,11 +22,20 @@ export type Address = { id: string; label: string; address: string; lat?: number
 /**
  * Участник организации. Владелец — тот, кто добавил её на сайт (Company.userId): он приглашает и убирает
  * участников и правит реквизиты. У участников те же права на заказы: оформляют, видят все заказы организации.
- * Приглашают по e-mail: если человек ещё не зарегистрирован, доступ появится, как только он войдёт с этой почтой.
+ * Приглашают по номеру телефона (вход на сайт — тоже по номеру): если человек ещё не зарегистрирован,
+ * доступ появится, как только он войдёт с этим номером.
  */
-export type Member = { email: string; name: string; addedAt: number }
+/**
+ * Участник организации — по номеру телефона. name — имя из запроса доступа или от прежнего владельца; при приглашении
+ * его не спрашиваем (пусто): человек сам указывает имя у себя. На экране — имя из аккаунта с этим номером, без него — «Участник»
+ */
+export type Member = { phone: string; name: string; addedAt: number }
 /** Запрос доступа от того, кто пытался добавить уже добавленную организацию */
-export type AccessRequest = { userId: string; name: string; email: string; at: number }
+export type AccessRequest = { userId: string; name: string; phone: string; at: number }
+
+/** Номер без формата: «+375 29 123-45-67», «80291234567» и «291234567» — один и тот же */
+export const phoneKey = (p: string) => p.replace(/\D/g, '').slice(-9)
+export const samePhone = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && phoneKey(a).length === 9 && phoneKey(a) === phoneKey(b)
 
 export type Company = {
   id: string
@@ -176,9 +185,9 @@ export const buyerTitle = (o: Order, c?: Company) => (c ? companyTitle(c) : o.pe
 
 // ---------- Доступ к организации ----------
 export const isOwner = (c: Company, uid: string | null | undefined) => !!uid && c.userId === uid
-export const isMember = (c: Company, u: Pick<User, 'id' | 'email'>) => c.userId === u.id || (!!u.email && c.members.some((m) => m.email === u.email))
+export const isMember = (c: Company, u: Pick<User, 'id' | 'phone'>) => c.userId === u.id || c.members.some((m) => samePhone(m.phone, u.phone))
 /** Организации, к которым у пользователя есть доступ: свои и те, куда его пригласили */
-export const companiesOf = (companies: Company[], u: Pick<User, 'id' | 'email'> | null | undefined) => (u ? companies.filter((c) => isMember(c, u)) : [])
+export const companiesOf = (companies: Company[], u: Pick<User, 'id' | 'phone'> | null | undefined) => (u ? companies.filter((c) => isMember(c, u)) : [])
 
 // ---------- Деньги по заказу ----------
 export const paidOf = (o: Order) => roundMoney(o.payments.reduce((s, p) => s + p.amount, 0))
