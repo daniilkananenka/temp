@@ -48,7 +48,7 @@ test('всё в наличии и предоплата: счёт формиру�
   await page.waitForURL(/\/account\/order\?id=/)
   const status = page.locator('.dash-head .st').first()
   await expect(status).toHaveText(/Ждёт оплаты/)
-  await expect(page.locator('.alert-ok')).toContainText('сформирован автоматически')
+  await expect(page.locator('.progress li.now')).toHaveText('Ждёт оплаты')
   // Без оплаты в сборку не уходит
   await page.waitForTimeout(3000)
   await expect(status).toHaveText(/Ждёт оплаты/)
@@ -105,7 +105,8 @@ test('частное лицо: без юрлица, счёт в ЕРИП; адр
   await expect(page.locator('.summary')).toContainText('К оплате по счёту')
   await page.getByRole('button', { name: 'Оформить заказ' }).click()
   await page.waitForURL(/\/account\/order\?id=/)
-  await expect(page.getByText('Счёт в ЕРИП выставлен, ждём оплату')).toBeVisible()
+  await expect(page.locator('.progress li.now')).toHaveText('Ждёт оплаты')
+  await expect(page.getByText(/ЕРИП → «E-POS — оплата товаров и услуг»/)).toBeVisible()
   await expect(page.locator('.dash-head')).toContainText('частное лицо')
 })
 

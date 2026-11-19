@@ -43,12 +43,15 @@ export default function CartPage() {
         const color = colorName(colors, l.c)
         const base = color ? withMarkup(it!.p, colors.markup) : it!.p
         const up = unitPrice(base, l.q, it!.st)
-        return { l, it: it!, color, base, up, total: roundMoney(up * l.q), disc: tierDiscount(l.q, it!.st), next: nextTier(l.q, it!.st) }
+        // Акционный товар: цена до скидки (с наценкой за цвет, если она есть) — зачёркнутой рядом с ценой
+        const old = it!.op ? (color ? withMarkup(it!.op, colors.markup) : it!.op) : 0
+        return { l, it: it!, color, base, up, old, total: roundMoney(up * l.q), disc: tierDiscount(l.q, it!.st), next: nextTier(l.q, it!.st) }
       })
   }, [cart, idx, colors])
   const subtotal = roundMoney(rows.reduce((s, r) => s + r.total, 0))
   const weight = Math.round(rows.reduce((s, r) => s + r.it.w * r.l.q, 0))
   const saved = roundMoney(rows.reduce((s, r) => s + (r.base - r.up) * r.l.q, 0))
+  const promo = roundMoney(rows.reduce((s, r) => s + (r.old ? (r.old - r.base) * r.l.q : 0), 0))
 
   return (
     <div className="wrap">
@@ -82,9 +85,10 @@ export default function CartPage() {
         <div className="cart">
           <div className="stack">
             <div className="cart-items">
-              {rows.map(({ l, it, color, up, total, disc, next }) => (
+              {rows.map(({ l, it, color, up, old, total, disc, next }) => (
                 <div className="cart-row" key={lineKey(l)}>
                   <Link className="ci" href={`/product/${it.s}`} prefetch={false}>
+                    {it.sp ? <span className="sale-badge">−{it.sp}%</span> : null}
                     {it.i ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={`/img/p/${it.i}-240.webp`} alt="" width={84} height={84} loading="lazy" />
@@ -104,7 +108,9 @@ export default function CartPage() {
                     )}
                     <div className="meta">
                       {it.k && <span className="mono">{it.k} · </span>}
-                      {formatMoney(up)} / {it.u}
+                      {old ? <s className="price-old">{formatMoney(old)}</s> : null}
+                      {old ? ' ' : null}
+                      <span className={old ? 'price-sale' : undefined}>{formatMoney(up)}</span> / {it.u}
                       {disc > 0 && <span className="good"> · −{disc}% за объём</span>}
                     </div>
                     {next && (
@@ -135,6 +141,12 @@ export default function CartPage() {
               <span>Вес, примерно</span>
               <span className="mono">{fmtQty(weight)} кг</span>
             </div>
+            {promo > 0 && (
+              <div className="line promo">
+                <span>Скидка по акции</span>
+                <span className="mono">−{formatMoney(promo)}</span>
+              </div>
+            )}
             {saved > 0 && (
               <div className="line good">
                 <span>Скидка за объём</span>

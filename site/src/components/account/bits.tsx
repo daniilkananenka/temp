@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import React from 'react'
-import { buyerTitle, companyTitle, ORDER_STATUS, ORDER_STEPS, orderStepIndex, PAY_STATE, payStateOf, remainingOf, type Company, type Finance, type Order } from '@/lib/model'
+import { buyerTitle, companyTitle, ORDER_STATUS, orderSteps, PAY_STATE, payStateOf, remainingOf, type Company, type Finance, type Order } from '@/lib/model'
 import { formatMoney, roundMoney } from '@/lib/pricing'
 import { Icon } from '../Icon'
 
@@ -24,12 +24,11 @@ export function PayBadge({ o, now }: { o: Order; now: number }) {
 
 export function OrderProgress({ o }: { o: Order }) {
   if (o.status === 'cancelled') return <div className="alert">Заказ отменён</div>
-  const idx = orderStepIndex(o)
   return (
     <ol className="progress" aria-label="Ход заказа">
-      {ORDER_STEPS.map((s, i) => (
-        <li key={s.key} className={i < idx ? 'done' : i === idx ? 'now' : ''}>
-          <span className="pdot">{i < idx ? <Icon name="check" size={11} /> : null}</span>
+      {orderSteps(o).map((s) => (
+        <li key={s.key} className={`${s.state}${s.late ? ' late' : ''}`} aria-current={s.state === 'now' ? 'step' : undefined}>
+          <span className="pdot">{s.state === 'done' ? <Icon name="check" size={11} /> : null}</span>
           <span className="plabel">{s.label}</span>
         </li>
       ))}

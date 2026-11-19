@@ -26,19 +26,21 @@ test('отсрочка — только у заказа, где её дал ме
   // Просрочка по другому заказу новый заказ не держит: счёт формируется сразу
   await page.getByRole('button', { name: 'Оформить заказ' }).click()
   await page.waitForURL(/\/account\/order\?id=/)
-  await expect(page.getByText(/счёт .* уже готов/)).toBeVisible()
+  await expect(page.locator('.progress')).toContainText('Ждёт оплаты')
 
   // Заказ с отсрочкой от менеджера: срок прошёл — видна просрочка
   const db = await page.evaluate(() => JSON.parse(localStorage.getItem('amina-db')!))
   const deferred = db.orders.filter((o: { payment: string }) => o.payment === 'deferral')
   expect(deferred).toHaveLength(1)
   await page.goto(`/account/order?id=${deferred[0].id}`, { waitUntil: 'networkidle' })
-  await expect(page.getByText(/Срок оплаты прошёл .* просрочка \d+ дн\./)).toBeVisible()
-  await expect(page.getByText(/Отсрочка оплаты по этому заказу согласована с менеджером/)).toBeVisible()
+  await expect(page.locator('.progress li.late')).toHaveText('Оплата просрочена')
+  await expect(page.getByText(/просрочка \d+ дн\./)).toBeVisible()
+  await expect(page.getByText(/Отсрочка 30 дней после отгрузки — согласована менеджером/)).toBeVisible()
   await expect(page.locator('.dash-head')).toContainText('Просрочен')
   // Оплата закрывает просрочку
   await page.getByRole('button', { name: /Провести оплату/ }).click()
-  await expect(page.getByText(/Срок оплаты прошёл/)).toHaveCount(0)
+  await expect(page.locator('.progress li.late')).toHaveCount(0)
+  await expect(page.locator('.progress')).toContainText('Оплачен')
   await expect(page.locator('.dash-head')).toContainText('Оплачен')
   expect(errors).toEqual([])
 })

@@ -160,22 +160,42 @@ export const REQ_STATUS: Record<Req['status'], { label: string; tone: 'new' | 'i
   offer_sent: { label: 'Предложение отправлено', tone: 'good' },
 }
 
-/** Шаги для полосы прогресса заказа. */
-export const ORDER_STEPS = [
-  { key: 'placed', label: 'Оформлен' },
-  { key: 'confirmed', label: 'Подтверждён' },
-  { key: 'assembling', label: 'Собирается' },
-  { key: 'shipped', label: 'Отгружен' },
-  { key: 'paid', label: 'Оплачен' },
-] as const
+/**
+ * Полоса прогресса заказа: четыре шага, у шага меняется подпись по состоянию —
+ * «Ждёт оплаты» → «Оплачен», «Собирается» → «Отгружен», «Получение» → «Получен».
+ * later — шаг не держит заказ: оплата при получении или с отсрочкой (заказ идёт дальше, оплата потом).
+ * С отсрочкой после отгрузки товар у покупателя, ждём только оплату: «Получен», а оплата — текущий шаг (late — срок прошёл).
+ */
+export type OrderStep = { key: 'placed' | 'pay' | 'ship' | 'receive'; label: string; state: 'done' | 'now' | 'later' | 'todo'; late?: boolean }
 
-export function orderStepIndex(o: Order) {
+export function orderSteps(o: Order): OrderStep[] {
+  const s = o.status
   const paid = paidOf(o) >= o.total - 0.005
-  if (o.status === 'done') return 5
-  if (o.status === 'shipped') return paid ? 5 : 4
-  if (o.status === 'assembling') return 3
-  if (o.status === 'invoiced') return 2
-  return 1
+  const atReceipt = o.payMethod === 'card' || o.payMethod === 'cod'
+  const dueAt = o.invoice?.dueAt
+  const due = dueAt ? new Date(dueAt).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : ''
+  const deferredShipped = o.payment === 'deferral' && s === 'shipped' && !paid
+  const pay: OrderStep =
+    paid && s !== 'review'
+      ? { key: 'pay', label: 'Оплачен', state: 'done' }
+      : s === 'review'
+        ? { key: 'pay', label: atReceipt ? 'Оплата при получении' : 'Оплата', state: 'todo' }
+        : atReceipt
+          ? { key: 'pay', label: 'Оплата при получении', state: 'later' }
+          : deferredShipped
+            ? dueAt && dueAt < Date.now()
+              ? { key: 'pay', label: 'Оплата просрочена', state: 'now', late: true }
+              : { key: 'pay', label: due ? `Оплата до ${due}` : 'Ждёт оплаты', state: 'now' }
+            : o.payment === 'deferral'
+              ? { key: 'pay', label: 'Оплата с отсрочкой', state: 'later' }
+            : { key: 'pay', label: 'Ждёт оплаты', state: s === 'invoiced' ? 'now' : 'later' }
+  const sent = s === 'shipped' || s === 'done'
+  return [
+    { key: 'placed', label: s === 'review' ? 'Оформление' : 'Оформлен', state: s === 'review' ? 'now' : 'done' },
+    pay,
+    { key: 'ship', label: sent ? (o.delivery.pickup ? 'Собран' : 'Отгружен') : s === 'assembling' ? 'Собирается' : 'Сборка', state: sent ? 'done' : s === 'assembling' ? 'now' : 'todo' },
+    s === 'done' || deferredShipped ? { key: 'receive', label: 'Получен', state: 'done' } : { key: 'receive', label: 'Получение', state: s === 'shipped' ? 'now' : 'todo' },
+  ]
 }
 
 export const companyTitle = (c: Pick<Company, 'form' | 'name'>) => (c.form === 'ИП' ? `ИП ${c.name}` : `${c.form} «${c.name}»`)

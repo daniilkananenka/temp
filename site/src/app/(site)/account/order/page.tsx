@@ -52,7 +52,6 @@ function OrderView() {
   }
   const c = companyOf(o)
   const r = SITE
-  const manager = c?.manager ?? { name: 'Ирина Ковалёва', phone: SITE.phones[0].display }
   const rem = remainingOf(o)
   const paid = paidOf(o)
   const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
@@ -87,63 +86,16 @@ function OrderView() {
         </div>
       </div>
 
-      {params.get('placed') === '1' && !cancelled && (
-        <div className="alert alert-ok">
-          {o.status === 'invoiced' ? (
-            <>
-              <b>Заказ {o.number} оформлен, счёт {o.invoice?.number} уже готов.</b> Всё в наличии — счёт сформирован автоматически, без ожидания менеджера. После оплаты заказ уйдёт на сборку
-            </>
-          ) : (
-            <>
-              <b>Заказ {o.number} оформлен и передан менеджеру.</b> Здесь будет видно подтверждение, счёт, отгрузку и оплату
-            </>
-          )}
-        </div>
-      )}
-
       <OrderProgress o={o} />
 
-      {/* Отсрочку по этому заказу согласовал менеджер — клиент её не выбирал. Видно срок и просрочку, если она есть */}
-      {o.payment === 'deferral' && !cancelled && rem > 0 && (
-        <div className={`alert ${overdueDays ? 'alert-bad' : 'alert-info'} action-alert`}>
-          <Icon name={overdueDays ? 'alert' : 'clock'} size={18} />
-          <div>
-            <b>
-              {overdueDays
-                ? `Срок оплаты прошёл ${date(o.invoice!.dueAt!)} — просрочка ${overdueDays} дн.`
-                : o.invoice?.dueAt
-                  ? `Оплатить до ${date(o.invoice.dueAt)}`
-                  : `Оплата — в течение ${o.deferralDays} дней после отгрузки`}
-            </b>
-            <span className="small">
-              Отсрочка оплаты по этому заказу согласована с менеджером {manager.name}
-              {overdueDays ? `. Осталось оплатить ${money(rem)}` : ''}
-            </span>
-          </div>
+      {/* Таймер имитации: когда менеджер или склад сделают следующий шаг */}
+      {o.next && !cancelled && (
+        <div className="alert alert-demo">
+          <Icon name="clock" size={16} />
+          <span>
+            Демо: {o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
+          </span>
         </div>
-      )}
-      {o.status === 'invoiced' && !cancelled ? (
-        <div className="alert alert-info action-alert">
-          <Icon name="doc" size={18} />
-          <div>
-            <b>{o.payMethod === 'erip' ? 'Счёт в ЕРИП выставлен, ждём оплату' : 'Счёт выставлен, ждём оплату'}</b>
-            <span className="small">
-              {o.payMethod === 'erip'
-                ? `ЕРИП → «E-POS — оплата товаров и услуг» → номер ${o.invoice?.number}. Сборка начнётся после оплаты`
-                : `Сборка начнётся после поступления оплаты по счёту ${o.invoice?.number}. Оплата отмечается автоматически по выписке банка`}
-            </span>
-          </div>
-        </div>
-      ) : (
-        o.next &&
-        !cancelled && (
-          <div className="alert alert-demo">
-            <Icon name="clock" size={16} />
-            <span>
-              Демо: {o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
-            </span>
-          </div>
-        )
       )}
 
       <div className="grid cols-2 order-cards">
@@ -155,7 +107,10 @@ function OrderView() {
             {!atReceipt && (
               <>
                 <dt>Счёт</dt>
-                <dd>{cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}</dd>
+                <dd>
+                  {cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}
+                  {o.payMethod === 'erip' && o.status === 'invoiced' && <span className="tiny dim block">ЕРИП → «E-POS — оплата товаров и услуг» → номер {o.invoice?.number}</span>}
+                </dd>
               </>
             )}
             <dt>Сумма</dt>
@@ -250,19 +205,12 @@ function OrderView() {
             <dt>Вес</dt>
             <dd>≈ {fmtQty(o.weight)} кг</dd>
           </dl>
-          <div className="manager-card">
-            <span className="avatar">{manager.name.slice(0, 1)}</span>
-            <span>
-              <b>{manager.name}</b>
-              <span className="tiny dim block">Ваш менеджер</span>
-            </span>
-            <a className="btn btn-ghost btn-sm" href={`tel:${manager.phone.replace(/[^\d+]/g, '')}`}>
-              <Icon name="phone" size={14} /> {manager.phone}
-            </a>
+          {/* Чат с менеджером по заказу — в следующей версии; пока кнопка только говорит об этом */}
+          <div className="order-chat">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => toast({ text: 'Чат по заказу появится позже', key: 'order-chat' })}>
+              <Icon name="chat" size={14} /> Чат по заказу
+            </button>
           </div>
-          <Link className="link small manager-write" href={`/contacts?order=${o.number}#write`}>
-            <Icon name="chat" size={13} /> Написать по заказу: вопрос, отзыв или претензия
-          </Link>
         </div>
       </div>
 
