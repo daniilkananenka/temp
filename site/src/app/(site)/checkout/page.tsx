@@ -314,16 +314,6 @@ export default function CheckoutPage() {
             <h1 className="ux-checkout-title">Выберите организацию</h1>
 
             <div className="ux-buyer-list">
-              <button type="button" className="ux-option-card add" onClick={() => setStep('new-org')}>
-                <span className="ux-option-ic accent" aria-hidden="true">
-                  <Icon name="plus" size={22} />
-                </span>
-                <span className="ux-option-body">
-                  <b>Добавить новую</b>
-                </span>
-                <Icon name="chev" size={17} className="ux-cat-row-chev" />
-              </button>
-
               {companies.map((c) => (
                 <button
                   key={c.id}
@@ -348,6 +338,16 @@ export default function CheckoutPage() {
                   <Icon name="chev" size={17} className="ux-cat-row-chev" />
                 </button>
               ))}
+
+              <button type="button" className="ux-option-card add" onClick={() => setStep('new-org')}>
+                <span className="ux-option-ic" aria-hidden="true">
+                  <Icon name="plus" size={20} />
+                </span>
+                <span className="ux-option-body">
+                  <b>Добавить новую</b>
+                </span>
+                <Icon name="chev" size={17} className="ux-cat-row-chev" />
+              </button>
             </div>
           </div>
         </div>

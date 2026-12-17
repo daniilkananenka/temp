@@ -81,12 +81,25 @@ export function CatalogPage({ cat }: { cat: Category }) {
     )
   }
 
+  const siblings = parent
+    ? childrenOf(parent.slug).map((c) => ({
+        slug: c.slug,
+        title: c.short,
+        count: count(c.slug),
+      }))
+    : undefined
+
   return (
     <div className="ux-app-page">
       <CatalogView
         items={items}
         title={cat.title}
         backHref={parent ? `/catalog/${parent.slug}` : '/catalog'}
+        subs={siblings}
+        parentSlug={parent?.slug}
+        parentTitle={parent?.title}
+        parentCount={parent ? count(parent.slug) : undefined}
+        activeSubSlug={parent ? cat.slug : undefined}
       />
     </div>
   )

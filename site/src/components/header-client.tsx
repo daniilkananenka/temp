@@ -1,14 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { IndexItem } from '@/lib/catalog'
 import { useCartCount } from '@/lib/client/cart'
 import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index'
-import { setActiveBuyer, useActiveBuyer } from '@/lib/client/auth'
 import { logout, useSession } from '@/lib/client/db'
-import { companyTitle } from '@/lib/model'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
 import { Icon } from './Icon'
@@ -16,83 +14,94 @@ import { openSearchOverlay } from './SearchOverlay'
 
 export function CartLink() {
   const count = useCartCount()
+  const path = usePathname()
+  const on = path === '/cart' || path === '/checkout'
   return (
-    <Link className="icon-btn" href="/cart" aria-label={`Корзина, позиций: ${count}`}>
-      <Icon name="cart" size={20} />
-      {count > 0 && <span className="badge">{count}</span>}
+    <Link className={`icon-btn${on ? ' active' : ''}`} href="/cart" aria-label={`Корзина, позиций: ${count}`} prefetch={false}>
+      <span className="icon-btn-ic">
+        <Icon name="cart" size={21} />
+        {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
+      </span>
       <span className="lbl">Корзина</span>
     </Link>
   )
 }
 
+export function OrdersLink() {
+  const path = usePathname()
+  const on = path.startsWith('/account/order')
+  return (
+    <Link className={`icon-btn${on ? ' active' : ''}`} href="/account/orders" prefetch={false}>
+      <span className="icon-btn-ic">
+        <Icon name="box" size={21} />
+      </span>
+      <span className="lbl">Заказы</span>
+    </Link>
+  )
+}
+
 /**
- * Поповер меню аккаунта на компьютере (Figma 43:565, комм. 2050324320):
- * Имя + телефон, «Покупаю для» (Физическое лицо + организации), Заказы, Чат, Профиль, Выйти.
+ * Поповер меню профиля на компьютере в новом дизайне (без переключения организаций):
+ * Профиль + телефон, Заказы, Чат, Настройки, Выйти.
  */
 export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   const user = useSession()
-  const b = useActiveBuyer()
   const router = useRouter()
   if (!user) return null
-  const who = user.name || user.phone
-  const pick = (v: string) => {
-    setActiveBuyer(v)
-    onClose()
-  }
+  const displayName = user.name || 'Профиль'
   return (
     <>
-      <div className="acc-who">
-        <b>{who}</b>
-        {user.name && <span className="tiny dim">{user.phone}</span>}
-      </div>
-      <span className="acc-h">Покупаю для</span>
-      <button type="button" role="menuitemradio" aria-checked={b.kind === 'person'} onClick={() => pick('person')}>
-        <Icon name="user" size={15} />
-        <span>
-          <b>Физическое лицо</b>
+      <div className="ux-pp-head">
+        <span className="ux-pp-avatar" aria-hidden="true">
+          <Icon name="user" size={19} />
         </span>
-        {b.kind === 'person' && <Icon name="check" size={15} className="acc-on" />}
-      </button>
-      {b.companies.map((c) => (
-        <button key={c.id} type="button" role="menuitemradio" aria-checked={b.company?.id === c.id} onClick={() => pick(c.id)}>
-          <Icon name="building" size={15} />
-          <span>
-            <b>{companyTitle(c)}</b>
-          </span>
-          {b.company?.id === c.id && <Icon name="check" size={15} className="acc-on" />}
-        </button>
-      ))}
-      <div className="acc-links">
-        <Link href="/account/orders" role="menuitem" onClick={onClose}>
-          <Icon name="box" size={15} /> Заказы
+        <div className="ux-pp-who">
+          <b>{displayName}</b>
+          <span>{user.phone}</span>
+        </div>
+      </div>
+      <div className="ux-pp-list">
+        <Link href="/account/orders" role="menuitem" className="ux-pp-item" onClick={onClose} prefetch={false}>
+          <Icon name="box" size={17} />
+          <span>Заказы</span>
+          <Icon name="chev" size={14} className="ux-pp-chev" />
         </Link>
-        <Link href="/account/chat" role="menuitem" onClick={onClose}>
-          <Icon name="chat" size={15} /> Чат
+        <Link href="/account/chat" role="menuitem" className="ux-pp-item" onClick={onClose} prefetch={false}>
+          <Icon name="chat" size={17} />
+          <span>Чат</span>
+          <Icon name="chev" size={14} className="ux-pp-chev" />
         </Link>
-        <Link href="/account/profile" role="menuitem" onClick={onClose}>
-          <Icon name="user" size={15} /> Профиль
+        <Link href="/account/profile" role="menuitem" className="ux-pp-item" onClick={onClose} prefetch={false}>
+          <Icon name="user" size={17} />
+          <span>Настройки</span>
+          <Icon name="chev" size={14} className="ux-pp-chev" />
         </Link>
+      </div>
+      <div className="ux-pp-foot">
         <button
           type="button"
           role="menuitem"
+          className="ux-pp-item danger"
           onClick={() => {
             onClose()
             logout(() => router.push('/'))
           }}
         >
-          <Icon name="logout" size={15} /> Выйти
+          <Icon name="logout" size={17} />
+          <span>Выйти</span>
         </button>
       </div>
     </>
   )
 }
 
-/** Аккаунт в шапке: без входа — «Войти», после входа — кнопка с организацией и выпадающее меню */
+/** Профиль в шапке: без входа — «Войти», после входа — кнопка «Профиль» с новым поповером */
 export function AccountLink() {
   const user = useSession()
-  const b = useActiveBuyer()
+  const path = usePathname()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  useEffect(() => setOpen(false), [path])
   useEffect(() => {
     if (!open) return
     const off = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
@@ -101,6 +110,7 @@ export function AccountLink() {
     document.addEventListener('keydown', esc)
     return () => (document.removeEventListener('mousedown', off), document.removeEventListener('keydown', esc))
   }, [open])
+
   if (!user) {
     return (
       <button
@@ -110,23 +120,32 @@ export function AccountLink() {
           openAuthDialog()
         }}
       >
-        <Icon name="user" size={20} />
+        <span className="icon-btn-ic">
+          <Icon name="user" size={21} />
+        </span>
         <span className="lbl">Войти</span>
       </button>
     )
   }
-  // Имя спрашиваем только при первом заказе — до этого показываем номер
-  const who = user.name || user.phone
-  const first = user.name ? user.name.split(' ')[0] : 'Кабинет'
-  const label = b.company ? b.company.name : first
+
+  const on = path.startsWith('/account') && !path.startsWith('/account/order')
   return (
     <div className="acc-menu" ref={box}>
-      <button type="button" className="icon-btn acc-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${who}${b.company ? `, покупаю для ${companyTitle(b.company)}` : ''}. Меню`} onClick={() => setOpen((x) => !x)}>
-        <Icon name={b.company ? 'building' : 'user'} size={20} />
-        <span className="lbl">{label}</span>
+      <button
+        type="button"
+        className={`icon-btn acc-btn${on ? ' active' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Меню профиля"
+        onClick={() => setOpen((x) => !x)}
+      >
+        <span className="icon-btn-ic">
+          <Icon name="user" size={21} />
+        </span>
+        <span className="lbl">Профиль</span>
       </button>
       {open && (
-        <div className="acc-pop" role="menu">
+        <div className="ux-profile-pop" role="menu">
           <AccountMenuItems onClose={() => setOpen(false)} />
         </div>
       )}

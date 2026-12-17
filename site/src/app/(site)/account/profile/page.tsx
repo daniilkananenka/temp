@@ -42,11 +42,11 @@ export default function ProfileSettingsPage() {
     <div className="ux-profile-shell">
       <div className="ux-appbar">
         <div className="wrap ux-appbar-in">
-          <Link className="ux-circle-btn" href="/account" aria-label="Назад в аккаунт" prefetch={false}>
+          <Link className="ux-circle-btn ux-mobile-back" href="/account" aria-label="Назад в аккаунт" prefetch={false}>
             <Icon name="back" size={19} />
           </Link>
           <h1 className="ux-appbar-title">Настройки профиля</h1>
-          <span className="ux-tool-spacer" />
+          <span className="ux-tool-spacer ux-mobile-back" />
         </div>
       </div>
 
@@ -82,18 +82,6 @@ export default function ProfileSettingsPage() {
             <span className="ux-list-counter">{addresses.length}/10</span>
           </div>
 
-          <button
-            type="button"
-            className="ux-add-row-btn"
-            disabled={addresses.length >= 10}
-            onClick={() => setAddingAddr(true)}
-          >
-            <span className="ux-add-row-ic">
-              <Icon name="plus" size={18} />
-            </span>
-            <span>Добавить новый</span>
-          </button>
-
           {addresses.length > 0 && (
             <ul className="ux-entity-list">
               {addresses.map((a) => (
@@ -117,6 +105,18 @@ export default function ProfileSettingsPage() {
               ))}
             </ul>
           )}
+
+          <button
+            type="button"
+            className="ux-add-row-btn"
+            disabled={addresses.length >= 10}
+            onClick={() => setAddingAddr(true)}
+          >
+            <span className="ux-add-row-ic">
+              <Icon name="plus" size={18} />
+            </span>
+            <span>Добавить новый</span>
+          </button>
         </div>
 
         {/* Организации */}
@@ -154,8 +154,8 @@ export default function ProfileSettingsPage() {
           </Link>
         </div>
 
-        {/* Выйти */}
-        <div className="ux-sheet-card ux-flat-menu">
+        {/* Выйти (на ПК в левой панели) */}
+        <div className="ux-sheet-card ux-flat-menu ux-mobile-only-block">
           <button type="button" className="ux-flat-menu-row danger" onClick={() => logout(() => router.push('/'))}>
             <Icon name="logout" size={20} className="ux-flat-menu-ic danger" />
             <span className="ux-flat-menu-title">Выйти из аккаунта</span>

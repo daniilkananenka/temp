@@ -180,19 +180,31 @@ export function CatalogCollections({ seed }: { seed?: Seed }) {
   )
 }
 
-/** Подборки в выпадающем меню каталога */
+/** Подборки в выпадающем меню каталога — цветные карточки с иконками, как везде на сайте */
 export function MenuCollections({ onPick }: { onPick: () => void }) {
   const list = useLiveCollections()
   if (!list.length) return null
   return (
     <div className="cmenu-colls">
-      <span className="tiny dim">Подборки</span>
-      {list.map((c) => (
-        <Link key={c.id} href={collectionHref(c)} style={accentStyle(c)} prefetch={false} onClick={onPick}>
-          <span className="dot" aria-hidden="true" />
-          {c.title}
-        </Link>
-      ))}
+      <div className="cmenu-colls-label">Подборки</div>
+      <div className="cmenu-coll-grid">
+        {list.map((c) => (
+          <Link
+            key={c.id}
+            className="cmenu-coll-pill"
+            href={collectionHref(c)}
+            style={accentStyle(c)}
+            prefetch={false}
+            onClick={onPick}
+          >
+            <span className="cmenu-coll-ic" aria-hidden="true">
+              <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={17} />
+            </span>
+            <span className="cmenu-coll-title">{c.title}</span>
+            <Icon name="chev" size={14} className="cmenu-coll-chev" />
+          </Link>
+        ))}
+      </div>
     </div>
   )
 }

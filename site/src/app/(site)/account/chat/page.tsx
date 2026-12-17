@@ -48,11 +48,11 @@ function ChatView() {
     <div className="ux-chat-shell">
       <div className="ux-appbar">
         <div className="wrap ux-appbar-in">
-          <Link className="ux-circle-btn" href={orderParam ? '/account/orders' : '/account'} aria-label="Назад">
+          <Link className={`ux-circle-btn${orderParam ? '' : ' ux-mobile-back'}`} href={orderParam ? '/account/orders' : '/account'} aria-label="Назад">
             <Icon name="back" size={19} />
           </Link>
           <h1 className="ux-appbar-title">Чат с менеджером</h1>
-          <span className="ux-tool-spacer" />
+          <span className={`ux-tool-spacer${orderParam ? '' : ' ux-mobile-back'}`} />
         </div>
       </div>
 

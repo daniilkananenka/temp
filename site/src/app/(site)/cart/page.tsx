@@ -109,7 +109,7 @@ export default function CartPage() {
         <div className="wrap ux-appbar-in">
           <h1 className="ux-appbar-title left">Корзина</h1>
           {rows.length > 0 && (
-            <label className="ux-checkbox-label compact">
+            <label className="ux-checkbox-label compact ux-cart-appbar-all">
               <input type="checkbox" className="ux-checkbox" checked={allChecked} onChange={toggleAll} />
               <span className="ux-checkbox-box" aria-hidden="true">
                 {allChecked && <Icon name="check" size={13} />}

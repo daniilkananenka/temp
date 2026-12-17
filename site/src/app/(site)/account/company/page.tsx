@@ -143,18 +143,6 @@ function CompanyDetail() {
             <span className="ux-list-counter">{company.addresses.length}/10</span>
           </div>
 
-          <button
-            type="button"
-            className="ux-add-row-btn"
-            disabled={company.addresses.length >= 10}
-            onClick={() => setAddingAddr(true)}
-          >
-            <span className="ux-add-row-ic">
-              <Icon name="plus" size={18} />
-            </span>
-            <span>Добавить новый</span>
-          </button>
-
           {company.addresses.length > 0 && (
             <ul className="ux-entity-list">
               {company.addresses.map((a) => (
@@ -178,6 +166,18 @@ function CompanyDetail() {
               ))}
             </ul>
           )}
+
+          <button
+            type="button"
+            className="ux-add-row-btn"
+            disabled={company.addresses.length >= 10}
+            onClick={() => setAddingAddr(true)}
+          >
+            <span className="ux-add-row-ic">
+              <Icon name="plus" size={18} />
+            </span>
+            <span>Добавить новый</span>
+          </button>
         </div>
 
         {/* Кто покупает */}
@@ -185,15 +185,6 @@ function CompanyDetail() {
           <div className="ux-list-card-head">
             <h2>Кто покупает</h2>
           </div>
-
-          {owner && (
-            <button type="button" className="ux-add-row-btn" onClick={() => setInviteOpen(true)}>
-              <span className="ux-add-row-ic">
-                <Icon name="plus" size={18} />
-              </span>
-              <span>Добавить нового</span>
-            </button>
-          )}
 
           <ul className="ux-entity-list">
             {/* Владелец */}
@@ -236,6 +227,15 @@ function CompanyDetail() {
               )
             })}
           </ul>
+
+          {owner && (
+            <button type="button" className="ux-add-row-btn" onClick={() => setInviteOpen(true)}>
+              <span className="ux-add-row-ic">
+                <Icon name="plus" size={18} />
+              </span>
+              <span>Добавить нового</span>
+            </button>
+          )}
         </div>
       </div>
 

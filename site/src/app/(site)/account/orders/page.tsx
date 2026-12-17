@@ -42,11 +42,11 @@ export default function OrdersPage() {
       <div className="ux-cat-top-sheet">
         <div className="ux-appbar plain">
           <div className="wrap ux-appbar-in">
-            <Link className="ux-circle-btn" href="/account" aria-label="Назад в аккаунт">
+            <Link className="ux-circle-btn ux-mobile-back" href="/account" aria-label="Назад в аккаунт">
               <Icon name="back" size={19} />
             </Link>
             <h1 className="ux-appbar-title">Заказы</h1>
-            <span className="ux-tool-spacer" />
+            <span className="ux-tool-spacer ux-mobile-back" />
           </div>
         </div>
 

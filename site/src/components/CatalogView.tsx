@@ -29,7 +29,13 @@ const splitParam = (raw: string | null) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-/** Экран подкатегорий: плоский чистый список с деликатными разделителями. */
+export type SubcatLink = { slug: string; title: string; count: number }
+
+/**
+ * Экран подкатегорий:
+ * - на телефоне: чистый список подразделов с переходом (по UX);
+ * - на ПК (>= 761px): сразу открываем товары раздела с чипами подразделов сверху, без лишнего промежуточного экрана.
+ */
 export function CatalogCategoryBranch({
   slug,
   title,
@@ -40,68 +46,94 @@ export function CatalogCategoryBranch({
   slug: string
   title: string
   totalCount: number
-  subs: { slug: string; title: string; count: number }[]
+  subs: SubcatLink[]
   items: CardItem[]
 }) {
   const params = useSearchParams()
   const showAll = params.get('all') === '1'
 
   if (showAll) {
-    return <CatalogView items={items} title={title} backHref={`/catalog/${slug}`} />
+    return (
+      <CatalogView
+        items={items}
+        title={title}
+        backHref={`/catalog/${slug}`}
+        subs={subs}
+        parentSlug={slug}
+        parentTitle={title}
+        parentCount={totalCount}
+        activeSubSlug={null}
+      />
+    )
   }
 
   return (
-    <div className="ux-subcat-shell">
-      <div className="ux-appbar">
-        <div className="wrap ux-appbar-in">
-          <Link className="ux-circle-btn" href="/catalog" aria-label="Назад в каталог">
-            <Icon name="back" size={19} />
-          </Link>
-          <h1 className="ux-appbar-title">{title}</h1>
-          <button
-            type="button"
-            className="ux-circle-btn"
-            aria-label="Поиск"
-            onClick={() => openSearchOverlay('')}
-          >
-            <Icon name="search" size={18} />
-          </button>
+    <>
+      <div className="ux-subcat-shell ux-branch-mobile">
+        <div className="ux-appbar">
+          <div className="wrap ux-appbar-in">
+            <Link className="ux-circle-btn" href="/catalog" aria-label="Назад в каталог">
+              <Icon name="back" size={19} />
+            </Link>
+            <h1 className="ux-appbar-title">{title}</h1>
+            <button
+              type="button"
+              className="ux-circle-btn"
+              aria-label="Поиск"
+              onClick={() => openSearchOverlay('')}
+            >
+              <Icon name="search" size={18} />
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="wrap ux-subcat-screen ux-sheet-stack">
-        <ul className="ux-sheet-card ux-subcat-list">
-          {subs.map((c) => (
-            <li key={c.slug}>
-              <Link className="ux-subcat-row" href={`/catalog/${c.slug}`} prefetch={false}>
-                <span className="ux-subcat-name">{c.title}</span>
+        <div className="wrap ux-subcat-screen ux-sheet-stack">
+          <ul className="ux-sheet-card ux-subcat-list">
+            {subs.map((c) => (
+              <li key={c.slug}>
+                <Link className="ux-subcat-row" href={`/catalog/${c.slug}`} prefetch={false}>
+                  <span className="ux-subcat-name">{c.title}</span>
+                  <span className="ux-subcat-right">
+                    <span className="ux-count-pill">{c.count}</span>
+                    <Icon name="chev" size={16} className="ux-cat-row-chev" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link className="ux-subcat-row ux-subcat-all" href={`/catalog/${slug}?all=1`} prefetch={false}>
+                <span className="ux-subcat-name">Все товары раздела</span>
                 <span className="ux-subcat-right">
-                  <span className="ux-count-pill">{c.count}</span>
+                  <span className="ux-count-pill accent">{totalCount}</span>
                   <Icon name="chev" size={16} className="ux-cat-row-chev" />
                 </span>
               </Link>
             </li>
-          ))}
-          <li>
-            <Link className="ux-subcat-row ux-subcat-all" href={`/catalog/${slug}?all=1`} prefetch={false}>
-              <span className="ux-subcat-name">Все товары раздела</span>
-              <span className="ux-subcat-right">
-                <span className="ux-count-pill accent">{totalCount}</span>
-                <Icon name="chev" size={16} className="ux-cat-row-chev" />
-              </span>
-            </Link>
-          </li>
-        </ul>
+          </ul>
+        </div>
       </div>
-    </div>
+
+      <div className="ux-branch-desktop">
+        <CatalogView
+          items={items}
+          title={title}
+          backHref="/catalog"
+          subs={subs}
+          parentSlug={slug}
+          parentTitle={title}
+          parentCount={totalCount}
+          activeSubSlug={null}
+        />
+      </div>
+    </>
   )
 }
 
 /**
  * Страница товаров категории:
- * - современная сортировка (нижняя шторка на телефоне / мягкий поповер на ПК)
- * - быстрые фильтры с мультивыбором: текст на чипе всегда короткий («Форма», «Объём», «Материал»),
- *   выбранные выносятся первыми с мягким акцентным тинтом, слева кнопка × для сброса всех фильтров.
+ * - На телефоне: тулбар [вид | сортировка | фильтры] + чипы быстрых фильтров со шторками снизу.
+ * - На ПК: аккуратная панель сверху — «Фильтры» (оверлей слева), быстрые фильтры (поповеры под чипами),
+ *   справа сортировка (поповер) и переключение вида. Подкатегории отображаются сразу полосой чипов.
  */
 export function CatalogView({
   items,
@@ -111,6 +143,11 @@ export function CatalogView({
   orderLabel = 'Популярные',
   attributes = true,
   cols = 4,
+  subs,
+  parentSlug,
+  parentTitle,
+  parentCount,
+  activeSubSlug,
 }: {
   items: CardItem[]
   title: string
@@ -120,6 +157,11 @@ export function CatalogView({
   orderLabel?: string
   attributes?: boolean
   cols?: 3 | 4
+  subs?: SubcatLink[]
+  parentSlug?: string
+  parentTitle?: string
+  parentCount?: number
+  activeSubSlug?: string | null
 }) {
   const [q, setQ] = useState('')
   const [shapesPicked, setShapesPicked] = useState<string[]>([])
@@ -135,6 +177,7 @@ export function CatalogView({
   const [sortOpen, setSortOpen] = useState(false)
   const [view, setViewState] = useState<View>('cards')
   const sortRef = useRef<HTMLDivElement>(null)
+  const quickRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => setViewState(readView()), [])
   const toggleView = () => {
@@ -163,6 +206,23 @@ export function CatalogView({
   }, [sortOpen])
 
   useEffect(() => {
+    if (!quickSheet) return
+    const off = (e: MouseEvent) => {
+      if (window.innerWidth <= 760) return
+      if (!quickRef.current?.contains(e.target as Node)) setQuickSheet(null)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setQuickSheet(null)
+    }
+    document.addEventListener('mousedown', off)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', off)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [quickSheet])
+
+  useEffect(() => {
     if (!filtersOpen && !quickSheet && !sortOpen) return
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -171,11 +231,13 @@ export function CatalogView({
         setSortOpen(false)
       }
     }
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth > 760
+    const shouldLockScroll = filtersOpen || !isDesktop
     const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (shouldLockScroll) document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', esc)
     return () => {
-      document.body.style.overflow = prevOverflow
+      if (shouldLockScroll) document.body.style.overflow = prevOverflow
       document.removeEventListener('keydown', esc)
     }
   }, [filtersOpen, quickSheet, sortOpen])
@@ -295,16 +357,19 @@ export function CatalogView({
           <div className="ux-appbar plain">
             <div className="wrap ux-appbar-in">
               {backHref ? (
-                <Link className="ux-circle-btn" href={backHref} aria-label="Назад">
+                <Link className="ux-circle-btn ux-cat-back-btn" href={backHref} aria-label="Назад" prefetch={false}>
                   <Icon name="back" size={19} />
                 </Link>
               ) : (
-                <span className="ux-tool-spacer" />
+                <span className="ux-tool-spacer ux-cat-back-btn" />
               )}
-              <h1 className="ux-appbar-title">{q ? q : title}</h1>
+              <div className="ux-cat-title-wrap">
+                <h1 className="ux-appbar-title">{q ? q : title}</h1>
+                <span className="ux-cat-desktop-count">{list.length}</span>
+              </div>
               <button
                 type="button"
-                className="ux-circle-btn"
+                className="ux-circle-btn ux-mobile-search-btn"
                 aria-label="Поиск"
                 onClick={() => openSearchOverlay(q)}
               >
@@ -314,12 +379,37 @@ export function CatalogView({
           </div>
         )}
 
+        {/* Полоса подкатегорий на ПК — мгновенное переключение без отдельного экрана */}
+        {subs && subs.length > 0 && parentSlug && (
+          <div className="wrap ux-desktop-subcats" role="navigation" aria-label="Подразделы">
+            <Link
+              href={`/catalog/${parentSlug}`}
+              className={`ux-subcat-chip${!activeSubSlug ? ' active' : ''}`}
+              prefetch={false}
+            >
+              <span>Все товары</span>
+              {parentCount != null && <span className="ux-subcat-chip-n">{parentCount}</span>}
+            </Link>
+            {subs.map((c) => (
+              <Link
+                key={c.slug}
+                href={`/catalog/${c.slug}`}
+                className={`ux-subcat-chip${activeSubSlug === c.slug ? ' active' : ''}`}
+                prefetch={false}
+              >
+                <span>{c.title}</span>
+                <span className="ux-subcat-chip-n">{c.count}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+
         <div className="wrap ux-cat-controls">
-          {/* Тулбар: слева сетка/строки, по центру современная сортировка, справа фильтры */}
+          {/* Тулбар: на телефоне [вид | сортировка | фильтры], на ПК перестраивается в единую аккуратную строку */}
           <div className="ux-toolbar">
             <button
               type="button"
-              className="ux-tool-icon"
+              className="ux-tool-icon ux-view-toggle"
               onClick={toggleView}
               aria-label={view === 'cards' ? 'Переключить на список строками' : 'Переключить на сетку карточками'}
               title={view === 'cards' ? 'Списком' : 'Карточками'}
@@ -333,7 +423,10 @@ export function CatalogView({
                 className={`ux-sort-trigger${sortOpen ? ' open' : ''}`}
                 aria-haspopup="listbox"
                 aria-expanded={sortOpen}
-                onClick={() => setSortOpen((v) => !v)}
+                onClick={() => {
+                  setQuickSheet(null)
+                  setSortOpen((v) => !v)
+                }}
               >
                 <span>{currentSortLabel}</span>
                 <Icon name="chevDown" size={14} />
@@ -362,21 +455,26 @@ export function CatalogView({
               <button
                 type="button"
                 className={`ux-tool-icon ux-filter-trigger${active > 0 ? ' has-active' : ''}`}
-                onClick={() => setFiltersOpen(true)}
+                onClick={() => {
+                  setQuickSheet(null)
+                  setSortOpen(false)
+                  setFiltersOpen(true)
+                }}
                 aria-label="Открыть фильтры"
                 aria-expanded={filtersOpen}
               >
-                <Icon name="sliders" size={19} />
+                <Icon name="sliders" size={18} />
+                <span className="ux-filter-label">Фильтры</span>
                 {active > 0 && <span className="ux-filter-dot">{active}</span>}
               </button>
             ) : (
-              <span className="ux-tool-spacer" aria-hidden="true" />
+              <span className="ux-tool-spacer ux-filter-spacer" aria-hidden="true" />
             )}
           </div>
 
-          {/* Быстрые чипы фильтров: слева × сброса, выбранные первыми с мягким тинтом */}
+          {/* Быстрые чипы фильтров: на телефоне открывают нижнюю шторку, на ПК — поповер прямо под чипом */}
           {hasFilters && quickChips.length > 0 && (
-            <div className="ux-quick-chips">
+            <div className="ux-quick-chips" ref={quickRef}>
               {active > 0 && (
                 <button
                   type="button"
@@ -387,17 +485,122 @@ export function CatalogView({
                   <Icon name="close" size={14} />
                 </button>
               )}
-              {quickChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  className={`ux-qchip${chip.isActive ? ' active' : ''}`}
-                  onClick={() => setQuickSheet(chip.key)}
-                >
-                  <span>{chip.label}</span>
-                  <Icon name="chevDown" size={13} />
-                </button>
-              ))}
+              {quickChips.map((chip) => {
+                const isOpen = quickSheet === chip.key
+                return (
+                  <div key={chip.key} className="ux-qchip-anchor">
+                    <button
+                      type="button"
+                      className={`ux-qchip${chip.isActive ? ' active' : ''}${isOpen ? ' open' : ''}`}
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        setSortOpen(false)
+                        setQuickSheet(isOpen ? null : chip.key)
+                      }}
+                    >
+                      <span>{chip.label}</span>
+                      <Icon name="chevDown" size={13} />
+                    </button>
+
+                    {isOpen && (
+                      <div className="ux-desktop-popover ux-qchip-pop" role="dialog" aria-label={chip.label}>
+                        <div className="ux-qpop-head">
+                          <span>{chip.key === 'volume' ? 'Объём, литров' : chip.label}</span>
+                          {((chip.key === 'shape' && shapesPicked.length > 0) ||
+                            (chip.key === 'volume' && hasVolActive) ||
+                            (chip.key === 'material' && materialsPicked.length > 0)) && (
+                            <button
+                              type="button"
+                              className="ux-qpop-reset"
+                              onClick={() => {
+                                if (chip.key === 'shape') {
+                                  setShapesPicked([])
+                                  setParam('shape', '')
+                                } else if (chip.key === 'volume') {
+                                  setVmin('')
+                                  setVmax('')
+                                } else if (chip.key === 'material') {
+                                  setMaterialsPicked([])
+                                  setParam('material', '')
+                                }
+                              }}
+                            >
+                              Сбросить
+                            </button>
+                          )}
+                        </div>
+
+                        {chip.key === 'shape' && (
+                          <div className="ux-filter-pills">
+                            {shapes.map((s) => {
+                              const on = shapesPicked.includes(s)
+                              return (
+                                <button
+                                  key={s}
+                                  type="button"
+                                  className={`ux-fpill${on ? ' on' : ''}`}
+                                  aria-pressed={on}
+                                  onClick={() => toggleShape(s)}
+                                >
+                                  {SHAPES[s] ?? s}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        {chip.key === 'volume' && (
+                          <div className="ux-filter-range">
+                            <label className="ux-range-field">
+                              <span>От</span>
+                              <input
+                                className="ux-soft-input"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={vmin}
+                                onChange={(e) => setVmin(e.target.value)}
+                              />
+                            </label>
+                            <label className="ux-range-field">
+                              <span>До</span>
+                              <input
+                                className="ux-soft-input"
+                                inputMode="decimal"
+                                placeholder="80"
+                                value={vmax}
+                                onChange={(e) => setVmax(e.target.value)}
+                              />
+                            </label>
+                          </div>
+                        )}
+
+                        {chip.key === 'material' && (
+                          <div className="ux-filter-pills">
+                            {materials.map((m) => {
+                              const on = materialsPicked.includes(m)
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  className={`ux-fpill${on ? ' on' : ''}`}
+                                  aria-pressed={on}
+                                  onClick={() => toggleMaterial(m)}
+                                >
+                                  {m}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        <button type="button" className="ux-primary-cta ux-qpop-done" onClick={() => setQuickSheet(null)}>
+                          Показать ({list.length})
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
@@ -432,9 +635,9 @@ export function CatalogView({
           </div>
         )}
 
-        {/* Компактная нижняя шторка быстрого фильтра с мультивыбором (Figma 41:230) */}
+        {/* Компактная нижняя шторка быстрого фильтра — только на телефоне (на ПК — поповер прямо под чипом) */}
         {quickSheet && (
-          <div className="ux-sheet-backdrop" onClick={() => setQuickSheet(null)}>
+          <div className="ux-sheet-backdrop mobile-only" onClick={() => setQuickSheet(null)}>
             <div
               className="ux-bottom-sheet"
               role="dialog"

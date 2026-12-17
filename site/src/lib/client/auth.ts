@@ -92,9 +92,7 @@ export function useActiveBuyer(): ActiveBuyer {
 }
 export const setActiveBuyer = (v: 'person' | string) => updateUser({ activeBuyer: v })
 
-/** Договорная скидка выбранного покупателя — чтобы показать «вашу» цену в каталоге. У частного лица её нет */
+/** Индивидуальные цены организации применяются при выборе организации на шаге оформления заказа. */
 export function useContractDiscount(): { pct: number; name: string } | null {
-  const b = useActiveBuyer()
-  const c = b.company
-  return c && c.status === 'active' && c.discount > 0 ? { pct: c.discount, name: `«${c.name}»` } : null
+  return null
 }
