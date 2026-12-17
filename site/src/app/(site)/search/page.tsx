@@ -12,7 +12,7 @@ const sections = Object.fromEntries(
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="wrap search-page" />}>
+    <Suspense fallback={<div className="ux-app-page" />}>
       <SearchResults sections={sections} />
     </Suspense>
   )

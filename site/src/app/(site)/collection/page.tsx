@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Подборка' }
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="wrap coll-loading" />}>
+    <Suspense fallback={<div className="ux-app-page" />}>
       <CollectionPage />
     </Suspense>
   )

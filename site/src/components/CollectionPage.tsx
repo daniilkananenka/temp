@@ -38,7 +38,7 @@ export function CollectionPage() {
     if (c && visible) document.title = `${c.title} · Amina`
   }, [c, visible])
 
-  if (!hydrated) return <div className="ux-app-page wrap coll-loading" />
+  if (!hydrated && !c) return <div className="ux-app-page" />
 
   if (!c || !visible) {
     return (

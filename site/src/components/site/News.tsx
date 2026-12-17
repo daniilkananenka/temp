@@ -81,7 +81,7 @@ function PostCompactRow({ p }: { p: Post }) {
 /** Страница «Акции и новости» (Figma 60:1395 и 60:1437) с переключением вида 16:9 / 1:1 */
 export function NewsList() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<div className="ux-app-page" />}>
       <NewsListInner />
     </Suspense>
   )
@@ -177,7 +177,7 @@ function NewsListInner() {
 /** Страница конкретной новости / акции (Figma 60:1453): /news/item?p=slug */
 export function NewsItem() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<div className="ux-app-page" />}>
       <NewsItemInner />
     </Suspense>
   )

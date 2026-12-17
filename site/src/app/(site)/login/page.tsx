@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Вход' }
 export default function Page() {
   return (
     <div className="wrap auth">
-      <Suspense fallback={<div className="panel" style={{ minHeight: 420 }} />}>
+      <Suspense fallback={<div className="ux-flow-screen" />}>
         <LoginForm />
       </Suspense>
     </div>

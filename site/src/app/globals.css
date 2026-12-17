@@ -1806,15 +1806,9 @@ body:has(.ux-flow-screen) {
 }
 
 @media (max-width: 760px) {
-  body:has(.ux-app-page) .ticker,
-  body:has(.ux-app-page) .site-header,
-  body:has(.ux-app-page) .site-footer,
-  body:has(.ux-pdp-page) .ticker,
-  body:has(.ux-pdp-page) .site-header,
-  body:has(.ux-pdp-page) .site-footer,
-  body:has(.ux-flow-screen) .ticker,
-  body:has(.ux-flow-screen) .site-header,
-  body:has(.ux-flow-screen) .site-footer {
+  .ticker,
+  .site-header,
+  .site-footer {
     display: none !important;
   }
 
