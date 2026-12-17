@@ -429,26 +429,29 @@ export function Calculator(props: Props) {
     router.push('/cart')
   }
 
-  const goBackFromForm = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
-    else router.push('/')
-  }
-
   return (
     <div className="ux-app-page ux-calc-page">
-      {screen === 'form' ? (
-        <>
-          <header className="ux-appbar">
-            <div className="ux-appbar-in">
-              <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBackFromForm}>
-                <Icon name="back" size={18} />
-              </button>
-              <h1 className="ux-appbar-title">Калькулятор</h1>
-              <span className="ux-appbar-spacer" aria-hidden="true" />
-            </div>
-          </header>
+      <header className={`ux-appbar${screen === 'result' ? ' ux-calc-mobile-hidden' : ''}`}>
+        <div className="wrap ux-appbar-in">
+          <h1 className="ux-appbar-title left">Калькулятор</h1>
+        </div>
+      </header>
 
-          <div className="wrap ux-micro-wrap ux-sheet-stack">
+      {screen === 'result' && (
+        <header className="ux-appbar ux-calc-mobile-only">
+          <div className="ux-appbar-in">
+            <button type="button" className="ux-circle-btn" aria-label="Назад к параметрам" onClick={() => setScreen('form')}>
+              <Icon name="back" size={18} />
+            </button>
+            <h1 className="ux-appbar-title">Расчёт</h1>
+            <span className="ux-appbar-spacer" aria-hidden="true" />
+          </div>
+        </header>
+      )}
+
+      <div className="wrap ux-micro-wrap ux-calc-wrap">
+        <div className="ux-calc-layout">
+          <div className={`ux-calc-form-col ux-sheet-stack${screen === 'result' ? ' ux-calc-mobile-hidden' : ''}`}>
             {/* Секция 1: Тара и площадка */}
             <section className="ux-sheet-card">
               <div className="ux-calc-sec-head">
@@ -677,10 +680,12 @@ export function Calculator(props: Props) {
                   }
                 />
 
-                <NumField id="c-cl" label="Длина площадки, м" value={coverL} onChange={setCoverL} step={0.5} />
-                <NumField id="c-cw" label="Ширина площадки, м" value={coverW} onChange={setCoverW} step={0.5} />
-                <NumField id="c-ov" label="Нахлёст полос, см" value={overlap} onChange={setOverlap} />
-                <NumField id="c-tuck" label="Подворот, см" value={tuck} onChange={setTuck} />
+                <div className="ux-calc-fields-grid">
+                  <NumField id="c-cl" label="Длина площадки, м" value={coverL} onChange={setCoverL} step={0.5} />
+                  <NumField id="c-cw" label="Ширина площадки, м" value={coverW} onChange={setCoverW} step={0.5} />
+                  <NumField id="c-ov" label="Нахлёст полос, см" value={overlap} onChange={setOverlap} />
+                  <NumField id="c-tuck" label="Подворот, см" value={tuck} onChange={setTuck} />
+                </div>
 
                 {props.fasteners.length > 0 && (
                   <>
@@ -705,89 +710,102 @@ export function Calculator(props: Props) {
             </section>
           </div>
 
-          <div className="ux-sticky-bar">
-            <div className="wrap ux-sticky-bar-in">
-              <button type="button" className="ux-primary-cta" disabled={!priced.length} onClick={openResult}>
-                Рассчитать
-              </button>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <header className="ux-appbar">
-            <div className="ux-appbar-in">
-              <button type="button" className="ux-circle-btn" aria-label="Назад к параметрам" onClick={() => setScreen('form')}>
-                <Icon name="back" size={18} />
-              </button>
-              <h1 className="ux-appbar-title">Расчёт</h1>
-              <span className="ux-appbar-spacer" aria-hidden="true" />
-            </div>
-          </header>
-
-          <div className="wrap ux-micro-wrap ux-sheet-stack">
-            {priced.map((line) => {
-              const hasDisc = line.baseUnitPrice > line.unitPrice + 0.004
-              return (
-                <section key={`${line.sectionKey}-${line.item.id}`} className="ux-sheet-card ux-calc-res-sec">
-                  <div className="ux-calc-sec-head">
-                    <h2 className="ux-calc-sec-title">{line.group}</h2>
-                    <button
-                      type="button"
-                      className="ux-calc-info-btn"
-                      aria-label={`Как рассчитано: ${line.group}`}
-                      onClick={() => setInfoLine(line)}
-                    >
-                      <Icon name="info" size={18} />
-                    </button>
-                  </div>
-
-                  <div className="ux-calc-res-row">
-                    <span className="ux-calc-res-img">
-                      <ProductImage img={line.item.img ?? null} alt="" cat={line.item.cat ?? 'gorshki-litye'} sizes="72px" />
-                    </span>
-                    <div className="ux-calc-res-body">
-                      <div className="ux-calc-res-top">
-                        <span className="ux-calc-res-prices">
-                          <b className="ux-calc-res-price">{formatMoney(line.unitPrice)}</b>
-                          {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
-                        </span>
-                        <span className="ux-calc-res-qty">
-                          {line.qty.toLocaleString('ru-RU')} {line.item.unit}.
-                        </span>
-                      </div>
-                      <div className="ux-calc-res-name">{line.item.name}</div>
-                      <ItemSpecRow item={line.item} />
-                    </div>
-                  </div>
-                </section>
-              )
-            })}
-
-            {/* Итого и скидки */}
-            <section className="ux-sheet-card ux-calc-total-card">
-              <div className="ux-calc-total-row">
-                <span className="ux-calc-total-label">Итого</span>
-                <b className="ux-calc-total-val">{formatMoney(total)}</b>
+          <aside
+            className={`ux-calc-summary-col${screen === 'form' ? ' ux-calc-mobile-hidden' : ''}`}
+            aria-label="Итоговый расчёт"
+          >
+            <div className="ux-calc-summary-panel">
+              <div className="ux-calc-summary-head">
+                <h2 className="ux-calc-summary-title">Расчёт</h2>
               </div>
-              {totalDiscount > 0.005 && (
-                <div className="ux-calc-disc-row">
-                  <span>Скидки</span>
-                  <b className="ux-calc-disc-val">−{formatMoney(totalDiscount)}</b>
-                </div>
-              )}
-            </section>
-          </div>
 
-          <div className="ux-sticky-bar">
-            <div className="wrap ux-sticky-bar-in">
-              <button type="button" className="ux-primary-cta" onClick={addAllToCart}>
-                В корзину
-              </button>
+              {priced.length > 0 ? (
+                <div className="ux-calc-res-list">
+                  {priced.map((line) => {
+                    const hasDisc = line.baseUnitPrice > line.unitPrice + 0.004
+                    return (
+                      <section key={`${line.sectionKey}-${line.item.id}`} className="ux-sheet-card ux-calc-res-sec">
+                        <div className="ux-calc-res-head">
+                          <h3 className="ux-calc-res-group">{line.group}</h3>
+                          <button
+                            type="button"
+                            className="ux-calc-info-btn"
+                            aria-label={`Как рассчитано: ${line.group}`}
+                            title="Как рассчитано?"
+                            onClick={() => setInfoLine(line)}
+                          >
+                            <Icon name="info" size={14} />
+                          </button>
+                        </div>
+
+                        <div className="ux-calc-res-row">
+                          <span className="ux-calc-res-img">
+                            <ProductImage img={line.item.img ?? null} alt="" cat={line.item.cat ?? 'gorshki-litye'} sizes="72px" />
+                          </span>
+                          <div className="ux-calc-res-body">
+                            <div className="ux-calc-res-top">
+                              <span className="ux-calc-res-prices">
+                                <b className="ux-calc-res-price">{formatMoney(line.unitPrice)}</b>
+                                {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
+                              </span>
+                              <span className="ux-calc-res-qty">
+                                {line.qty.toLocaleString('ru-RU')} {line.item.unit}.
+                              </span>
+                            </div>
+                            <div className="ux-calc-res-name">{line.item.name}</div>
+                            <ItemSpecRow item={line.item} />
+                          </div>
+                        </div>
+                      </section>
+                    )
+                  })}
+                </div>
+              ) : (
+                <section className="ux-sheet-card ux-calc-empty-card">
+                  <p className="ux-calc-empty-text">Включите хотя бы один раздел слева, чтобы увидеть расчёт.</p>
+                </section>
+              )}
+
+              {/* Итого, скидки и кнопка в корзину на ПК */}
+              <section className="ux-sheet-card ux-calc-total-card">
+                <div className="ux-calc-total-row">
+                  <span className="ux-calc-total-label">Итого</span>
+                  <b className="ux-calc-total-val">{formatMoney(total)}</b>
+                </div>
+                {totalDiscount > 0.005 && (
+                  <div className="ux-calc-disc-row">
+                    <span>Скидки</span>
+                    <b className="ux-calc-disc-val">−{formatMoney(totalDiscount)}</b>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="ux-primary-cta ux-calc-desktop-cta"
+                  disabled={!priced.length}
+                  onClick={addAllToCart}
+                >
+                  В корзину
+                </button>
+              </section>
             </div>
-          </div>
-        </>
-      )}
+          </aside>
+        </div>
+      </div>
+
+      {/* Нижняя панель шага — только для телефона */}
+      <div className="ux-sticky-bar ux-calc-mobile-only">
+        <div className="wrap ux-sticky-bar-in">
+          {screen === 'form' ? (
+            <button type="button" className="ux-primary-cta" disabled={!priced.length} onClick={openResult}>
+              Рассчитать
+            </button>
+          ) : (
+            <button type="button" className="ux-primary-cta" disabled={!priced.length} onClick={addAllToCart}>
+              В корзину
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Оверлей выбора товара (поиск только по нужной группе) */}
       {picker && <CalcPickerOverlay config={picker} onClose={() => setPicker(null)} />}

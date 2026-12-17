@@ -7,6 +7,7 @@ export type CardItem = {
   sku: string | null
   cat: string
   img: string | null
+  imgScale?: [number, number, number]
   price: number
   /** Цена до скидки и скидка, % — товар в акции */
   old?: number
@@ -41,6 +42,7 @@ export const cardFromIndex = (i: IndexItem): CardItem => ({
   sku: i.k,
   cat: i.c,
   img: i.i,
+  ...(i.is ? { imgScale: i.is } : {}),
   price: i.p,
   ...(i.op ? { old: i.op, sale: i.sp } : {}),
   unit: i.u,

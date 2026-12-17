@@ -9,6 +9,7 @@ import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useLivePosts, usePostsState } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
 import { accentStyle, CollectionCover } from '../collections'
+import { openCatalogOverlay } from '../CatalogOverlay'
 import { Icon } from '../Icon'
 import { ProductGrid } from '../ProductCard'
 import { NewsItemSkeleton, NewsListSkeleton } from '../Skeletons'
@@ -89,7 +90,6 @@ export function NewsList() {
 }
 
 function NewsListInner() {
-  const router = useRouter()
   const all = useLivePosts()
   const loading = usePostsState() === null
   const [view, setView] = useState<'cards' | 'list'>('cards')
@@ -115,19 +115,11 @@ function NewsListInner() {
     })
   }
 
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
-    else router.push('/')
-  }
-
   return (
     <div className="ux-app-page ux-news-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
-          <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBack}>
-            <Icon name="back" size={18} />
-          </button>
-          <h1 className="ux-appbar-title">Акции и новости</h1>
+          <h1 className="ux-appbar-title left">Акции и новости</h1>
           <button
             type="button"
             className="ux-circle-btn"
@@ -161,9 +153,9 @@ function NewsListInner() {
               <Icon name="doc" size={26} />
             </span>
             <h2 className="ux-empty-title">Пока нет новостей</h2>
-            <Link className="ux-primary-cta ux-empty-cta" href="/catalog">
-              Перейти в каталог
-            </Link>
+            <button type="button" className="ux-primary-cta ux-empty-cta" onClick={openCatalogOverlay}>
+              Открыть каталог
+            </button>
           </div>
         ) : view === 'cards' ? (
           <div className="ux-news-cards-grid">

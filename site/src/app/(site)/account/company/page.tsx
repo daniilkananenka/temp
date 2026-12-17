@@ -126,7 +126,7 @@ function CompanyDetail() {
             {orgMenuOpen && (
               <div className="ux-desktop-popover" role="menu">
                 <button type="button" className="ux-pop-item danger" role="menuitem" onClick={handleLeave}>
-                  <Icon name="logout" size={18} />
+                  <Icon name="logout" size={16} />
                   <span>Покинуть организацию</span>
                 </button>
               </div>
@@ -139,11 +139,21 @@ function CompanyDetail() {
         {/* Адреса (N/10) */}
         <div className="ux-white-card ux-list-card">
           <div className="ux-list-card-head">
-            <h2>Адреса</h2>
-            <span className="ux-list-counter">{company.addresses.length}/10</span>
+            <div className="ux-list-title-group">
+              <h2>Адреса</h2>
+              <span className="ux-list-counter">{company.addresses.length}/10</span>
+            </div>
+            <button
+              type="button"
+              className="ux-tint-pill gray"
+              disabled={company.addresses.length >= 10}
+              onClick={() => setAddingAddr(true)}
+            >
+              Добавить
+            </button>
           </div>
 
-          {company.addresses.length > 0 && (
+          {company.addresses.length > 0 ? (
             <ul className="ux-entity-list">
               {company.addresses.map((a) => (
                 <li key={a.id} className="ux-entity-row">
@@ -165,25 +175,20 @@ function CompanyDetail() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p className="ux-list-empty">Пока пусто</p>
           )}
-
-          <button
-            type="button"
-            className="ux-add-row-btn"
-            disabled={company.addresses.length >= 10}
-            onClick={() => setAddingAddr(true)}
-          >
-            <span className="ux-add-row-ic">
-              <Icon name="plus" size={18} />
-            </span>
-            <span>Добавить новый</span>
-          </button>
         </div>
 
         {/* Кто покупает */}
         <div className="ux-white-card ux-list-card">
           <div className="ux-list-card-head">
             <h2>Кто покупает</h2>
+            {owner && (
+              <button type="button" className="ux-tint-pill gray" onClick={() => setInviteOpen(true)}>
+                Добавить
+              </button>
+            )}
           </div>
 
           <ul className="ux-entity-list">
@@ -227,15 +232,6 @@ function CompanyDetail() {
               )
             })}
           </ul>
-
-          {owner && (
-            <button type="button" className="ux-add-row-btn" onClick={() => setInviteOpen(true)}>
-              <span className="ux-add-row-ic">
-                <Icon name="plus" size={18} />
-              </span>
-              <span>Добавить нового</span>
-            </button>
-          )}
         </div>
       </div>
 

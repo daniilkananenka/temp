@@ -4,6 +4,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { openAuthDialog } from '@/components/AuthForms'
+import { openCatalogOverlay } from '@/components/CatalogOverlay'
+import { openCheckoutOverlay } from '@/components/CheckoutOverlay'
+import { CartStepper } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
 import { useContractDiscount } from '@/lib/client/auth'
@@ -94,13 +97,13 @@ export default function CartPage() {
     setPendingCheckoutKeys(keys)
     if (!user) {
       if (typeof window !== 'undefined' && window.innerWidth > 760) {
-        openAuthDialog({ onSuccess: () => router.push('/checkout') })
+        openAuthDialog({ onSuccess: openCheckoutOverlay })
       } else {
         router.push('/login?next=/checkout')
       }
       return
     }
-    router.push('/checkout')
+    openCheckoutOverlay()
   }
 
   return (
@@ -130,9 +133,9 @@ export default function CartPage() {
             </div>
             <h2 className="ux-empty-title">Корзина пуста</h2>
             <p className="ux-empty-sub">Добавьте нужные товары из каталога</p>
-            <Link className="ux-primary-cta ux-empty-cta" href="/catalog">
+            <button type="button" className="ux-primary-cta ux-empty-cta" onClick={openCatalogOverlay}>
               Открыть каталог
-            </Link>
+            </button>
           </div>
         ) : (
           <div className="ux-cart-layout">
@@ -148,15 +151,8 @@ export default function CartPage() {
               </div>
 
               <div className="ux-cart-list">
-                {rows.map(({ key, l, it, color, old, total, pack, specs, checked }) => {
+                {rows.map(({ key, l, it, color, old, total, specs, checked }) => {
                   const oldTotal = old > 0 ? roundMoney(old * l.q) : 0
-                  const inc = pack > 1 ? pack : Math.max(1, it.m)
-                  const dec = () => {
-                    const next = l.q - inc
-                    if (next < it.m || next <= 0) setQty(l.s, 0, l.c)
-                    else setQty(l.s, next, l.c)
-                  }
-                  const add = () => setQty(l.s, l.q + inc, l.c)
 
                   return (
                     <article className={`ux-cart-row${checked ? '' : ' unchecked'}`} key={key}>
@@ -215,15 +211,15 @@ export default function CartPage() {
                         )}
 
                         <div className="ux-cart-actions">
-                          <div className="ux-stepper sm" role="group" aria-label="Количество">
-                            <button type="button" className="ux-step-btn" onClick={dec} aria-label="Уменьшить">
-                              <Icon name="minus" size={15} />
-                            </button>
-                            <span className="ux-step-val">{fmtQty(l.q)}</span>
-                            <button type="button" className="ux-step-btn" onClick={add} aria-label="Увеличить">
-                              <Icon name="plus" size={15} />
-                            </button>
-                          </div>
+                          <CartStepper
+                            qty={l.q}
+                            minOrder={it.m}
+                            step={it.st}
+                            size="sm"
+                            preventZero
+                            ariaLabel="Количество"
+                            onChange={(next) => setQty(l.s, next, l.c)}
+                          />
 
                           <button
                             type="button"

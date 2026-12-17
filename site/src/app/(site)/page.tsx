@@ -1,12 +1,17 @@
 import { HomeView } from '@/components/site/HomeView'
-import { banners, featured, saleProducts, toCard } from '@/lib/catalog'
+import { featured, products, toCard } from '@/lib/catalog'
 
-const sale = saleProducts()
-  .sort((a, b) => Number(!a.img) - Number(!b.img))
+const featuredSlugs = new Set(featured.map((p) => p.slug))
+
+const initialPopular = [
+  ...featured,
+  ...products
+    .filter((p) => !featuredSlugs.has(p.slug))
+    .sort((a, b) => Number(!a.img) - Number(!b.img) || Number(!b.sale) - Number(!a.sale)),
+]
+  .slice(0, 24)
   .map(toCard)
 
-const popular = featured.map(toCard)
-
 export default function HomePage() {
-  return <HomeView banners={banners} saleItems={sale} popularItems={popular} />
+  return <HomeView initialPopular={initialPopular} totalCount={products.length} />
 }

@@ -7,6 +7,7 @@ import { cardFromIndex, type CardItem } from '@/lib/card'
 import { SEARCH_EVENT, searchIndex, useCatalogIndex } from '@/lib/client/catalog-index'
 import { SearchBox } from './header-client'
 import { Icon } from './Icon'
+import { InfiniteSentinel } from './InfiniteSentinel'
 import { ProductCard } from './ProductCard'
 import { ProductGridSkeleton } from './Skeletons'
 
@@ -38,10 +39,7 @@ export function SearchResults({ sections }: { sections?: Sections }) {
 
   return (
     <div className="ux-app-page">
-      <div className="ux-mobile-search-bar with-back">
-        <Link className="ux-circle-btn" href="/catalog" aria-label="Назад в каталог">
-          <Icon name="back" size={19} />
-        </Link>
+      <div className="ux-mobile-search-bar">
         <div className="ux-mobile-search-grow">
           <SearchBox />
         </div>
@@ -71,23 +69,18 @@ export function SearchResults({ sections }: { sections?: Sections }) {
                 <ProductCard key={p.slug} p={p} eager={i < 2} />
               ))}
             </div>
-            {list.length > limit && (
-              <div className="more">
-                <button type="button" className="ux-secondary-cta auto" onClick={() => setLimit((l) => l + PAGE)}>
-                  Показать ещё {Math.min(PAGE, list.length - limit)}
-                </button>
-              </div>
-            )}
+            <InfiniteSentinel
+              hasMore={list.length > limit}
+              count={Math.min(limit, list.length)}
+              onMore={() => setLimit((l) => l + PAGE)}
+            />
           </div>
         ) : (
           <div className="ux-sheet-card ux-empty-block centered">
             <div className="ux-empty-icon" aria-hidden="true">
               <Icon name="search" size={28} />
             </div>
-            <h1 className="ux-empty-title">Ничего не нашлось по запросу</h1>
-            <Link className="ux-primary-cta ux-empty-cta" href="/catalog">
-              Перейти в каталог
-            </Link>
+            <h1 className="ux-empty-title">Ничего не нашлось</h1>
           </div>
         )}
       </div>

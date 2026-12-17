@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import type { CardItem } from '@/lib/card'
-import { fmtQty, packOf } from '@/lib/pricing'
 import { CardPrice, CartActionButton } from './cart-controls'
 import { Icon } from './Icon'
 
@@ -21,17 +20,18 @@ export function ProductRows({ items }: { items: CardItem[] }) {
   )
 }
 
+const rememberCatalogOrigin = () => {
+  try {
+    sessionStorage.setItem('amina:pdp-from', `${window.location.pathname}${window.location.search}`)
+  } catch {}
+}
+
 function Row({ p }: { p: CardItem }) {
-  const pack = packOf(p.step)
-  const parts = [
-    p.dims ?? null,
-    p.volLabel || null,
-    pack > 1 ? `${fmtQty(pack)} ${p.unit}. в ${p.own ? 'коробке' : 'уп.'}` : null,
-  ].filter(Boolean) as string[]
+  const parts = [p.dims ?? null, p.volLabel || null].filter(Boolean) as string[]
 
   return (
     <div className="ux-prow" role="listitem">
-      <Link className="ux-prow-img" href={`/product/${p.slug}`} prefetch={false} aria-hidden="true" tabIndex={-1}>
+      <Link className="ux-prow-img" href={`/product/${p.slug}`} prefetch={false} aria-hidden="true" tabIndex={-1} onClick={rememberCatalogOrigin}>
         {p.img ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/img/p/${p.img}-240.webp`} alt="" width={76} height={76} loading="lazy" decoding="async" />
@@ -40,7 +40,7 @@ function Row({ p }: { p: CardItem }) {
         )}
       </Link>
       <div className="ux-prow-body">
-        <Link className="ux-prow-title" href={`/product/${p.slug}`} prefetch={false}>
+        <Link className="ux-prow-title" href={`/product/${p.slug}`} prefetch={false} onClick={rememberCatalogOrigin}>
           {p.name}
         </Link>
         {parts.length > 0 && (

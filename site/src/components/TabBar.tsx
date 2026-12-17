@@ -2,8 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { useCartCount } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
+import { CATALOG_STATE_EVENT, openCatalogOverlay } from './CatalogOverlay'
 
 /**
  * Нижняя панель навигации в стиле WB — только чистые иконки (без подписей):
@@ -72,32 +74,66 @@ export function TabBar() {
   const path = usePathname()
   const count = useCartCount()
   const user = useSession()
+  const [catOpen, setCatOpen] = useState(false)
 
-  const items: { href: string; label: string; kind: 'home' | 'catalog' | 'cart' | 'calc' | 'profile'; on: boolean; badge?: number }[] = [
-    { href: '/', label: 'Главная', kind: 'home', on: path === '/' },
-    {
-      href: '/catalog',
-      label: 'Каталог',
-      kind: 'catalog',
-      on: path.startsWith('/catalog') || path.startsWith('/product') || path.startsWith('/collection') || path.startsWith('/search'),
-    },
-    { href: '/cart', label: 'Корзина', kind: 'cart', on: path === '/cart' || path === '/checkout', badge: count },
-    { href: '/calculator', label: 'Калькулятор', kind: 'calc', on: path.startsWith('/calculator') },
-    user
-      ? { href: '/account', label: 'Профиль', kind: 'profile', on: path.startsWith('/account') }
-      : { href: '/login', label: 'Войти', kind: 'profile', on: path === '/login' || path === '/register' },
-  ]
+  useEffect(() => {
+    const h = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
+    window.addEventListener(CATALOG_STATE_EVENT, h)
+    return () => window.removeEventListener(CATALOG_STATE_EVENT, h)
+  }, [])
+
+  const onCatalog =
+    catOpen ||
+    path.startsWith('/catalog') ||
+    path.startsWith('/product') ||
+    path.startsWith('/collection') ||
+    path.startsWith('/search')
+
+  const onHome = !catOpen && path === '/'
+  const onCart = !catOpen && (path === '/cart' || path === '/checkout')
+  const onCalc = !catOpen && path.startsWith('/calculator')
+  const onProfile = !catOpen && (user ? path.startsWith('/account') : path === '/login' || path === '/register')
 
   return (
     <nav className="tabbar ux-wb-tabbar" aria-label="Быстрая навигация">
-      {items.map((i) => (
-        <Link key={i.kind} href={i.href} aria-label={i.label} aria-current={i.on ? 'page' : undefined} prefetch={false}>
-          <span className="ux-tab-ic-wrap">
-            <TabIcon kind={i.kind} />
-            {i.badge ? <span className="badge">{i.badge > 99 ? '99+' : i.badge}</span> : null}
-          </span>
-        </Link>
-      ))}
+      <Link href="/" aria-label="Главная" aria-current={onHome ? 'page' : undefined} prefetch={false}>
+        <span className="ux-tab-ic-wrap">
+          <TabIcon kind="home" />
+        </span>
+      </Link>
+      <button
+        type="button"
+        className="ux-tabbar-btn"
+        aria-label="Каталог"
+        aria-expanded={catOpen}
+        aria-current={onCatalog ? 'page' : undefined}
+        onClick={openCatalogOverlay}
+      >
+        <span className="ux-tab-ic-wrap">
+          <TabIcon kind="catalog" />
+        </span>
+      </button>
+      <Link href="/cart" aria-label="Корзина" aria-current={onCart ? 'page' : undefined} prefetch={false}>
+        <span className="ux-tab-ic-wrap">
+          <TabIcon kind="cart" />
+          {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
+        </span>
+      </Link>
+      <Link href="/calculator" aria-label="Калькулятор" aria-current={onCalc ? 'page' : undefined} prefetch={false}>
+        <span className="ux-tab-ic-wrap">
+          <TabIcon kind="calc" />
+        </span>
+      </Link>
+      <Link
+        href={user ? '/account' : '/login'}
+        aria-label={user ? 'Профиль' : 'Войти'}
+        aria-current={onProfile ? 'page' : undefined}
+        prefetch={false}
+      >
+        <span className="ux-tab-ic-wrap">
+          <TabIcon kind="profile" />
+        </span>
+      </Link>
     </nav>
   )
 }

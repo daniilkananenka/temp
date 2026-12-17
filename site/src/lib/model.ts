@@ -207,7 +207,18 @@ export const buyerTitle = (o: Order, c?: Company) => (c ? companyTitle(c) : o.pe
 export const isOwner = (c: Company, uid: string | null | undefined) => !!uid && c.userId === uid
 export const isMember = (c: Company, u: Pick<User, 'id' | 'phone'>) => c.userId === u.id || c.members.some((m) => samePhone(m.phone, u.phone))
 /** Организации, к которым у пользователя есть доступ: свои и те, куда его пригласили */
-export const companiesOf = (companies: Company[], u: Pick<User, 'id' | 'phone'> | null | undefined) => (u ? companies.filter((c) => isMember(c, u)) : [])
+/** Организации пользователя (без дублей по УНП) */
+export const companiesOf = (companies: Company[], u: Pick<User, 'id' | 'phone'> | null | undefined) => {
+  if (!u) return []
+  const seen = new Set<string>()
+  const out: Company[] = []
+  for (const c of companies) {
+    if (!isMember(c, u) || seen.has(c.taxId)) continue
+    seen.add(c.taxId)
+    out.push(c)
+  }
+  return out
+}
 
 // ---------- Деньги по заказу ----------
 export const paidOf = (o: Order) => roundMoney(o.payments.reduce((s, p) => s + p.amount, 0))

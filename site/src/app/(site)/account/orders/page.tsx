@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
@@ -51,12 +52,12 @@ export default function OrdersPage() {
         </div>
 
         <div className="wrap ux-orders-tabs-wrap">
-          <div className="ux-seg-tabs" role="tablist" aria-label="Фильтр заказов">
+          <div className="ux-orders-tabs" role="tablist" aria-label="Фильтр заказов">
             <button
               type="button"
               role="tab"
               aria-selected={tab === 'active'}
-              className={`ux-seg-tab${tab === 'active' ? ' on' : ''}`}
+              className={`ux-orders-tab${tab === 'active' ? ' on' : ''}`}
               onClick={() => setTab('active')}
             >
               Актуальные
@@ -65,7 +66,7 @@ export default function OrdersPage() {
               type="button"
               role="tab"
               aria-selected={tab === 'done'}
-              className={`ux-seg-tab${tab === 'done' ? ' on' : ''}`}
+              className={`ux-orders-tab${tab === 'done' ? ' on' : ''}`}
               onClick={() => setTab('done')}
             >
               Завершённые
@@ -84,9 +85,9 @@ export default function OrdersPage() {
             <p className="ux-empty-sub">
               {tab === 'active' ? 'У вас нет активных заказов' : 'Завершённых заказов пока нет'}
             </p>
-            <Link className="ux-primary-cta ux-empty-cta" href="/catalog" prefetch={false}>
-              Перейти в каталог
-            </Link>
+            <button type="button" className="ux-primary-cta ux-empty-cta" onClick={openCatalogOverlay}>
+              Открыть каталог
+            </button>
           </div>
         ) : (
           <div className="ux-orders-list">

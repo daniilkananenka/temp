@@ -8,6 +8,7 @@ import { collectionState, STATE_LABEL } from '@/lib/cms'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useCollections } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
+import { openCatalogOverlay } from './CatalogOverlay'
 import { accentStyle, COLLECTION_ICON } from './collections'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
@@ -58,16 +59,16 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
         <div className="ux-white-card ux-empty-block" style={{ marginInline: 'auto' }}>
           <h1 className="ux-empty-title">Подборка больше не действует</h1>
           <p className="ux-empty-sub">Все товары доступны в каталоге</p>
-          <Link className="ux-primary-cta" href="/catalog">
+          <button type="button" className="ux-primary-cta" onClick={openCatalogOverlay}>
             Открыть каталог
-          </Link>
+          </button>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="ux-app-page">
+    <div className="ux-app-page ux-coll-page">
       {state !== 'live' && (
         <div className="coll-preview">
           <div className="wrap">
@@ -81,9 +82,6 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
 
       <section className="ux-coll-banner" style={accentStyle(c)}>
         <div className="wrap ux-coll-banner-in">
-          <Link className="ux-coll-back" href="/catalog" aria-label="Назад в каталог">
-            <Icon name="back" size={19} />
-          </Link>
           <span className="ux-coll-banner-ic" aria-hidden="true">
             <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={34} />
           </span>

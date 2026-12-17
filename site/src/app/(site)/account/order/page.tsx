@@ -101,6 +101,9 @@ function OrderDetail() {
   const isFinished = o.status === 'done' || o.status === 'cancelled'
   const hasInvoiceDoc = Boolean(o.invoice && o.payMethod === 'invoice')
   const rem = remainingOf(o)
+  const isPaid = rem <= 0.005
+  const totalLabel = isPaid ? 'Оплачен' : o.status === 'cancelled' ? 'Итого' : 'К оплате'
+  const totalAmount = isPaid || o.status === 'cancelled' ? o.total : rem
 
   const repeatOrder = () => {
     addToCart(o.lines.map((l) => ({ s: l.s, q: l.qty })))
@@ -178,101 +181,137 @@ function OrderDetail() {
           </div>
         </div>
 
-        {/* Статус одной фразой — пристыкован к шапке и скруглён снизу */}
-        <div className={`ux-order-status-banner docked ${st.tone}`}>
+        {/* Статус одной фразой на телефоне — пристыкован к шапке */}
+        <div className={`ux-order-status-banner docked ux-order-mobile-only ${st.tone}`}>
           <span>{st.label}</span>
         </div>
       </div>
 
-      <div className="wrap ux-acc-wrap ux-confirm-stack">
-        {/* Итого и товары в одной секции, разделены аккуратной внутренней линией */}
-        <div className="ux-confirm-card">
-          <div className="ux-confirm-row first total">
-            <span>Итого</span>
-            <span>{formatMoney(o.total)}</span>
+      <div className="wrap ux-acc-wrap ux-order-detail-layout">
+        <div className="ux-confirm-stack ux-order-detail-main">
+          {/* Статус на ПК — только на ширину основного блока */}
+          <div className={`ux-order-status-banner ux-order-desktop-only ${st.tone}`}>
+            <span>{st.label}</span>
+          </div>
+
+          {/* Товары (на телефоне в этом же блоке сверху Итого и скидки) */}
+          <div className="ux-confirm-card">
+            <div className="ux-order-mobile-summary">
+              <div className="ux-confirm-row first total">
+                <span>{totalLabel}</span>
+                <span>{formatMoney(totalAmount)}</span>
+              </div>
+              {savings > 0 && (
+                <div className="ux-confirm-row savings">
+                  <span>Скидки</span>
+                  <b>−{formatMoney(savings)}</b>
+                </div>
+              )}
+
+              <div className="ux-inner-sep" />
+            </div>
+
+            <div className="ux-confirm-head ux-order-desktop-only" style={{ marginBottom: 6 }}>
+              <span className="ux-confirm-section">Товары</span>
+            </div>
+
+            <div className="ux-order-lines">
+              {o.lines.map((l, i) => {
+                const it = idx?.get(l.s)
+                const oldPrice = it ? Math.max(it.op ?? it.p, it.p) : 0
+                const lineTotal = roundMoney(l.price * l.qty)
+                const oldLineTotal = oldPrice > l.price ? roundMoney(oldPrice * l.qty) : 0
+                const pack = it ? packOf(it.st) : 0
+                const specs = [
+                  it?.dm ?? null,
+                  it?.vl ?? null,
+                  pack > 1 && it ? `${fmtQty(pack)} ${it.u}. в ${it.o === 1 ? 'коробке' : 'уп.'}` : null,
+                ].filter(Boolean) as string[]
+                return (
+                  <Link key={`${l.s}-${i}`} href={`/product/${l.s}`} className="ux-order-line-row linkable" prefetch={false}>
+                    <span className="ux-order-line-thumb">
+                      {it?.i ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={`/img/p/${it.i}-240.webp`} alt="" width={60} height={60} loading="lazy" />
+                      ) : (
+                        <Icon name="box" size={20} />
+                      )}
+                    </span>
+                    <span className="ux-order-line-info">
+                      <span className="ux-order-line-top">
+                        <span className="ux-order-line-prices">
+                          <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
+                          {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                        </span>
+                        <span className="ux-order-line-qty">
+                          {fmtQty(l.qty)} {l.unit}.
+                        </span>
+                      </span>
+                      <span className="ux-order-line-title">
+                        {l.name}
+                        {l.color ? ` · ${l.color}` : ''}
+                      </span>
+                      {specs.length > 0 && (
+                        <span className="ux-prow-specs">
+                          {specs.map((sp, j) => (
+                            <span key={j}>{sp}</span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Доставка */}
+          <div className="ux-confirm-card">
+            <span className="ux-confirm-section">Доставка</span>
+            <b className="ux-confirm-val">{o.delivery.title}</b>
+            <span className="ux-confirm-sub">{o.delivery.address || SITE.warehouses[0].address}</span>
+            <span className="ux-confirm-cost">{o.delivery.cost > 0 ? formatMoney(o.delivery.cost) : 'Бесплатно'}</span>
+          </div>
+
+          {/* Покупатель */}
+          <div className="ux-confirm-card">
+            <span className="ux-confirm-section">Покупатель</span>
+            <b className="ux-confirm-val">{company ? companyTitle(company) : 'Физическое лицо'}</b>
+            {company && (
+              <span className="ux-confirm-sub">
+                {SITE.taxIdLabel} {company.taxId}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Оплата/итого со скидками и действие на ПК (как в корзине) */}
+        <aside className="ux-order-desktop-aside" aria-label={totalLabel}>
+          <div className="ux-cart-aside-total">
+            <span>{totalLabel}</span>
+            <span>{formatMoney(totalAmount)}</span>
           </div>
           {savings > 0 && (
-            <div className="ux-confirm-row savings">
-              <span>Скидки</span>
-              <b>−{formatMoney(savings)}</b>
+            <div className="ux-cart-aside-row">
+              <span className="muted">Скидки</span>
+              <b className="ux-order-aside-savings">−{formatMoney(savings)}</b>
             </div>
           )}
-
-          <div className="ux-inner-sep" />
-
-          <div className="ux-order-lines">
-            {o.lines.map((l, i) => {
-              const it = idx?.get(l.s)
-              const oldPrice = it ? Math.max(it.op ?? it.p, it.p) : 0
-              const lineTotal = roundMoney(l.price * l.qty)
-              const oldLineTotal = oldPrice > l.price ? roundMoney(oldPrice * l.qty) : 0
-              const pack = it ? packOf(it.st) : 0
-              const specs = [
-                it?.dm ?? null,
-                it?.vl ?? null,
-                pack > 1 && it ? `${fmtQty(pack)} ${it.u}. в ${it.o === 1 ? 'коробке' : 'уп.'}` : null,
-              ].filter(Boolean) as string[]
-              return (
-                <Link key={`${l.s}-${i}`} href={`/product/${l.s}`} className="ux-order-line-row linkable" prefetch={false}>
-                  <span className="ux-order-line-thumb">
-                    {it?.i ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={`/img/p/${it.i}-240.webp`} alt="" width={60} height={60} loading="lazy" />
-                    ) : (
-                      <Icon name="box" size={20} />
-                    )}
-                  </span>
-                  <span className="ux-order-line-info">
-                    <span className="ux-order-line-top">
-                      <span className="ux-order-line-prices">
-                        <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
-                        {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
-                      </span>
-                      <span className="ux-order-line-qty">
-                        {fmtQty(l.qty)} {l.unit}.
-                      </span>
-                    </span>
-                    <span className="ux-order-line-title">
-                      {l.name}
-                      {l.color ? ` · ${l.color}` : ''}
-                    </span>
-                    {specs.length > 0 && (
-                      <span className="ux-prow-specs">
-                        {specs.map((sp, j) => (
-                          <span key={j}>{sp}</span>
-                        ))}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Доставка */}
-        <div className="ux-confirm-card">
-          <span className="ux-confirm-section">Доставка</span>
-          <b className="ux-confirm-val">{o.delivery.title}</b>
-          <span className="ux-confirm-sub">{o.delivery.address || SITE.warehouses[0].address}</span>
-          <span className="ux-confirm-cost">{o.delivery.cost > 0 ? formatMoney(o.delivery.cost) : 'Бесплатно'}</span>
-        </div>
-
-        {/* Покупатель */}
-        <div className="ux-confirm-card">
-          <span className="ux-confirm-section">Покупатель</span>
-          <b className="ux-confirm-val">{company ? companyTitle(company) : 'Физическое лицо'}</b>
-          {company && (
-            <span className="ux-confirm-sub">
-              {SITE.taxIdLabel} {company.taxId}
-            </span>
-          )}
-        </div>
+          {canPay ? (
+            <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>
+              Оплатить
+            </button>
+          ) : isFinished ? (
+            <button type="button" className="ux-primary-cta" onClick={repeatOrder}>
+              Повторить заказ
+            </button>
+          ) : null}
+        </aside>
       </div>
 
-      {/* Нижняя кнопка: Оплатить (если не оплачен и по предоплате) или Повторить заказ (после завершения) */}
+      {/* Нижняя кнопка на телефоне: Оплатить или Повторить заказ */}
       {(canPay || isFinished) && (
-        <div className="ux-sticky-bar">
+        <div className="ux-sticky-bar ux-order-mobile-only">
           <div className="wrap ux-sticky-bar-in">
             {canPay ? (
               <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>

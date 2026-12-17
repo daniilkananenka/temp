@@ -22,8 +22,8 @@ export default function NewCompanyPage() {
   const { companies } = useAccount()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<EgrEntry[]>([])
-  const [selected, setSelected] = useState<EgrEntry | null>(null)
   const [loading, setLoading] = useState(false)
+  const [busyTaxId, setBusyTaxId] = useState('')
   const [error, setError] = useState('')
 
   const t = q.trim()
@@ -46,15 +46,11 @@ export default function NewCompanyPage() {
       setLoading(false)
       if (!r.data) {
         setHits([])
-        setSelected(null)
         setError('Организация с таким УНП не найдена')
         return
       }
       setHits([r.data])
-      if (r.data.active && !findCompanyByTaxId(r.data.taxId) && !findInRegistry(r.data.taxId)?.onSite) {
-        setSelected(r.data)
-      } else {
-        setSelected(null)
+      if (!r.data.active || findCompanyByTaxId(r.data.taxId) || findInRegistry(r.data.taxId)?.onSite) {
         setError(!r.data.active ? 'Организация не действует' : 'Организация уже добавлена другим пользователем')
       }
     })
@@ -85,11 +81,14 @@ export default function NewCompanyPage() {
 
   const demoList = useMemo(
     () =>
-      DEMO_PICKS.map((id) => findInRegistry(id)).filter((r): r is NonNullable<typeof r> => !!r && !r.state && !r.onSite),
-    [],
+      DEMO_PICKS.map((id) => findInRegistry(id)).filter(
+        (r): r is NonNullable<typeof r> => !!r && !r.state && !r.onSite && !companies.some((m) => m.taxId === r.taxId),
+      ),
+    [companies],
   )
 
   const pickItem = async (e: EgrEntry) => {
+    if (busyTaxId) return
     const existingMine = companies.find((m) => m.taxId === e.taxId)
     if (existingMine) return router.replace(`/account/company?id=${encodeURIComponent(existingMine.id)}`)
     if (!e.active) return setError('Организация не действует')
@@ -97,21 +96,21 @@ export default function NewCompanyPage() {
       return setError('Организация уже зарегистрирована на сайте')
     }
     setError('')
-    const addr = e.address || (await egrAddress(e.taxId))
-    setSelected({ ...e, address: addr })
-  }
-
-  const handleAdd = () => {
-    if (!selected) return
-    const created = addCompany({
-      form: selected.form,
-      name: selected.name,
-      taxId: selected.taxId,
-      address: selected.address,
-    })
-    setActiveBuyer(created.id)
-    toast(`${companyTitle(created)} добавлена`)
-    router.replace(`/account/company?id=${encodeURIComponent(created.id)}`)
+    setBusyTaxId(e.taxId)
+    try {
+      const addr = e.address || (await egrAddress(e.taxId))
+      const created = addCompany({
+        form: e.form,
+        name: e.name,
+        taxId: e.taxId,
+        address: addr,
+      })
+      setActiveBuyer(created.id)
+      toast(`${companyTitle(created)} добавлена`)
+      router.replace(`/account/company?id=${encodeURIComponent(created.id)}`)
+    } finally {
+      setBusyTaxId('')
+    }
   }
 
   return (
@@ -133,7 +132,6 @@ export default function NewCompanyPage() {
           value={q}
           onChange={(e) => {
             setQ(e.target.value)
-            setSelected(null)
             setError('')
           }}
         />
@@ -141,25 +139,16 @@ export default function NewCompanyPage() {
         {loading && <p className="tiny muted">Ищем…</p>}
         {error && <p className="ux-field-err">{error}</p>}
 
-        {selected ? (
-          <div className="ux-option-card selected">
-            <span className="ux-option-ic accent" aria-hidden="true">
-              <Icon name="building" size={20} />
-            </span>
-            <span className="ux-option-body">
-              <b>{companyTitle(selected)}</b>
-              <span>
-                {SITE.taxIdLabel} {selected.taxId}
-              </span>
-            </span>
-            <span className="ux-picked-check" aria-hidden="true">
-              <Icon name="check" size={16} />
-            </span>
-          </div>
-        ) : hits.length > 0 ? (
+        {hits.length > 0 ? (
           <div className="ux-buyer-list">
             {hits.map((e) => (
-              <button key={e.taxId} type="button" className="ux-option-card" onClick={() => void pickItem(e)}>
+              <button
+                key={e.taxId}
+                type="button"
+                className="ux-option-card"
+                disabled={busyTaxId === e.taxId}
+                onClick={() => void pickItem(e)}
+              >
                 <span className="ux-option-ic" aria-hidden="true">
                   <Icon name="building" size={20} />
                 </span>
@@ -169,13 +158,20 @@ export default function NewCompanyPage() {
                     {SITE.taxIdLabel} {e.taxId}
                   </span>
                 </span>
+                <Icon name="chev" size={17} className="ux-cat-row-chev" />
               </button>
             ))}
           </div>
         ) : !t && demoList.length > 0 ? (
           <div className="ux-buyer-list">
             {demoList.map((r) => (
-              <button key={r.taxId} type="button" className="ux-option-card" onClick={() => setSelected({ ...r, active: true })}>
+              <button
+                key={r.taxId}
+                type="button"
+                className="ux-option-card"
+                disabled={busyTaxId === r.taxId}
+                onClick={() => void pickItem({ ...r, active: true })}
+              >
                 <span className="ux-option-ic" aria-hidden="true">
                   <Icon name="building" size={20} />
                 </span>
@@ -185,18 +181,13 @@ export default function NewCompanyPage() {
                     {SITE.taxIdLabel} {r.taxId}
                   </span>
                 </span>
+                <Icon name="chev" size={17} className="ux-cat-row-chev" />
               </button>
             ))}
           </div>
+        ) : !t ? (
+          <p className="tiny muted">Все готовые демо-организации уже добавлены — введите УНП или название выше.</p>
         ) : null}
-      </div>
-
-      <div className="ux-sticky-bar">
-        <div className="wrap ux-sticky-bar-in">
-          <button type="button" className="ux-primary-cta" disabled={!selected} onClick={handleAdd}>
-            Добавить
-          </button>
-        </div>
       </div>
     </div>
   )

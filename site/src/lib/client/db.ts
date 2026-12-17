@@ -162,12 +162,15 @@ export const findCompanyByTaxId = (taxId: string) => db.get().companies.find((c)
 export function addCompany(input: CompanyInput): Company {
   const now = Date.now()
   const s = db.get()
+  const taxId = input.taxId.trim()
+  const existing = s.companies.find((c) => c.taxId === taxId)
+  if (existing) return existing
   const c: Company = {
     id: uid(),
     userId: s.session!,
     form: input.form,
     name: input.name.trim().replace(/^["«]|["»]$/g, ''),
-    taxId: input.taxId.trim(),
+    taxId,
     address: input.address.trim(),
     bankAccount: input.bankAccount?.trim() || undefined,
     bankName: input.bankName?.trim() || undefined,

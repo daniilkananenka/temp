@@ -27,15 +27,15 @@ export function CartLink() {
   )
 }
 
-export function OrdersLink() {
+export function CalculatorLink() {
   const path = usePathname()
-  const on = path.startsWith('/account/order')
+  const on = path.startsWith('/calculator')
   return (
-    <Link className={`icon-btn${on ? ' active' : ''}`} href="/account/orders" prefetch={false}>
+    <Link className={`icon-btn${on ? ' active' : ''}`} href="/calculator" prefetch={false}>
       <span className="icon-btn-ic">
-        <Icon name="box" size={21} />
+        <Icon name="calc" size={21} />
       </span>
-      <span className="lbl">Заказы</span>
+      <span className="lbl">Калькулятор</span>
     </Link>
   )
 }
@@ -128,7 +128,7 @@ export function AccountLink() {
     )
   }
 
-  const on = path.startsWith('/account') && !path.startsWith('/account/order')
+  const on = path.startsWith('/account')
   return (
     <div className="acc-menu" ref={box}>
       <button
@@ -153,8 +153,10 @@ export function AccountLink() {
   )
 }
 
+const POPULAR_TERMS = ['горшок литой', 'горшок мягкий', 'кассета', 'агроткань', 'субстрат', 'осмокот', 'кашпо']
+
 /**
- * Поиск с подсказками: артикул или слова из названия, результат сразу с ценой.
+ * Поиск с подсказками: чистые характеристики и цена в актуальном дизайне (как в мобильном оверлее).
  * Индекс каталога грузится при первом фокусе, поэтому не утяжеляет страницу.
  */
 export function SearchBox() {
@@ -165,7 +167,9 @@ export function SearchBox() {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const box = useRef<HTMLFormElement>(null)
-  const results = useMemo(() => (idx && q.trim().length >= 2 ? searchIndex(idx, q, 7) : []), [idx, q])
+  const trimmed = q.trim()
+  const results = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, 8) : []), [idx, trimmed])
+  const totalCount = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, Infinity).length : 0), [idx, trimmed])
 
   // На странице выдачи в строке стоит текущий запрос — видно, что ищем, и его легко поправить
   useEffect(() => {
@@ -194,9 +198,16 @@ export function SearchBox() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault()
-        const v = q.trim()
-        if (active >= 0 && results[active]) go(`/product/${results[active].s}`)
-        else go(v ? `/search?q=${encodeURIComponent(v)}` : '/catalog')
+        if (active >= 0 && results[active]) {
+          go(`/product/${results[active].s}`)
+          return
+        }
+        if (trimmed && idx && searchIndex(idx, trimmed, 1).length === 0) return
+        if (!trimmed) {
+          setOpen(true)
+          return
+        }
+        go(`/search?q=${encodeURIComponent(trimmed)}`)
       }}
     >
       <span className="ic">
@@ -242,34 +253,90 @@ export function SearchBox() {
         placeholder="Горшок 1 л, кассета, грунт…"
         autoComplete="off"
         role="combobox"
-        aria-expanded={open && results.length > 0}
+        aria-expanded={open}
         aria-controls={`${id}-list`}
       />
-      {open && results.length > 0 && (
-        <ul className="suggest" id={`${id}-list`} role="listbox">
-          {results.map((r, i) => (
-            <li key={r.s} role="option" aria-selected={i === active}>
-              <Link href={`/product/${r.s}`} onClick={() => setOpen(false)} prefetch={false}>
-                <span className="sg-img">
-                  {r.i ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/img/p/${r.i}-240.webp`} alt="" width={40} height={40} loading="lazy" />
-                  ) : (
-                    <Icon name="box" size={18} />
-                  )}
-                </span>
-                <span className="sg-name">
-                  <b>{r.n}</b>
-                  {r.k && <span className="mono dim">{r.k}</span>}
-                </span>
-                <span className="sg-price mono">{formatMoney(r.p)}</span>
-              </Link>
-            </li>
-          ))}
-          <li className="sg-all">
-            <button type="submit">Все результаты по «{q.trim()}» →</button>
-          </li>
-        </ul>
+      {q && (
+        <button
+          type="button"
+          className="sg-clear"
+          aria-label="Очистить поиск"
+          onClick={() => {
+            setQ('')
+            setActive(-1)
+            setOpen(true)
+          }}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      )}
+      {open && (
+        <div className="suggest" id={`${id}-list`} role="listbox">
+          {!trimmed ? (
+            <div className="sg-popular">
+              <div className="sg-pop-h">Часто ищут</div>
+              <div className="ux-filter-pills">
+                {POPULAR_TERMS.map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    className="ux-fpill"
+                    onClick={() => go(`/search?q=${encodeURIComponent(term)}`)}
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : !idx ? (
+            <div className="sg-empty">Загрузка каталога…</div>
+          ) : results.length > 0 ? (
+            <>
+              <ul className="sg-list">
+                {results.map((r, i) => {
+                  const specs = [r.vl, r.dm].filter(Boolean) as string[]
+                  return (
+                    <li key={r.s} role="option" aria-selected={i === active}>
+                      <Link href={`/product/${r.s}`} onClick={() => setOpen(false)} prefetch={false}>
+                        <span className="sg-img">
+                          {r.i ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={`/img/p/${r.i}-240.webp`} alt="" width={46} height={46} loading="lazy" />
+                          ) : (
+                            <Icon name="box" size={18} />
+                          )}
+                        </span>
+                        <span className="sg-name">
+                          <b>{r.n}</b>
+                          {specs.length > 0 && (
+                            <span className="ux-so-specs">
+                              {specs.map((sp) => (
+                                <span key={sp}>{sp}</span>
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                        <span className="sg-price">{formatMoney(r.p)}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="sg-all">
+                <button type="submit" className="ux-tint-cta">
+                  Показать все результаты ({totalCount})
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="sg-empty-box">
+              <span className="sg-empty-ic" aria-hidden="true">
+                <Icon name="search" size={22} />
+              </span>
+              <span>Ничего не нашлось</span>
+            </div>
+          )}
+        </div>
       )}
     </form>
   )

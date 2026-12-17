@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { PAGE_HREF, quoteTariff, type PageKey, type Tariff } from '@/lib/cms-content'
 import { useActiveBuyer, useAuth } from '@/lib/client/auth'
@@ -12,6 +11,7 @@ import { kmFromWarehouse } from '@/lib/client/geo'
 import type { PostOffice } from '@/lib/europost'
 import { formatMoney, tierDiscount } from '@/lib/pricing'
 import { FullscreenMapPicker } from '../FullscreenMapPicker'
+import { openCatalogOverlay } from '../CatalogOverlay'
 import { Icon } from '../Icon'
 import type { Picked } from '../MapPicker'
 import { RichText } from './RichText'
@@ -61,7 +61,6 @@ export function tariffPrice(t: Tariff) {
  * По кнопке «Рассчитать цену» открывается полноэкранная карта (как в оформлении, но без галочки сохранения).
  */
 export function DeliveryPage() {
-  const router = useRouter()
   const tariffs = useTariffs().filter((t) => t.on)
   const contacts = useContacts()
   const { user } = useAuth()
@@ -144,20 +143,11 @@ export function DeliveryPage() {
     return quoteTariff(postTariff, basis.weight, basis.sum, formatMoney, 'person', postKm)
   }, [postPick, postTariff, basis, postKm])
 
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
-    else router.push('/')
-  }
-
   return (
     <div className="ux-app-page ux-delivery-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
-          <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBack}>
-            <Icon name="back" size={18} />
-          </button>
-          <h1 className="ux-appbar-title">Доставка</h1>
-          <span className="ux-appbar-spacer" aria-hidden="true" />
+          <h1 className="ux-appbar-title left">Доставка</h1>
         </div>
       </header>
 
@@ -328,9 +318,9 @@ export function HowPage() {
           ))}
         </ol>
         <div className="row" style={{ marginTop: 24 }}>
-          <Link className="btn btn-primary btn-lg" href="/catalog">
+          <button type="button" className="btn btn-primary btn-lg" onClick={openCatalogOverlay}>
             Открыть каталог
-          </Link>
+          </button>
         </div>
       </div>
     </div>

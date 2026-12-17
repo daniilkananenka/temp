@@ -78,11 +78,21 @@ export default function ProfileSettingsPage() {
         {/* Адреса (N/10) */}
         <div className="ux-white-card ux-list-card">
           <div className="ux-list-card-head">
-            <h2>Адреса</h2>
-            <span className="ux-list-counter">{addresses.length}/10</span>
+            <div className="ux-list-title-group">
+              <h2>Адреса</h2>
+              <span className="ux-list-counter">{addresses.length}/10</span>
+            </div>
+            <button
+              type="button"
+              className="ux-tint-pill gray"
+              disabled={addresses.length >= 10}
+              onClick={() => setAddingAddr(true)}
+            >
+              Добавить
+            </button>
           </div>
 
-          {addresses.length > 0 && (
+          {addresses.length > 0 ? (
             <ul className="ux-entity-list">
               {addresses.map((a) => (
                 <li key={a.id} className="ux-entity-row">
@@ -104,28 +114,21 @@ export default function ProfileSettingsPage() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p className="ux-list-empty">Пока пусто</p>
           )}
-
-          <button
-            type="button"
-            className="ux-add-row-btn"
-            disabled={addresses.length >= 10}
-            onClick={() => setAddingAddr(true)}
-          >
-            <span className="ux-add-row-ic">
-              <Icon name="plus" size={18} />
-            </span>
-            <span>Добавить новый</span>
-          </button>
         </div>
 
         {/* Организации */}
         <div className="ux-white-card ux-list-card">
           <div className="ux-list-card-head">
             <h2>Организации</h2>
+            <Link href="/account/companies/new" className="ux-tint-pill gray" prefetch={false}>
+              Добавить
+            </Link>
           </div>
 
-          {companies.length > 0 && (
+          {companies.length > 0 ? (
             <ul className="ux-entity-list">
               {companies.map((c) => (
                 <li key={c.id}>
@@ -144,14 +147,9 @@ export default function ProfileSettingsPage() {
                 </li>
               ))}
             </ul>
+          ) : (
+            <p className="ux-list-empty">Пока пусто</p>
           )}
-
-          <Link href="/account/companies/new" className="ux-add-row-btn" prefetch={false}>
-            <span className="ux-add-row-ic">
-              <Icon name="plus" size={18} />
-            </span>
-            <span>Добавить новую</span>
-          </Link>
         </div>
 
         {/* Выйти (на ПК в левой панели) */}

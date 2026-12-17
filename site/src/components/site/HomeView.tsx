@@ -2,339 +2,303 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CardItem } from '@/lib/card'
-import { SOCIAL_LABEL, type Social } from '@/lib/cms-content'
-import { useBanners, useContacts, useLiveCollections } from '@/lib/client/cms'
-import { BannerImage } from '../BannerStrip'
-import { accentStyle, COLLECTION_ICON, collectionHref } from '../collections'
+import { cardFromIndex, type CardItem } from '@/lib/card'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { openCatalogOverlay } from '../CatalogOverlay'
+import { FooterBody } from '../Footer'
 import { SearchBox } from '../header-client'
 import { Icon } from '../Icon'
+import { InfiniteSentinel } from '../InfiniteSentinel'
 import { ProductCard } from '../ProductCard'
-import { BRAND_PATH } from './brand-icons'
 
-type BannerSeed = { id: string; title: string; link: string }
+const PAGE = 24
 
-const DISABLED_PREFIXES = ['/info/custom', '/info/payment', '/info/how-to-order', '/admin']
+type PromoCard = {
+  id: string
+  title: string
+  chip: string
+  subtitle: string
+  href: string
+  theme: 'newyear' | 'strawberry' | 'pots'
+  imgs: string[]
+}
 
-function safeBannerHref(link: string) {
-  if (!link) return '/catalog'
-  if (link.startsWith('/info/custom')) return '/catalog/kashpo-i-vazony'
-  if (DISABLED_PREFIXES.some((p) => link.startsWith(p))) return '/catalog'
-  return link
+const PROMO_BANNERS: PromoCard[] = [
+  {
+    id: 'newyear',
+    title: 'Новогодняя\nраспродажа',
+    chip: 'скидки до 20%',
+    subtitle: 'удобрения, укрытия, инвентарь',
+    href: '/catalog/grunty-i-udobreniya',
+    theme: 'newyear',
+    imgs: ['41c8286bb72d'],
+  },
+  {
+    id: 'strawberry',
+    title: 'Сезон\nклубники',
+    chip: 'скидки до 50%',
+    subtitle: 'кассеты, агроткань, подкормки',
+    href: '/collection?c=vsyo-dlya-klubniki',
+    theme: 'strawberry',
+    imgs: ['02046ded313e'],
+  },
+  {
+    id: 'pots',
+    title: 'Цветные\nгоршки',
+    chip: 'любых размеров',
+    subtitle: 'кашпо и литые контейнеры',
+    href: '/catalog/kashpo-i-vazony',
+    theme: 'pots',
+    imgs: ['5ec6a291807b', '2523db44aa2b'],
+  },
+]
+
+function BannerArtwork({ imgs, eager }: { imgs: string[]; eager: boolean }) {
+  return (
+    <span className={`ux-wb-art n${imgs.length}`} aria-hidden="true">
+      {imgs.map((id, i) => (
+        <span key={id} className={`ux-wb-obj obj-${i}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/img/promo/${id}.webp?v=2`}
+            alt=""
+            width={420}
+            height={420}
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+          />
+        </span>
+      ))}
+    </span>
+  )
 }
 
 /**
- * Бесконечная карусель баннеров с плавным тач-свайпом в обе стороны (Figma 60:1474):
- * [клон последнего, ...оригиналы, клон первого] → на клоне незаметно переставляется на реальный слайд.
+ * Промо-баннеры в эстетике WB:
+ * - На телефоне: центрированная карточка с симметричным выходом соседних за края экрана.
+ * - На компьютере: во всю ширину контейнера, со стрелками переключения по наведению.
  */
-function InfiniteBanners({ defaults }: { defaults: BannerSeed[] }) {
-  const list = useBanners(defaults).filter((b) => b.on)
-  const n = list.length
+function PromoBanners() {
+  const n = PROMO_BANNERS.length
   const trackRef = useRef<HTMLDivElement>(null)
   const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
   const [visible, setVisible] = useState(true)
 
-  const slides = useMemo(() => {
-    if (n <= 1) return list.map((b, i) => ({ b, key: b.id, realIdx: i, clone: false }))
-    return [
-      { b: list[n - 1], key: `clone-head-${list[n - 1].id}`, realIdx: n - 1, clone: true },
-      ...list.map((b, i) => ({ b, key: b.id, realIdx: i, clone: false })),
-      { b: list[0], key: `clone-tail-${list[0].id}`, realIdx: 0, clone: true },
-    ]
-  }, [list, n])
+  const HEAD_CLONES = 2
+  const slides = useMemo(
+    () => [
+      { card: PROMO_BANNERS[n - 2], key: 'cl-prev2', realIdx: n - 2, clone: true },
+      { card: PROMO_BANNERS[n - 1], key: 'cl-prev1', realIdx: n - 1, clone: true },
+      ...PROMO_BANNERS.map((card, i) => ({ card, key: card.id, realIdx: i, clone: false })),
+      { card: PROMO_BANNERS[0], key: 'cl-next1', realIdx: 0, clone: true },
+      { card: PROMO_BANNERS[1], key: 'cl-next2', realIdx: 1, clone: true },
+    ],
+    [n],
+  )
 
-  const slideSpan = useCallback(() => {
+  const scrollTargetFor = useCallback((slideIdx: number) => {
     const t = trackRef.current
-    if (!t || t.children.length < 2) return t?.clientWidth || 1
-    const a = t.children[0] as HTMLElement
-    const b = t.children[1] as HTMLElement
-    return Math.max(1, b.offsetLeft - a.offsetLeft)
+    if (!t) return 0
+    const child = t.children[slideIdx] as HTMLElement | undefined
+    if (!child) return 0
+    // Центрируем выбранную карточку внутри видимой области ленты
+    return Math.max(0, child.offsetLeft - (t.clientWidth - child.offsetWidth) / 2)
   }, [])
 
-  // Ставим на первый реальный слайд (индекс 1 в расширенной ленте)
+  const nearestIndex = useCallback(() => {
+    const t = trackRef.current
+    if (!t) return HEAD_CLONES
+    const center = t.scrollLeft + t.clientWidth / 2
+    let bestIdx = HEAD_CLONES
+    let bestDist = Infinity
+    for (let i = 0; i < t.children.length; i++) {
+      const ch = t.children[i] as HTMLElement
+      const dist = Math.abs(ch.offsetLeft + ch.offsetWidth / 2 - center)
+      if (dist < bestDist) {
+        bestDist = dist
+        bestIdx = i
+      }
+    }
+    return bestIdx
+  }, [])
+
   useEffect(() => {
     const t = trackRef.current
-    if (!t || n <= 1) return
-    const syncPos = () => {
-      t.scrollTo({ left: slideSpan(), behavior: 'instant' as ScrollBehavior })
-    }
-    syncPos()
+    if (!t) return
+    t.scrollTo({ left: scrollTargetFor(HEAD_CLONES), behavior: 'instant' as ScrollBehavior })
     const onResize = () => {
-      t.scrollTo({ left: slideSpan() * (active + 1), behavior: 'instant' as ScrollBehavior })
+      t.scrollTo({ left: scrollTargetFor(HEAD_CLONES + active), behavior: 'instant' as ScrollBehavior })
     }
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n, slideSpan])
+  }, [scrollTargetFor])
 
   const jumpIfClone = useCallback(() => {
     const t = trackRef.current
-    if (!t || n <= 1) return
-    const span = slideSpan()
-    const idx = Math.round(t.scrollLeft / span)
-    if (idx <= 0) {
-      t.scrollTo({ left: span * n, behavior: 'instant' as ScrollBehavior })
-      setActive(n - 1)
-    } else if (idx >= n + 1) {
-      t.scrollTo({ left: span, behavior: 'instant' as ScrollBehavior })
-      setActive(0)
+    if (!t) return
+    const rawIdx = nearestIndex()
+    if (rawIdx < HEAD_CLONES || rawIdx >= HEAD_CLONES + n) {
+      const real = ((rawIdx - HEAD_CLONES) % n + n) % n
+      t.scrollTo({ left: scrollTargetFor(HEAD_CLONES + real), behavior: 'instant' as ScrollBehavior })
+      setActive(real)
     }
-  }, [n, slideSpan])
+  }, [n, nearestIndex, scrollTargetFor])
 
   const onScroll = () => {
-    const t = trackRef.current
-    if (!t || n <= 1) return
-    const span = slideSpan()
-    const idx = Math.round(t.scrollLeft / span)
-    if (idx === 0) setActive(n - 1)
-    else if (idx === n + 1) setActive(0)
-    else setActive(Math.max(0, Math.min(n - 1, idx - 1)))
+    const rawIdx = nearestIndex()
+    const real = ((rawIdx - HEAD_CLONES) % n + n) % n
+    setActive(real)
 
     clearTimeout(settleTimer.current)
-    settleTimer.current = setTimeout(jumpIfClone, 120)
+    settleTimer.current = setTimeout(jumpIfClone, 140)
   }
 
-  const goTo = useCallback(
-    (rawIdx: number) => {
+  const stepBy = useCallback(
+    (delta: number) => {
       const t = trackRef.current
-      if (!t || n <= 1) return
+      if (!t) return
+      let cur = nearestIndex()
+      if (cur < HEAD_CLONES || cur >= HEAD_CLONES + n) {
+        const real = ((cur - HEAD_CLONES) % n + n) % n
+        cur = HEAD_CLONES + real
+        t.scrollTo({ left: scrollTargetFor(cur), behavior: 'instant' as ScrollBehavior })
+      }
       const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-      // rawIdx может быть -1 (к клону последнего) или n (к клону первого) для плавного зацикливания
-      const targetPos = (rawIdx + 1) * slideSpan()
-      t.scrollTo({ left: targetPos, behavior: behavior as ScrollBehavior })
+      t.scrollTo({ left: scrollTargetFor(cur + delta), behavior: behavior as ScrollBehavior })
     },
-    [n, slideSpan],
+    [n, nearestIndex, scrollTargetFor],
   )
 
   useEffect(() => {
     const t = trackRef.current
     if (!t) return
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.4 })
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.35 })
     io.observe(t)
     return () => io.disconnect()
-  }, [n])
+  }, [])
 
   useEffect(() => {
-    if (n <= 1 || paused || !visible || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (paused || !visible || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = setTimeout(() => {
-      if (!document.hidden) goTo(active + 1)
-    }, 6000)
+      if (!document.hidden) stepBy(1)
+    }, 5500)
     return () => clearTimeout(id)
-  }, [active, n, paused, visible, goTo])
-
-  if (!n) return null
+  }, [active, paused, visible, stepBy])
 
   return (
-    <section className="ux-sheet-card ux-home-banners-card" aria-label="Баннеры">
+    <section className="ux-wb-banners" aria-label="Специальные предложения">
       <div
-        className="ux-hb-wrap"
+        className="ux-wb-wrap"
         role="region"
         aria-roledescription="карусель"
-        aria-label="Акции и новинки"
+        aria-label="Акции"
         onPointerEnter={(e) => e.pointerType === 'mouse' && setPaused(true)}
         onPointerLeave={() => setPaused(false)}
         onTouchStart={() => setPaused(true)}
         onTouchEnd={() => setPaused(false)}
       >
-        <div className="ux-hb-track" ref={trackRef} onScroll={onScroll}>
-          {slides.map(({ b, key, realIdx, clone }) => (
+        <div className="ux-wb-track" ref={trackRef} onScroll={onScroll}>
+          {slides.map(({ card, key, realIdx, clone }) => (
             <Link
               key={key}
-              href={safeBannerHref(b.link)}
+              href={card.href}
               prefetch={false}
-              className="ux-hb-slide"
+              className={`ux-wb-card theme-${card.theme}`}
               aria-hidden={clone || undefined}
               tabIndex={clone ? -1 : undefined}
-              aria-label={clone ? undefined : `${b.title} (${realIdx + 1} из ${n})`}
+              aria-label={clone ? undefined : `${card.title.replace('\n', ' ')} — ${card.chip}`}
             >
-              <BannerImage b={b} eager={realIdx === 0 && !clone} />
+              <span className="ux-wb-copy">
+                <span className="ux-wb-title">{card.title}</span>
+                <span className="ux-wb-sub">{card.subtitle}</span>
+                <span className="ux-wb-chip">{card.chip}</span>
+              </span>
+              <BannerArtwork imgs={card.imgs} eager={!clone && realIdx === 0} />
             </Link>
           ))}
         </div>
 
-        {n > 1 && (
-          <>
-            <button type="button" className="ux-hb-arrow prev" aria-label="Предыдущий баннер" onClick={() => goTo(active - 1)}>
-              <Icon name="back" size={16} />
-            </button>
-            <button type="button" className="ux-hb-arrow next" aria-label="Следующий баннер" onClick={() => goTo(active + 1)}>
-              <Icon name="arrow" size={16} />
-            </button>
-            <div className="ux-hb-dots" role="tablist" aria-label="Слайды">
-              {list.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-label={`Баннер ${i + 1}`}
-                  aria-current={i === active || undefined}
-                  onClick={() => goTo(i)}
-                />
-              ))}
-            </div>
-          </>
-        )}
+        <button type="button" className="ux-wb-arrow prev" aria-label="Предыдущий баннер" onClick={() => stepBy(-1)}>
+          <Icon name="back" size={18} />
+        </button>
+        <button type="button" className="ux-wb-arrow next" aria-label="Следующий баннер" onClick={() => stepBy(1)}>
+          <Icon name="arrow" size={18} />
+        </button>
       </div>
     </section>
   )
 }
 
-/** Подборки на главной (Figma 60:1474, комм. 2050751121): первая карточка большая, дальше компактные */
-function HomeCollectionsSection() {
-  const list = useLiveCollections()
-  if (!list.length) return null
-  const [first, ...rest] = list
-
-  return (
-    <section className="ux-sheet-card ux-home-sec" aria-labelledby="home-colls-h">
-      <h2 id="home-colls-h" className="ux-home-sec-title">
-        Подборки
-      </h2>
-
-      <div className="ux-home-colls">
-        <Link className="ux-home-coll-big" href={collectionHref(first)} style={accentStyle(first)}>
-          <span className="ux-home-coll-big-ic" aria-hidden="true">
-            <Icon name={COLLECTION_ICON[first.slug] ?? 'layers'} size={54} />
-          </span>
-          <span className="ux-home-coll-big-copy">
-            <span className="ux-home-coll-big-title">{first.title}</span>
-            {first.lead && <span className="ux-home-coll-big-lead">{first.lead}</span>}
-          </span>
-        </Link>
-
-        {rest.length > 0 && (
-          <div className="ux-home-coll-rest">
-            {rest.map((c) => (
-              <Link key={c.id} className="ux-home-coll-small" href={collectionHref(c)} style={accentStyle(c)}>
-                <span className="ux-home-coll-small-ic" aria-hidden="true">
-                  <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={20} />
-                </span>
-                <span className="ux-home-coll-small-title">{c.title}</span>
-                <Icon name="chev" size={16} className="ux-home-coll-chev" />
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  )
-}
-
-const MICRO_LINKS = [
-  { href: '/calculator', label: 'Калькулятор' },
-  { href: '/info/delivery', label: 'Доставка' },
-  { href: '/news', label: 'Акции и новости' },
-  { href: '/contacts', label: 'Контакты' },
-  { href: '/socials', label: 'Социальные сети' },
-]
-
-/** Минималистичный футер — только на главной странице: микро-страницы, серые кнопки соцсетей и юр. реквизиты */
 function HomeFooter() {
-  const c = useContacts()
-  const socials = c.socials.filter((s) => s.kind !== 'viber')
-
   return (
-    <footer className="ux-sheet-card ux-home-footer" aria-label="Информация">
-      <nav className="ux-hf-links" aria-label="Разделы">
-        {MICRO_LINKS.map((item) => (
-          <Link key={item.href} href={item.href} className="ux-hf-link" prefetch={false}>
-            <span>{item.label}</span>
-            <Icon name="chev" size={15} className="ux-hf-chev" />
-          </Link>
-        ))}
-      </nav>
-
-      {socials.length > 0 && (
-        <div className="ux-hf-socials" aria-label="Социальные сети">
-          {socials.map((s: Social) => {
-            const path = BRAND_PATH[s.kind as keyof typeof BRAND_PATH]
-            return (
-              <a
-                key={s.kind + s.url}
-                href={s.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ux-hf-social-btn"
-                aria-label={SOCIAL_LABEL[s.kind]}
-              >
-                {path ? (
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                    <path d={path} />
-                  </svg>
-                ) : (
-                  <span aria-hidden="true">M</span>
-                )}
-              </a>
-            )
-          })}
-        </div>
-      )}
-
-      {c.legal && <div className="ux-hf-legal">{c.legal}</div>}
-      <div className="ux-hf-copy">© 2026 Amina</div>
+    <footer className="ux-home-footer" aria-label="Информация">
+      <FooterBody />
     </footer>
   )
 }
 
 export function HomeView({
-  banners,
-  saleItems,
-  popularItems,
+  initialPopular,
+  totalCount,
 }: {
-  banners: BannerSeed[]
-  saleItems: CardItem[]
-  popularItems: CardItem[]
+  initialPopular: CardItem[]
+  totalCount: number
 }) {
+  const [limit, setLimit] = useState(PAGE)
+  const [wantIndex, setWantIndex] = useState(false)
+  const idx = useCatalogIndex(wantIndex)
+
+  const allItems = useMemo(() => {
+    if (!idx) return initialPopular
+    const seen = new Set(initialPopular.map((p) => p.slug))
+    const rest = Array.from(idx.values())
+      .filter((it) => !seen.has(it.s))
+      .sort((a, b) => Number(!a.i) - Number(!b.i) || Number(!b.sp) - Number(!a.sp) || a.r - b.r)
+      .map(cardFromIndex)
+    return [...initialPopular, ...rest]
+  }, [idx, initialPopular])
+
+  const hasMore = limit < allItems.length || (!idx && allItems.length < totalCount)
+
+  const loadMore = useCallback(() => {
+    if (!idx && allItems.length < totalCount) setWantIndex(true)
+    setLimit((l) => l + PAGE)
+  }, [idx, allItems.length, totalCount])
+
+  const visibleItems = allItems.slice(0, limit)
+
   return (
     <div className="ux-app-page ux-home-page">
-      {/* Мобильная зелёная шапка с поиском (Figma 60:1474) */}
       <div className="ux-home-top">
         <SearchBox />
+        <button type="button" className="ux-home-cat-trigger" onClick={openCatalogOverlay}>
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M3 5h13M3 10h9.5M3 15h6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+          </svg>
+          <span>Каталог</span>
+        </button>
       </div>
 
-      <div className="wrap ux-home-wrap ux-sheet-stack">
-        <InfiniteBanners defaults={banners} />
+      <PromoBanners />
 
-        <HomeCollectionsSection />
+      <div className="wrap ux-home-wrap">
+        <section className="ux-home-feed" aria-label="Товары">
+          <div className="ux-pgrid ux-home-pgrid">
+            {visibleItems.map((p, i) => (
+              <ProductCard key={p.slug} p={p} eager={i < 4} />
+            ))}
+          </div>
 
-        {saleItems.length > 0 && (
-          <section className="ux-sheet-card ux-home-sec" aria-labelledby="home-sale-h">
-            <h2 id="home-sale-h" className="ux-home-sec-title">
-              Скидки
-            </h2>
-            <div className="ux-pgrid ux-home-pgrid">
-              {saleItems.map((p) => (
-                <ProductCard key={p.slug} p={p} />
-              ))}
-            </div>
-            <div className="ux-home-cat-foot">
-              <Link className="ux-home-cat-btn" href="/catalog" prefetch={false}>
-                <span>Открыть каталог</span>
-                <Icon name="arrow" size={16} />
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {popularItems.length > 0 && (
-          <section className="ux-sheet-card ux-home-sec" aria-labelledby="home-pop-h">
-            <h2 id="home-pop-h" className="ux-home-sec-title">
-              Популярные
-            </h2>
-            <div className="ux-pgrid ux-home-pgrid">
-              {popularItems.map((p) => (
-                <ProductCard key={p.slug} p={p} />
-              ))}
-            </div>
-            <div className="ux-home-cat-foot">
-              <Link className="ux-home-cat-btn" href="/catalog" prefetch={false}>
-                <span>Открыть каталог</span>
-                <Icon name="arrow" size={16} />
-              </Link>
-            </div>
-          </section>
-        )}
+          <InfiniteSentinel
+            hasMore={hasMore}
+            count={visibleItems.length}
+            loading={wantIndex && !idx && visibleItems.length >= allItems.length}
+            onMore={loadMore}
+          />
+        </section>
 
         <HomeFooter />
       </div>

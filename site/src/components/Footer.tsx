@@ -1,45 +1,88 @@
+'use client'
+
 import Link from 'next/link'
-import { topCategories } from '@/lib/catalog'
-import { SITE } from '@/lib/site'
-import { FooterContacts, Socials } from './site/ContactBits'
+import { SOCIAL_LABEL, telHref, type Social } from '@/lib/cms-content'
+import { useContacts } from '@/lib/client/cms'
+import { Icon } from './Icon'
+import { BRAND_PATH } from './site/brand-icons'
+
+const MICRO_LINKS = [
+  { href: '/calculator', label: 'Калькулятор' },
+  { href: '/info/delivery', label: 'Доставка' },
+  { href: '/news', label: 'Акции и новости' },
+  { href: '/contacts', label: 'Контакты' },
+]
+
+export function FooterBody() {
+  const c = useContacts()
+  const socials = c.socials.filter((s) => s.kind !== 'viber')
+  const quickEmail = c.groups[0]?.emails[0] || c.feedbackEmail
+
+  return (
+    <>
+      <nav className="ux-hf-links" aria-label="Разделы">
+        {MICRO_LINKS.map((item) => (
+          <Link key={item.href} href={item.href} className="ux-hf-link" prefetch={false}>
+            <span>{item.label}</span>
+            <Icon name="chev" size={15} className="ux-hf-chev" />
+          </Link>
+        ))}
+      </nav>
+
+      <div className="ux-hf-contact-row">
+        {socials.length > 0 && (
+          <div className="ux-hf-socials" aria-label="Социальные сети">
+            {socials.map((s: Social) => {
+              const path = BRAND_PATH[s.kind as keyof typeof BRAND_PATH]
+              return (
+                <a
+                  key={s.kind + s.url}
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ux-hf-social-btn"
+                  aria-label={SOCIAL_LABEL[s.kind]}
+                >
+                  {path ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                      <path d={path} />
+                    </svg>
+                  ) : (
+                    <span aria-hidden="true">M</span>
+                  )}
+                </a>
+              )
+            })}
+          </div>
+        )}
+
+        <div className="ux-hf-quick" aria-label="Быстрая связь">
+          <a href={telHref(c.mainPhone)} className="ux-hf-quick-link">
+            <Icon name="phone" size={15} />
+            <span>{c.mainPhone}</span>
+          </a>
+          {quickEmail && (
+            <a href={`mailto:${quickEmail}`} className="ux-hf-quick-link">
+              <Icon name="mail" size={15} />
+              <span>{quickEmail}</span>
+            </a>
+          )}
+        </div>
+      </div>
+
+      <div className="ux-hf-legal-wrap">
+        {c.legal && <div className="ux-hf-legal">{c.legal}</div>}
+        <div className="ux-hf-copy">© 2026 Amina</div>
+      </div>
+    </>
+  )
+}
 
 export function Footer() {
   return (
-    <footer className="site-footer">
-      <div className="wrap">
-        <div>
-          <h2 className="fh">AMINA</h2>
-          <p>Производство пластиковой тары для рассады и питомников в Гродно. Горшки, кассеты, грунты, удобрения и агроткань в одном заказе</p>
-          <Socials />
-        </div>
-        <div>
-          <h2 className="fh">Каталог</h2>
-          {topCategories.map((c) => (
-            <Link key={c.slug} href={`/catalog/${c.slug}`} prefetch={false}>
-              {c.short}
-            </Link>
-          ))}
-        </div>
-        <div>
-          <h2 className="fh">Покупателям</h2>
-          <Link href="/catalog" prefetch={false}>Каталог товаров</Link>
-          <Link href="/news" prefetch={false}>Акции и новости</Link>
-          <Link href="/calculator" prefetch={false}>Калькулятор</Link>
-          <Link href="/info/delivery" prefetch={false}>Доставка</Link>
-          <Link href="/contacts" prefetch={false}>Контакты</Link>
-          <Link href="/socials" prefetch={false}>Социальные сети</Link>
-          <Link href="/account/orders" prefetch={false}>Мои заказы</Link>
-          <Link href="/account/profile" prefetch={false}>Профиль</Link>
-        </div>
-        <div>
-          <FooterContacts />
-        </div>
-      </div>
-      <div className="copy">
-        <div className="wrap">
-          <span>© 2026 Amina</span>
-          <span>{SITE.domain}</span>
-        </div>
+    <footer className="site-footer" aria-label="Информация">
+      <div className="wrap ux-footer-wrap">
+        <FooterBody />
       </div>
     </footer>
   )

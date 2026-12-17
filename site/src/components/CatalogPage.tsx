@@ -1,14 +1,10 @@
 import Link from 'next/link'
-import { Suspense } from 'react'
-import { cardsOf, categories, childrenOf, getCategory, productsIn, topCategories, type Category } from '@/lib/catalog'
+import { categories, cardsOf, childrenOf, getCategory, productsIn, topCategories, type Category } from '@/lib/catalog'
 import { collectionSeed } from '@/lib/cms-seed'
-import { CatalogCategoryBranch, CatalogView } from './CatalogView'
+import { CatalogView } from './CatalogView'
 import { CatalogCollections } from './collections'
 import { SearchBox } from './header-client'
 import { Icon } from './Icon'
-import { SearchSkeleton } from './Skeletons'
-
-const count = (slug: string) => productsIn(slug).length
 
 const CATEGORY_ICON: Record<string, string> = {
   'gorshki-i-kontejnery': 'catPot',
@@ -21,8 +17,8 @@ const CATEGORY_ICON: Record<string, string> = {
 }
 
 /**
- * Корень каталога:
- * На телефоне — нативный верхний поиск в стиле WB/Ozon, мягкие карточки подборок и чистый список категорий.
+ * Запасная страница /catalog (если открыли по прямой ссылке):
+ * основной вход в каталог теперь открывается оверлеем поверх текущей страницы.
  */
 export function CatalogIndex() {
   return (
@@ -57,49 +53,19 @@ export function CatalogIndex() {
 
 export function CatalogPage({ cat }: { cat: Category }) {
   const parent = cat.parent ? getCategory(cat.parent) : undefined
-  const subs = !cat.parent ? childrenOf(cat.slug) : []
-  const items = cardsOf(productsIn(cat.slug))
-
-  if (subs.length > 0) {
-    const subItems = subs.map((c) => ({
-      slug: c.slug,
-      title: c.short,
-      count: count(c.slug),
-    }))
-    return (
-      <div className="ux-app-page">
-        <Suspense fallback={<SearchSkeleton />}>
-          <CatalogCategoryBranch
-            slug={cat.slug}
-            title={cat.title}
-            totalCount={items.length}
-            subs={subItems}
-            items={items}
-          />
-        </Suspense>
-      </div>
-    )
-  }
-
-  const siblings = parent
-    ? childrenOf(parent.slug).map((c) => ({
-        slug: c.slug,
-        title: c.short,
-        count: count(c.slug),
-      }))
-    : undefined
+  const root = parent ?? cat
+  const subs = childrenOf(root.slug)
+  const items = cardsOf(productsIn(root.slug))
+  const subLinks = subs.length > 0 ? subs.map((c) => ({ slug: c.slug, title: c.short })) : undefined
 
   return (
     <div className="ux-app-page">
       <CatalogView
         items={items}
-        title={cat.title}
-        backHref={parent ? `/catalog/${parent.slug}` : '/catalog'}
-        subs={siblings}
-        parentSlug={parent?.slug}
-        parentTitle={parent?.title}
-        parentCount={parent ? count(parent.slug) : undefined}
-        activeSubSlug={parent ? cat.slug : undefined}
+        title={root.title}
+        subs={subLinks}
+        parentSlug={subs.length > 0 ? root.slug : undefined}
+        activeSubSlug={parent ? cat.slug : null}
       />
     </div>
   )

@@ -69,7 +69,7 @@ function AuthPageFlow() {
     <div className="ux-flow-screen ux-auth-page">
       <div className="ux-auth-card">
         <AuthCore
-          backHref={next === '/checkout' ? '/cart' : '/catalog'}
+          backHref={next === '/checkout' ? '/cart' : '/'}
           onDone={() => router.replace(next ?? '/account')}
         />
       </div>

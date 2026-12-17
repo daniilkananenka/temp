@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import type { CardItem } from '@/lib/card'
 import { BASE_COLOR } from '@/lib/cms-content'
 import { useContractDiscount } from '@/lib/client/auth'
@@ -44,11 +45,30 @@ export type ProductDetailData = {
  *   с характеристиками и описанием, к которым ведут аккуратные якорные кнопки.
  */
 export function ProductDetailView({ p, related }: { p: ProductDetailData; related: CardItem[] }) {
+  const router = useRouter()
+  const [returnHref, setReturnHref] = useState(`/catalog/${p.catSlug}`)
+  const [canHistoryBack, setCanHistoryBack] = useState(false)
   const palette = useColorsFor(p.slug, p.colored)
   const [color, setColor] = useState(BASE_COLOR)
   const cart = useCart()
   const cartCount = useCartCount()
   const contract = useContractDiscount()
+
+  useEffect(() => {
+    try {
+      const from = sessionStorage.getItem('amina:pdp-from')
+      if (from && from.startsWith('/catalog/')) {
+        setReturnHref(from)
+        setCanHistoryBack(window.history.length > 1)
+      }
+    } catch {}
+  }, [p.catSlug])
+
+  const handleBackClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!canHistoryBack) return
+    e.preventDefault()
+    router.back()
+  }
 
   const pick = palette?.colors.find((c) => c.id === color) ?? null
   const inColor = !!pick && pick.id !== BASE_COLOR
@@ -78,21 +98,19 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
     unitPr: unitPrice(baseCatalogPrice, t.packs * pack, p.step),
   })).filter((t) => t.minQty > p.minOrder)
 
-  const bestTier = tiers[tiers.length - 1]
-  const formatTone = p.badge === 'ЛИТОЙ' ? 'solid' : p.badge === 'ФОРМОВАННЫЙ' ? 'soft' : 'neutral'
-  const formatText =
-    p.badge === 'ЛИТОЙ'
-      ? 'Литой'
-      : p.badge === 'ФОРМОВАННЫЙ'
-        ? 'Мягкий'
-        : p.badge
-          ? p.badge.charAt(0) + p.badge.slice(1).toLowerCase()
-          : null
-
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  let currentTierPacks: number | null = null
+  for (const t of tiers) {
+    if (activeQty >= t.minQty) currentTierPacks = t.packs
   }
+
+  const [detailTab, setDetailTab] = useState<'desc' | 'specs'>(p.description ? 'desc' : 'specs')
+
+  const filteredSpecs = p.specs.filter(([l]) => l !== 'Штрих-код GTIN')
+  const keySpecs: [string, string][] = [
+    ...filteredSpecs.filter(([l]) => l !== 'На паллете, шт.'),
+    ...(pack > 1 ? [[`В ${p.own ? 'коробке' : 'упаковке'}`, `${fmtQty(pack)} ${p.unit}.`] as [string, string]] : []),
+    ...(p.sku ? [['Артикул', p.sku] as [string, string]] : []),
+  ].slice(0, 4)
 
   const renderSpecsTable = () => (
     <dl className="ux-spec-list">
@@ -102,7 +120,7 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
           <dd>{p.sku}</dd>
         </div>
       )}
-      {p.specs.map(([l, v]) => (
+      {filteredSpecs.map(([l, v]) => (
         <div className="ux-spec-row" key={l}>
           <dt>{l}</dt>
           <dd>{v}</dd>
@@ -127,9 +145,8 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
     <div className="ux-pdp-page">
       <div className="wrap ux-pdp-wrap">
         <div className="ux-pdp-desktop-nav">
-          <Link className="ux-soft-back-pill" href={`/catalog/${p.catSlug}`} prefetch={false}>
-            <Icon name="back" size={16} />
-            <span>{p.catTitle}</span>
+          <Link className="ux-circle-btn" href={returnHref} aria-label={`Назад в ${p.catTitle}`} prefetch={false} onClick={handleBackClick}>
+            <Icon name="back" size={18} />
           </Link>
         </div>
 
@@ -140,7 +157,7 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
               <div className="ux-pdp-hero">
                 {/* На телефоне — плавающая навигация прямо поверх фото (как в WB/Ozon) */}
                 <div className="ux-pdp-float-nav">
-                  <Link className="ux-glass-btn" href={`/catalog/${p.catSlug}`} aria-label={`Назад в ${p.catTitle}`} prefetch={false}>
+                  <Link className="ux-glass-btn" href={returnHref} aria-label={`Назад в ${p.catTitle}`} prefetch={false} onClick={handleBackClick}>
                     <Icon name="back" size={20} />
                   </Link>
                   <Link className="ux-glass-btn" href="/cart" aria-label="Корзина" prefetch={false}>
@@ -152,23 +169,10 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
                 <div className="ux-pdp-hero-photo">
                   <ProductImage img={p.img} alt={p.name} cat={p.kind} sizes="(max-width: 760px) 100vw, 540px" eager />
                 </div>
-
-                {(formatText || p.volLabel || p.dims || pack > 1) && (
-                  <div className="ux-pdp-hero-pills">
-                    {formatText && <span className={`ux-tag-format lg ${formatTone}`}>{formatText}</span>}
-                    {p.dims && <span className="ux-tag-spec lg">{p.dims}</span>}
-                    {p.volLabel && <span className="ux-tag-vol lg">{p.volLabel}</span>}
-                    {pack > 1 && (
-                      <span className="ux-tag-pack lg">
-                        {fmtQty(pack)} {p.unit}. в {p.own ? 'коробке' : 'уп.'}
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
 
-            {/* Информация, цена, выбор цвета, кнопка покупки (на ПК), якорные кнопки и скидки за объём */}
+            {/* Правая колонка: цена → цвет → название и характеристики → скидки → кнопка «В корзину» */}
             <div className="ux-pdp-info-col">
               <div className="ux-pdp-price-card">
                 <div className="ux-pdp-price-line">
@@ -178,16 +182,6 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
                   {totalDiscountPct > 0 && <s className="ux-pdp-price-old">{formatMoney(originalBasePrice)}</s>}
                   {totalDiscountPct > 0 && <span className="ux-disc-badge lg">−{totalDiscountPct}%</span>}
                 </div>
-                {bestTier && (
-                  <div className="ux-pdp-disc-pill">
-                    Скидка {bestTier.discount}% от {fmtQty(bestTier.minQty)} {p.unit}.
-                  </div>
-                )}
-              </div>
-
-              <div className="ux-pdp-block">
-                <h1 className="ux-pdp-title">{p.name}</h1>
-                {p.description && <p className="ux-pdp-short-desc">{p.description}</p>}
               </div>
 
               {palette && (
@@ -217,66 +211,77 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
                 </div>
               )}
 
-              {/* На ПК кнопка покупки — без дублирования цены */}
-              <div className="ux-pdp-desktop-buy">
-                <div className="ux-pdp-desktop-buy-cta">
-                  <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} color={normColor} size="lg" className="btn-block" />
-                </div>
-                {p.minOrder > 1 && (
-                  <span className="ux-pdp-moq-note">
-                    Мин. заказ от {fmtQty(p.minOrder)} {p.unit}.
-                  </span>
-                )}
-              </div>
-
-              {/* Якорные кнопки перехода как на WB */}
-              <div className="ux-pdp-anchors" role="navigation" aria-label="Быстрый переход по странице товара">
-                <button type="button" className="ux-pdp-anchor-btn" onClick={() => scrollToSection('pdp-specs')}>
-                  <span>Характеристики</span>
-                </button>
-                {p.description && (
-                  <button type="button" className="ux-pdp-anchor-btn" onClick={() => scrollToSection('pdp-desc')}>
-                    <span>Описание</span>
-                  </button>
+              <div className="ux-pdp-block">
+                <h1 className="ux-pdp-title">{p.name}</h1>
+                {keySpecs.length > 0 && (
+                  <dl className="ux-pdp-keyspecs">
+                    {keySpecs.map(([k, v]) => (
+                      <div key={k} className="ux-pdp-keyspec-row">
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
               </div>
 
               {tiers.length > 0 && (
-                <div className="ux-pdp-block">
-                  <h2 className="ux-pdp-h2">Скидки за объём</h2>
-                  <div className="ux-tiers-card">
-                    {tiers.map((t) => (
-                      <div key={t.packs} className={`ux-tier-row${activeQty >= t.minQty ? ' active' : ''}`}>
-                        <span className="ux-tier-qty">
-                          от {fmtQty(t.minQty)} {p.unit}.
-                        </span>
-                        <span className="ux-tier-disc">−{t.discount}%</span>
-                        <span className="ux-tier-price">{formatMoney(t.unitPr)}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="ux-tier-grid" aria-label="Скидки за объём">
+                  {tiers.map((t) => (
+                    <div key={t.packs} className={`ux-tier-chip${currentTierPacks === t.packs ? ' active' : ''}`}>
+                      <span className="ux-tier-chip-disc">−{t.discount}%</span>
+                      <span className="ux-tier-chip-price">{formatMoney(t.unitPr)}</span>
+                      <span className="ux-tier-chip-qty">
+                        от {fmtQty(t.minQty)} {p.unit}.
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
+
+              <div className="ux-pdp-desktop-buy">
+                <div className="ux-pdp-desktop-buy-cta">
+                  <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} color={normColor} size="lg" className="btn-block" />
+                </div>
+              </div>
+
+              {/* Блок с выбором: сначала Описание, затем Характеристики */}
+              <section id="pdp-details" className="ux-pdp-details-card" aria-label="Подробная информация">
+                {p.description ? (
+                  <>
+                    <div className="ux-pdp-tabs" role="tablist" aria-label="Описание и характеристики">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={detailTab === 'desc'}
+                        className={`ux-pdp-tab${detailTab === 'desc' ? ' on' : ''}`}
+                        onClick={() => setDetailTab('desc')}
+                      >
+                        Описание
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={detailTab === 'specs'}
+                        className={`ux-pdp-tab${detailTab === 'specs' ? ' on' : ''}`}
+                        onClick={() => setDetailTab('specs')}
+                      >
+                        Характеристики
+                      </button>
+                    </div>
+                    <div className="ux-pdp-tab-panel" role="tabpanel">
+                      {detailTab === 'desc' ? <p className="ux-about-desc">{p.description}</p> : renderSpecsTable()}
+                    </div>
+                  </>
+                ) : (
+                  <div className="ux-pdp-detail-sec">
+                    <h2 className="ux-pdp-h2">Характеристики</h2>
+                    {renderSpecsTable()}
+                  </div>
+                )}
+              </section>
             </div>
           </div>
-        </div>
-
-        {/* Характеристики и Описание (описание структурно под характеристиками) */}
-        <div className="ux-sheet-card ux-pdp-details-card">
-          <section id="pdp-specs" className="ux-pdp-detail-sec">
-            <h2 className="ux-pdp-h2">Характеристики</h2>
-            {renderSpecsTable()}
-          </section>
-
-          {p.description && (
-            <>
-              <div className="ux-inner-sep" />
-              <section id="pdp-desc" className="ux-pdp-detail-sec">
-                <h2 className="ux-pdp-h2">Описание</h2>
-                <p className="ux-about-desc">{p.description}</p>
-              </section>
-            </>
-          )}
         </div>
 
         {related.length > 0 && (

@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import { OpenCatalogButton } from '@/components/CatalogOverlay'
 import { Icon } from '@/components/Icon'
 import { SiteChrome } from '@/components/SiteChrome'
 
@@ -13,9 +13,7 @@ export default function NotFound() {
             </span>
             <h1 className="ux-empty-title">Страница не найдена</h1>
             <p className="ux-empty-sub">Найдите нужный товар через поиск или откройте каталог</p>
-            <Link className="ux-primary-cta ux-empty-cta" href="/catalog">
-              Открыть каталог
-            </Link>
+            <OpenCatalogButton />
           </div>
         </div>
       </div>

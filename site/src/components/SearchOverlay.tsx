@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { IndexItem } from '@/lib/catalog'
 import { loadIndex, searchIndex } from '@/lib/client/catalog-index'
-import { fmtQty, formatMoney, packOf } from '@/lib/pricing'
+import { formatMoney } from '@/lib/pricing'
 import { Icon } from './Icon'
 
 const OPEN_EVENT = 'amina:open-search-overlay'
@@ -57,10 +57,10 @@ export function SearchOverlayHost() {
 
   const submit = (query: string) => {
     const clean = query.trim()
-    if (clean && idx && searchIndex(idx, clean, 1).length === 0) return
+    if (!clean) return
+    if (idx && searchIndex(idx, clean, 1).length === 0) return
     setOpen(false)
-    if (clean) router.push(`/search?q=${encodeURIComponent(clean)}`)
-    else router.push('/catalog')
+    router.push(`/search?q=${encodeURIComponent(clean)}`)
   }
 
   return (
@@ -114,12 +114,7 @@ export function SearchOverlayHost() {
           <>
             <div className="ux-sheet-card ux-so-list">
               {results.map((r) => {
-                const pack = packOf(r.st)
-                const specs = [
-                  r.dm ?? null,
-                  r.vl ?? null,
-                  pack > 1 ? `${fmtQty(pack)} ${r.u}. в ${r.o === 1 ? 'коробке' : 'уп.'}` : null,
-                ].filter(Boolean) as string[]
+                const specs = [r.vl ?? null, r.dm ?? null].filter(Boolean) as string[]
                 return (
                   <Link
                     key={r.s}
@@ -162,14 +157,7 @@ export function SearchOverlayHost() {
             <div className="ux-empty-icon" aria-hidden="true">
               <Icon name="search" size={28} />
             </div>
-            <h2 className="ux-empty-title">Ничего не нашлось по запросу</h2>
-            <Link
-              className="ux-primary-cta ux-empty-cta"
-              href="/catalog"
-              onClick={() => setOpen(false)}
-            >
-              Перейти в каталог
-            </Link>
+            <h2 className="ux-empty-title">Ничего не нашлось</h2>
           </div>
         )}
       </div>

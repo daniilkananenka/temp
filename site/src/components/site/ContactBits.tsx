@@ -57,10 +57,11 @@ function BrandMark({ kind }: { kind: Social['kind'] }) {
 /** Соцсети и мессенджеры — только в подвале и на странице контактов, чтобы не уводить с сайта (решение 16.11) */
 export function Socials() {
   const { socials } = useContacts()
-  if (!socials.length) return null
+  const list = socials.filter((s) => s.kind !== 'viber')
+  if (!list.length) return null
   return (
     <div className="socials">
-      {socials.map((s) => (
+      {list.map((s) => (
         <a key={s.kind + s.url} href={s.url} target="_blank" rel="noopener noreferrer" style={{ ['--brand-solid' as string]: BRAND[s.kind].solid ?? BRAND[s.kind].color }}>
           <BrandMark kind={s.kind} />
           {SOCIAL_LABEL[s.kind]}

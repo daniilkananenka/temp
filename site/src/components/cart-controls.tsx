@@ -9,6 +9,132 @@ import { formatMoney, fmtQty, nextTier, normalizeQty, packOf, packWord, roundMon
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
+export function CartStepper({
+  qty,
+  minOrder,
+  step,
+  onChange,
+  size = 'sm',
+  className = '',
+  ariaLabel = 'Количество в корзине',
+  preventZero = false,
+}: {
+  qty: number
+  minOrder: number
+  step: number
+  onChange: (nextQty: number) => void
+  size?: 'sm' | 'lg'
+  className?: string
+  ariaLabel?: string
+  preventZero?: boolean
+}) {
+  const pack = packOf(step)
+  const inc = pack > 1 ? pack : Math.max(1, minOrder)
+  const minQty = normalizeQty(1, minOrder, step)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+
+  const commit = (rawStr: string) => {
+    setEditing(false)
+    const trimmed = rawStr.trim()
+    if (!trimmed) return
+    const raw = Number(trimmed)
+    if (!Number.isFinite(raw)) return
+    if (raw <= 0) {
+      if (preventZero) {
+        if (qty !== minQty) onChange(minQty)
+        return
+      }
+      onChange(0)
+      return
+    }
+    const next = normalizeQty(raw, minOrder, step)
+    if (next !== qty) onChange(next)
+    if (next !== raw) {
+      toast({ text: `Округлено до кратности упаковки: ${fmtQty(next)}`, key: 'qty-round', duration: 2200 })
+    }
+  }
+
+  const baseFromState = () => {
+    if (!editing) return qty
+    const raw = Number(draft.trim())
+    return draft.trim() && Number.isFinite(raw) && raw > 0 ? normalizeQty(raw, minOrder, step) : qty
+  }
+
+  const atMin = preventZero && qty <= minQty
+
+  const dec = () => {
+    if (atMin) return
+    const base = baseFromState()
+    setEditing(false)
+    const next = base - inc
+    if (preventZero) {
+      const clamped = Math.max(minQty, next)
+      if (clamped !== qty) onChange(clamped)
+      return
+    }
+    if (next < minOrder || next <= 0) onChange(0)
+    else onChange(next)
+  }
+
+  const add = () => {
+    const base = baseFromState()
+    setEditing(false)
+    onChange(base + inc)
+  }
+
+  return (
+    <div className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`} role="group" aria-label={ariaLabel}>
+      <button
+        type="button"
+        className="ux-step-btn"
+        disabled={atMin}
+        onMouseDown={(e) => { if (editing) e.preventDefault() }}
+        onClick={dec}
+        aria-label="Уменьшить"
+      >
+        <Icon name="minus" size={15} />
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        className="ux-step-input"
+        aria-label="Количество"
+        value={editing ? draft : fmtQty(qty)}
+        onFocus={(e) => {
+          setEditing(true)
+          setDraft(String(qty))
+          const el = e.currentTarget
+          requestAnimationFrame(() => el.select())
+        }}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ''))}
+        onBlur={() => { if (editing) commit(draft) }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.currentTarget.blur()
+          } else if (e.key === 'Escape') {
+            setEditing(false)
+            setDraft('')
+            e.currentTarget.blur()
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="ux-step-btn"
+        onMouseDown={(e) => { if (editing) e.preventDefault() }}
+        onClick={add}
+        aria-label="Увеличить"
+      >
+        <Icon name="plus" size={15} />
+      </button>
+    </div>
+  )
+}
+
 /**
  * Кнопка «В корзину» с мгновенной заменой на счётчик кратно коробке (шагу товара).
  */
@@ -31,27 +157,17 @@ export function CartActionButton({
   const normColor = color && color !== BASE_COLOR ? color : undefined
   const line = cart.find((x) => x.s === s && (x.c ?? undefined) === normColor)
   const qty = line?.q ?? 0
-  const pack = packOf(step)
-  const inc = pack > 1 ? pack : Math.max(1, minOrder)
 
   if (qty > 0) {
-    const dec = () => {
-      const next = qty - inc
-      if (next < minOrder || next <= 0) setQty(s, 0, normColor)
-      else setQty(s, next, normColor)
-    }
-    const add = () => setQty(s, qty + inc, normColor)
-
     return (
-      <div className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`} role="group" aria-label="Количество в корзине">
-        <button type="button" className="ux-step-btn" onClick={dec} aria-label="Уменьшить">
-          <Icon name="minus" size={15} />
-        </button>
-        <span className="ux-step-val">{fmtQty(qty)}</span>
-        <button type="button" className="ux-step-btn" onClick={add} aria-label="Увеличить">
-          <Icon name="plus" size={15} />
-        </button>
-      </div>
+      <CartStepper
+        qty={qty}
+        minOrder={minOrder}
+        step={step}
+        size={size}
+        className={className}
+        onChange={(next) => setQty(s, next, normColor)}
+      />
     )
   }
 

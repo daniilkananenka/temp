@@ -4,8 +4,11 @@
  * В рабочей версии этот модуль читает товары, цены и остатки из ERP.
  */
 import raw from '@/data/catalog.json'
+import rawImgScale from '@/data/img-scale.json'
 import { unitWeightKg } from './pricing'
 import type { CardItem } from './card'
+
+const IMG_SCALES = rawImgScale as unknown as Record<string, [number, number, number]>
 
 export type Tech = {
   volume?: number
@@ -94,10 +97,11 @@ export type IndexItem = {
   /** Цена до скидки и скидка, % */
   op?: number
   sp?: number
-  /** Постер-бейдж, компактные размеры, объём/фасовка */
+  /** Постер-бейдж, компактные размеры, объём/фасовка, [масштаб, dx%, dy%] */
   bd?: string
   dm?: string
   vl?: string
+  is?: [number, number, number]
 }
 
 type Raw = {
@@ -187,6 +191,7 @@ export const defaultSort = (a: Product, b: Product) =>
 
 /** Характеристики для карточки: две самые полезные. */
 const CHIP: [string, (v: string) => string][] = [
+  ['Объём, л', (v) => `${v} л`],
   ['Объем, л', (v) => `${v} л`],
   ['Диаметр, см', (v) => `⌀ ${v} см`],
   ['Высота, см', (v) => `h ${v} см`],
@@ -240,11 +245,13 @@ export function productPosterMeta(p: Product): { badge?: string; dims?: string; 
     dims = `${fmtNum(t.length)} см`
   } else if (dSpec) {
     dims = `⌀${dSpec} см`
+  } else if (wid && hSpec) {
+    dims = `${wid}×${hSpec} см`
   }
 
   let volLabel: string | undefined
   if (t.volume) volLabel = `${fmtNum(t.volume)} л`
-  else if (t.packL) volLabel = `${fmtNum(t.packL)} л`
+  else if (t.packL) volLabel = t.packL < 1 && p.name.includes('мл') ? `${Math.round(t.packL * 1000)} мл` : `${fmtNum(t.packL)} л`
   else if (t.packKg) volLabel = `${fmtNum(t.packKg)} кг`
   else if (t.cellVolume) volLabel = `${fmtNum(t.cellVolume)} л`
 
@@ -255,12 +262,14 @@ const sorted = [...products].sort(defaultSort)
 const rank = new Map(sorted.map((p, i) => [p.slug, i]))
 export const toCard = (p: Product): CardItem => {
   const poster = productPosterMeta(p)
+  const imgScale = p.img ? IMG_SCALES[p.img] : undefined
   return {
     slug: p.slug,
     name: p.name,
     sku: p.sku,
     cat: p.kind,
     img: p.img,
+    ...(imgScale ? { imgScale } : {}),
     price: p.price,
     ...(p.oldPrice ? { old: p.oldPrice, sale: p.sale } : {}),
     unit: p.unit,
@@ -282,12 +291,14 @@ export const toCard = (p: Product): CardItem => {
 }
 export const toIndex = (p: Product): IndexItem => {
   const poster = productPosterMeta(p)
+  const imgScale = p.img ? IMG_SCALES[p.img] : undefined
   return {
     s: p.slug,
     n: p.name,
     k: p.sku,
     c: p.kind,
     i: p.img,
+    ...(imgScale ? { is: imgScale } : {}),
     p: p.price,
     u: p.unit,
     m: p.minOrder,

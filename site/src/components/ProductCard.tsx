@@ -9,15 +9,57 @@ export const packLabel = (p: Pick<CardItem, 'step' | 'own' | 'unit'>) =>
 
 export const shortPackWord = (own: boolean) => packWord(own)
 
+const GROUP_TITLE: Record<string, string> = {
+  'bambukovye-opory': 'Опора',
+  'instrument-i-hoztovary': 'Инвентарь',
+  meshkovina: 'Мешковина',
+  oborudovanie: 'Оборудование',
+  'pochvouluchshiteli-mulcha': 'Мульча',
+  'setka-dlya-komov': 'Сетка',
+  'setka-zatenyayushaya': 'Затенение',
+  'tovary-dlya-podvyazki': 'Подвязка',
+  'sredstva-individualnoj-zashity': 'Защита',
+  'sumki-dlya-rastenij': 'Сумка',
+  spanbond: 'Спанбонд',
+}
+
+function posterTitle(p: CardItem): string {
+  const n = p.name.toLowerCase()
+  switch (p.cat) {
+    case 'gorshki-litye':
+      return n.includes('контейнер') ? 'Контейнер' : 'Горшок'
+    case 'gorshki-myagkie':
+      return 'Горшок'
+    case 'kashpo':
+      return n.includes('вазон') ? 'Вазон' : n.includes('ящик') ? 'Ящик' : 'Кашпо'
+    case 'kassety':
+      if (n.includes('минипарник') || n.includes('лоток') || n.includes('крышка')) return 'Минипарник'
+      if (n.includes('поддон')) return 'Поддон'
+      if (n.includes('рамка')) return 'Рамка'
+      return 'Кассета'
+    case 'agrotkan':
+      return p.group === 'spanbond' ? 'Спанбонд' : 'Агроткань'
+    case 'grunt':
+      return n.includes('торф') ? 'Торф' : n.includes('субстрат') ? 'Субстрат' : 'Грунт'
+    case 'udobreniya':
+      return 'Удобрение'
+    case 'krepezh':
+      return 'Крепёж'
+    default:
+      return GROUP_TITLE[p.group] ?? 'Товар'
+  }
+}
+
+const rememberCatalogOrigin = () => {
+  try {
+    sessionStorage.setItem('amina:pdp-from', `${window.location.pathname}${window.location.search}`)
+  } catch {}
+}
+
 /**
- * Карточка товара в современной маркетплейс-стилистике (WB / Ozon):
- * - Мягкий студийный градиент без тяжёлых рамок, фото органично вливается в фон.
- * - Аккуратная визуальная инфографика поверх карточки: плашка формата («Литой» / «Формованный»),
- *   акцентная плашка объёма («0,55 л»), компактный стикер размеров («9×9×10 см») и упаковки («100 шт/кор»).
- * - Снизу чистая типографика: цена, название и мягкая кнопка «В корзину» -> мгновенный счётчик.
+ * Карточка товара: крупное фото + чёткие крупные цифры характеристик без лишних подписей и иконок.
  */
 export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean }) {
-  const pack = packOf(p.step)
   const formatTone = p.badge === 'ЛИТОЙ' ? 'solid' : p.badge === 'ФОРМОВАННЫЙ' ? 'soft' : 'neutral'
   const formatText =
     p.badge === 'ЛИТОЙ'
@@ -28,38 +70,49 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
           ? p.badge.charAt(0) + p.badge.slice(1).toLowerCase()
           : null
 
+  const specs: string[] = []
+  if (p.volLabel) specs.push(p.volLabel)
+  if (p.dims) specs.push(p.dims)
+
   return (
     <article className="ux-pcard">
-      <Link className="ux-pcard-media" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false}>
-        {/* Верхний ряд инфографики: формат слева, объём справа */}
-        {(formatText || p.volLabel) && (
-          <div className="ux-media-top">
-            {formatText ? <span className={`ux-tag-format ${formatTone}`}>{formatText}</span> : <span />}
-            {p.volLabel && <span className="ux-tag-vol">{p.volLabel}</span>}
-          </div>
-        )}
-
-        {/* Фото товара с плавным встраиванием в студийный фон */}
-        <div className="ux-media-photo">
-          <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
+      <Link className="ux-pcard-media" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false} onClick={rememberCatalogOrigin}>
+        <div className="ux-poster-head">
+          <span className="ux-poster-kind">{posterTitle(p)}</span>
+          {formatText && <span className={`ux-tag-format ${formatTone}`}>{formatText}</span>}
         </div>
 
-        {/* Нижний ряд инфографики: габариты и фасовка в коробке */}
-        {(p.dims || pack > 1) && (
-          <div className="ux-media-bottom">
-            {p.dims && <span className="ux-tag-spec">{p.dims}</span>}
-            {pack > 1 && (
-              <span className="ux-tag-pack">
-                {fmtQty(pack)} {p.unit}/{p.own ? 'кор' : 'уп'}
-              </span>
-            )}
+        <div className={`ux-poster-body${specs.length === 0 ? ' no-specs' : ''}`}>
+          <div
+            className="ux-media-photo"
+            style={
+              p.imgScale
+                ? ({
+                    '--img-scale': p.imgScale[0],
+                    '--img-x': `${p.imgScale[1]}%`,
+                    '--img-y': `${p.imgScale[2]}%`,
+                  } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
           </div>
-        )}
+
+          {specs.length > 0 && (
+            <div className="ux-poster-specs">
+              {specs.map((val, i) => (
+                <span key={val} className={`ux-spec-pill${i === 0 ? ' lead' : ''}`}>
+                  {val}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </Link>
 
       <div className="ux-pcard-body">
         <CardPrice price={p.price} old={p.old} sale={p.sale} />
-        <Link href={`/product/${p.slug}`} className="ux-pcard-name" prefetch={false}>
+        <Link href={`/product/${p.slug}`} className="ux-pcard-name" prefetch={false} onClick={rememberCatalogOrigin}>
           {p.name}
         </Link>
         <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} className="btn-block" />
@@ -68,7 +121,7 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
   )
 }
 
-export function ProductGrid({ items, cols = 4, eagerFirst = 0 }: { items: CardItem[]; cols?: 3 | 4; eagerFirst?: number }) {
+export function ProductGrid({ items, cols = 5, eagerFirst = 0 }: { items: CardItem[]; cols?: 3 | 4 | 5; eagerFirst?: number }) {
   return (
     <div className={`grid cols-${cols} pgrid ux-pgrid`}>
       {items.map((p, i) => (

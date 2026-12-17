@@ -1,14 +1,13 @@
 import Link from 'next/link'
-import { childrenOf, productsIn, topCategories } from '@/lib/catalog'
+import { childrenOf, topCategories } from '@/lib/catalog'
 import { CatalogMenu, type MenuSection } from './CatalogMenu'
-import { AccountLink, CartLink, OrdersLink, SearchBox } from './header-client'
+import { AccountLink, CalculatorLink, CartLink, SearchBox } from './header-client'
 import { LogoMark } from './Icon'
 
 const sections: MenuSection[] = topCategories.map((t) => ({
   slug: t.slug,
   title: t.title,
-  count: productsIn(t.slug).length,
-  children: childrenOf(t.slug).map((c) => ({ slug: c.slug, title: c.short, count: productsIn(c.slug).length })),
+  children: childrenOf(t.slug).map((c) => ({ slug: c.slug, title: c.short })),
 }))
 
 export function Header() {
@@ -23,9 +22,9 @@ export function Header() {
         <div className="search-slot">
           <SearchBox />
         </div>
-        <nav className="header-actions" aria-label="Корзина, заказы и профиль">
+        <nav className="header-actions" aria-label="Корзина, калькулятор и профиль">
           <CartLink />
-          <OrdersLink />
+          <CalculatorLink />
           <AccountLink />
         </nav>
       </div>

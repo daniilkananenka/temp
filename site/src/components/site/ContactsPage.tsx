@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { telHref } from '@/lib/cms-content'
 import { useContacts } from '@/lib/client/cms'
 import { Icon } from '../Icon'
@@ -10,24 +9,14 @@ import { Icon } from '../Icon'
  * отделы в отдельных белых WB-секциях с телефонами и почтой, без лишних текстов и форм.
  */
 export function ContactsPage() {
-  const router = useRouter()
   const c = useContacts()
   const groups = c.groups.filter((g) => g.phones.length > 0 || g.emails.length > 0)
-
-  const goBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
-    else router.push('/')
-  }
 
   return (
     <div className="ux-app-page ux-contacts-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
-          <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBack}>
-            <Icon name="back" size={18} />
-          </button>
-          <h1 className="ux-appbar-title">Контакты</h1>
-          <span className="ux-appbar-spacer" aria-hidden="true" />
+          <h1 className="ux-appbar-title left">Контакты</h1>
         </div>
       </header>
 

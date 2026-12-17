@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { CardItem } from '@/lib/card'
+import { openCatalogOverlay } from './CatalogOverlay'
 import { Icon } from './Icon'
+import { InfiniteSentinel } from './InfiniteSentinel'
 import { ProductCard } from './ProductCard'
 import { ProductRows } from './ProductRows'
 import { openSearchOverlay } from './SearchOverlay'
@@ -13,7 +15,7 @@ const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
 type Sort = 'popular' | 'price' | '-price' | 'volume' | 'name'
 type View = 'cards' | 'list'
-type QuickSheet = 'shape' | 'volume' | 'material' | null
+type QuickSheet = 'sub' | 'shape' | 'volume' | 'material' | null
 const VIEW_KEY = 'amina-catalog-view'
 const readView = (): View => {
   try {
@@ -29,7 +31,7 @@ const splitParam = (raw: string | null) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-export type SubcatLink = { slug: string; title: string; count: number }
+export type SubcatLink = { slug: string; title: string; count?: number }
 
 /**
  * Экран подкатегорий:
@@ -94,7 +96,6 @@ export function CatalogCategoryBranch({
                 <Link className="ux-subcat-row" href={`/catalog/${c.slug}`} prefetch={false}>
                   <span className="ux-subcat-name">{c.title}</span>
                   <span className="ux-subcat-right">
-                    <span className="ux-count-pill">{c.count}</span>
                     <Icon name="chev" size={16} className="ux-cat-row-chev" />
                   </span>
                 </Link>
@@ -104,7 +105,6 @@ export function CatalogCategoryBranch({
               <Link className="ux-subcat-row ux-subcat-all" href={`/catalog/${slug}?all=1`} prefetch={false}>
                 <span className="ux-subcat-name">Все товары раздела</span>
                 <span className="ux-subcat-right">
-                  <span className="ux-count-pill accent">{totalCount}</span>
                   <Icon name="chev" size={16} className="ux-cat-row-chev" />
                 </span>
               </Link>
@@ -163,12 +163,18 @@ export function CatalogView({
   parentCount?: number
   activeSubSlug?: string | null
 }) {
+  const [subSlug, setSubSlug] = useState<string>(activeSubSlug ?? '')
   const [q, setQ] = useState('')
   const [shapesPicked, setShapesPicked] = useState<string[]>([])
   const [materialsPicked, setMaterialsPicked] = useState<string[]>([])
   const [vmin, setVmin] = useState('')
   const [vmax, setVmax] = useState('')
-  const hasVolume = attributes && items.some((i) => i.volume)
+  const hasSubs = Boolean(subs && subs.length > 0)
+  const scopedItems = useMemo(
+    () => (subSlug ? items.filter((i) => i.group === subSlug) : items),
+    [items, subSlug],
+  )
+  const hasVolume = attributes && scopedItems.some((i) => i.volume)
   const defaultSortKey: Sort = hasVolume ? 'volume' : 'popular'
   const [sort, setSort] = useState<Sort>(defaultSortKey)
   const [limit, setLimit] = useState(PAGE)
@@ -178,6 +184,26 @@ export function CatalogView({
   const [view, setViewState] = useState<View>('cards')
   const sortRef = useRef<HTMLDivElement>(null)
   const quickRef = useRef<HTMLDivElement>(null)
+
+  const applyUrlParams = (p: URLSearchParams) => {
+    const rawSub = p.get('sub')
+    setSubSlug(rawSub === 'all' ? '' : rawSub ? rawSub : (activeSubSlug ?? ''))
+    setQ(p.get('q') ?? '')
+    setShapesPicked(splitParam(p.get('shape')))
+    setMaterialsPicked(splitParam(p.get('material')))
+    setVmin(p.get('vmin') ?? '')
+    setVmax(p.get('vmax') ?? '')
+    setSort((p.get('sort') as Sort) || defaultSortKey)
+    setLimit(PAGE)
+  }
+
+  useEffect(() => {
+    applyUrlParams(new URLSearchParams(window.location.search))
+    const onPop = () => applyUrlParams(new URLSearchParams(window.location.search))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubSlug])
 
   useEffect(() => setViewState(readView()), [])
   const toggleView = () => {
@@ -242,19 +268,75 @@ export function CatalogView({
     }
   }, [filtersOpen, quickSheet, sortOpen])
 
-  const onQuery = (p: URLSearchParams) => {
-    setQ(p.get('q') ?? '')
-    setShapesPicked(splitParam(p.get('shape')))
-    setMaterialsPicked(splitParam(p.get('material')))
-    setSort((p.get('sort') as Sort) || defaultSortKey)
-    setLimit(PAGE)
+  const onQuery = () => {
+    applyUrlParams(new URLSearchParams(window.location.search))
   }
 
-  const setParam = (k: string, v: string) => {
-    const p = new URLSearchParams(location.search)
-    if (v) p.set(k, v)
-    else p.delete(k)
-    history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}`)
+  const setParams = (updates: Record<string, string>) => {
+    const p = new URLSearchParams(window.location.search)
+    for (const [k, v] of Object.entries(updates)) {
+      if (v) p.set(k, v)
+      else p.delete(k)
+    }
+    window.history.replaceState(window.history.state, '', `${location.pathname}${p.size ? `?${p}` : ''}`)
+  }
+
+  const setParam = (k: string, v: string) => setParams({ [k]: v })
+
+  const pickSub = (slug: string) => {
+    const nextScoped = slug ? items.filter((i) => i.group === slug) : items
+    const nextShapes = new Set(nextScoped.map((i) => i.shape).filter(Boolean) as string[])
+    const nextMaterials = new Set(nextScoped.map((i) => i.material).filter(Boolean) as string[])
+    setSubSlug(slug)
+    setQuickSheet(null)
+    setLimit(PAGE)
+
+    const nextSh = shapesPicked.filter((x) => nextShapes.has(x))
+    const nextMat = materialsPicked.filter((x) => nextMaterials.has(x))
+    if (nextSh.length !== shapesPicked.length) setShapesPicked(nextSh)
+    if (nextMat.length !== materialsPicked.length) setMaterialsPicked(nextMat)
+
+    const subParam = activeSubSlug
+      ? slug === activeSubSlug
+        ? ''
+        : slug === ''
+          ? 'all'
+          : slug
+      : slug
+    setParams({
+      sub: subParam,
+      ...(nextSh.length !== shapesPicked.length ? { shape: nextSh.join(',') } : {}),
+      ...(nextMat.length !== materialsPicked.length ? { material: nextMat.join(',') } : {}),
+    })
+  }
+
+  const updateVmin = (val: string) => {
+    setVmin(val)
+    setParam('vmin', val.trim())
+  }
+
+  const updateVmax = (val: string) => {
+    setVmax(val)
+    setParam('vmax', val.trim())
+  }
+
+  const clearChip = (key: Exclude<QuickSheet, null>) => {
+    if (key === 'sub') {
+      pickSub('')
+      return
+    }
+    if (key === 'shape') {
+      setShapesPicked([])
+      setParam('shape', '')
+    } else if (key === 'volume') {
+      setVmin('')
+      setVmax('')
+      setParams({ vmin: '', vmax: '' })
+    } else if (key === 'material') {
+      setMaterialsPicked([])
+      setParam('material', '')
+    }
+    if (quickSheet === key) setQuickSheet(null)
   }
 
   const toggleShape = (s: string) => {
@@ -273,9 +355,9 @@ export function CatalogView({
     })
   }
 
-  const shapes = useMemo(() => Array.from(new Set(items.map((i) => i.shape).filter(Boolean))) as string[], [items])
-  const materials = useMemo(() => Array.from(new Set(items.map((i) => i.material).filter(Boolean))).sort() as string[], [items])
-  const hasFilters = attributes && (shapes.length > 1 || materials.length > 1 || hasVolume)
+  const shapes = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.shape).filter(Boolean))) as string[], [scopedItems])
+  const materials = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.material).filter(Boolean))).sort() as string[], [scopedItems])
+  const hasFilters = attributes && (hasSubs || shapes.length > 1 || materials.length > 1 || hasVolume)
 
   const sortOptions = useMemo(
     () => [
@@ -296,7 +378,7 @@ export function CatalogView({
     const num = (s: string) => (s && Number.isFinite(Number(s.replace(',', '.'))) ? Number(s.replace(',', '.')) : null)
     const lo = num(vmin)
     const hi = num(vmax)
-    const out = items.filter((i) => {
+    const out = scopedItems.filter((i) => {
       if (words.length) {
         const sku = (i.sku ?? '').toLowerCase().replace(/[\s-]/g, '')
         if (!(compact && sku.includes(compact)) && !words.every((w) => norm(i.name).includes(w))) return false
@@ -317,7 +399,7 @@ export function CatalogView({
       name: (a, b) => a.name.localeCompare(b.name, 'ru'),
     }
     return out.sort(cmp[effectiveSort])
-  }, [items, q, shapesPicked, materialsPicked, vmin, vmax, effectiveSort, attributes])
+  }, [scopedItems, q, shapesPicked, materialsPicked, vmin, vmax, effectiveSort, attributes])
 
   const hasVolActive = Boolean(vmin || vmax)
   const active = [shapesPicked.length > 0, materialsPicked.length > 0, hasVolActive].filter(Boolean).length
@@ -327,18 +409,26 @@ export function CatalogView({
     setMaterialsPicked([])
     setVmin('')
     setVmax('')
-    setParam('shape', '')
-    setParam('material', '')
+    setParams({ shape: '', material: '', vmin: '', vmax: '' })
   }
 
-  // Текст на чипе не меняем — выбранный фильтр выносим первым и мягко подсвечиваем акцентным тинтом
+  const subTitle = useMemo(() => {
+    if (!subSlug) return 'Все товары'
+    return subs?.find((s) => s.slug === subSlug)?.title ?? 'Все товары'
+  }, [subSlug, subs])
+
+  // Сначала одиночный фильтр вида (если есть), затем быстрые чипы характеристик
   const quickChips = useMemo(() => {
     const chips: { key: Exclude<QuickSheet, null>; label: string; isActive: boolean }[] = []
     if (shapes.length > 1) chips.push({ key: 'shape', label: 'Форма', isActive: shapesPicked.length > 0 })
     if (hasVolume) chips.push({ key: 'volume', label: 'Объём', isActive: hasVolActive })
     if (materials.length > 1) chips.push({ key: 'material', label: 'Материал', isActive: materialsPicked.length > 0 })
-    return chips.sort((a, b) => Number(b.isActive) - Number(a.isActive))
-  }, [shapes.length, shapesPicked.length, hasVolume, hasVolActive, materials.length, materialsPicked.length])
+    const sorted = chips.sort((a, b) => Number(b.isActive) - Number(a.isActive))
+    if (hasSubs) {
+      return [{ key: 'sub' as const, label: subTitle, isActive: Boolean(subSlug) }, ...sorted]
+    }
+    return sorted
+  }, [hasSubs, subTitle, subSlug, shapes.length, shapesPicked.length, hasVolume, hasVolActive, materials.length, materialsPicked.length])
 
   const pickSort = (v: Sort) => {
     setSort(v)
@@ -356,16 +446,8 @@ export function CatalogView({
         {!hideTitle && (
           <div className="ux-appbar plain">
             <div className="wrap ux-appbar-in">
-              {backHref ? (
-                <Link className="ux-circle-btn ux-cat-back-btn" href={backHref} aria-label="Назад" prefetch={false}>
-                  <Icon name="back" size={19} />
-                </Link>
-              ) : (
-                <span className="ux-tool-spacer ux-cat-back-btn" />
-              )}
               <div className="ux-cat-title-wrap">
-                <h1 className="ux-appbar-title">{q ? q : title}</h1>
-                <span className="ux-cat-desktop-count">{list.length}</span>
+                <h1 className="ux-appbar-title left">{q ? q : title}</h1>
               </div>
               <button
                 type="button"
@@ -376,31 +458,6 @@ export function CatalogView({
                 <Icon name="search" size={18} />
               </button>
             </div>
-          </div>
-        )}
-
-        {/* Полоса подкатегорий на ПК — мгновенное переключение без отдельного экрана */}
-        {subs && subs.length > 0 && parentSlug && (
-          <div className="wrap ux-desktop-subcats" role="navigation" aria-label="Подразделы">
-            <Link
-              href={`/catalog/${parentSlug}`}
-              className={`ux-subcat-chip${!activeSubSlug ? ' active' : ''}`}
-              prefetch={false}
-            >
-              <span>Все товары</span>
-              {parentCount != null && <span className="ux-subcat-chip-n">{parentCount}</span>}
-            </Link>
-            {subs.map((c) => (
-              <Link
-                key={c.slug}
-                href={`/catalog/${c.slug}`}
-                className={`ux-subcat-chip${activeSubSlug === c.slug ? ' active' : ''}`}
-                prefetch={false}
-              >
-                <span>{c.title}</span>
-                <span className="ux-subcat-chip-n">{c.count}</span>
-              </Link>
-            ))}
           </div>
         )}
 
@@ -475,34 +532,63 @@ export function CatalogView({
           {/* Быстрые чипы фильтров: на телефоне открывают нижнюю шторку, на ПК — поповер прямо под чипом */}
           {hasFilters && quickChips.length > 0 && (
             <div className="ux-quick-chips" ref={quickRef}>
-              {active > 0 && (
-                <button
-                  type="button"
-                  className="ux-qchip-clear"
-                  aria-label="Сбросить все фильтры"
-                  onClick={reset}
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              )}
               {quickChips.map((chip) => {
                 const isOpen = quickSheet === chip.key
                 return (
                   <div key={chip.key} className="ux-qchip-anchor">
-                    <button
-                      type="button"
-                      className={`ux-qchip${chip.isActive ? ' active' : ''}${isOpen ? ' open' : ''}`}
-                      aria-expanded={isOpen}
-                      onClick={() => {
-                        setSortOpen(false)
-                        setQuickSheet(isOpen ? null : chip.key)
-                      }}
-                    >
-                      <span>{chip.label}</span>
-                      <Icon name="chevDown" size={13} />
-                    </button>
+                    <div className={`ux-qchip${chip.isActive ? ' active' : ''}${isOpen ? ' open' : ''}`}>
+                      <button
+                        type="button"
+                        className="ux-qchip-main"
+                        aria-expanded={isOpen}
+                        onClick={() => {
+                          setSortOpen(false)
+                          setQuickSheet(isOpen ? null : chip.key)
+                        }}
+                      >
+                        <span>{chip.label}</span>
+                        {!chip.isActive && <Icon name="chevDown" size={13} />}
+                      </button>
+                      {chip.isActive && (
+                        <button
+                          type="button"
+                          className="ux-qchip-x"
+                          aria-label={`Сбросить фильтр ${chip.label}`}
+                          onClick={() => clearChip(chip.key)}
+                        >
+                          <Icon name="close" size={13} />
+                        </button>
+                      )}
+                    </div>
 
                     {isOpen && (
+                      chip.key === 'sub' && subs ? (
+                        <div className="ux-desktop-popover ux-sub-pop" role="listbox" aria-label={title}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={!subSlug}
+                            className={`ux-pop-item${!subSlug ? ' on' : ''}`}
+                            onClick={() => pickSub('')}
+                          >
+                            <span>Все товары</span>
+                            {!subSlug && <Icon name="check" size={16} className="ux-pop-check" />}
+                          </button>
+                          {subs.map((s) => (
+                            <button
+                              key={s.slug}
+                              type="button"
+                              role="option"
+                              aria-selected={subSlug === s.slug}
+                              className={`ux-pop-item${subSlug === s.slug ? ' on' : ''}`}
+                              onClick={() => pickSub(s.slug)}
+                            >
+                              <span>{s.title}</span>
+                              {subSlug === s.slug && <Icon name="check" size={16} className="ux-pop-check" />}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
                       <div className="ux-desktop-popover ux-qchip-pop" role="dialog" aria-label={chip.label}>
                         <div className="ux-qpop-head">
                           <span>{chip.key === 'volume' ? 'Объём, литров' : chip.label}</span>
@@ -519,6 +605,7 @@ export function CatalogView({
                                 } else if (chip.key === 'volume') {
                                   setVmin('')
                                   setVmax('')
+                                  setParams({ vmin: '', vmax: '' })
                                 } else if (chip.key === 'material') {
                                   setMaterialsPicked([])
                                   setParam('material', '')
@@ -558,7 +645,7 @@ export function CatalogView({
                                 inputMode="decimal"
                                 placeholder="0"
                                 value={vmin}
-                                onChange={(e) => setVmin(e.target.value)}
+                                onChange={(e) => updateVmin(e.target.value)}
                               />
                             </label>
                             <label className="ux-range-field">
@@ -568,7 +655,7 @@ export function CatalogView({
                                 inputMode="decimal"
                                 placeholder="80"
                                 value={vmax}
-                                onChange={(e) => setVmax(e.target.value)}
+                                onChange={(e) => updateVmax(e.target.value)}
                               />
                             </label>
                           </div>
@@ -593,10 +680,13 @@ export function CatalogView({
                           </div>
                         )}
 
-                        <button type="button" className="ux-primary-cta ux-qpop-done" onClick={() => setQuickSheet(null)}>
-                          Показать ({list.length})
-                        </button>
+                        {chip.key === 'volume' && (
+                          <button type="button" className="ux-primary-cta ux-qpop-done" onClick={() => setQuickSheet(null)}>
+                            Показать
+                          </button>
+                        )}
                       </div>
+                      )
                     )}
                   </div>
                 )
@@ -642,11 +732,11 @@ export function CatalogView({
               className="ux-bottom-sheet"
               role="dialog"
               aria-modal="true"
-              aria-label={quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём' : 'Материал'}
+              aria-label={quickSheet === 'sub' ? title : quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём' : 'Материал'}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="ux-sheet-head">
-                <h2>{quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём, литров' : 'Материал'}</h2>
+                <h2>{quickSheet === 'sub' ? title : quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём, литров' : 'Материал'}</h2>
                 <div className="ux-drawer-head-right">
                   {((quickSheet === 'shape' && shapesPicked.length > 0) ||
                     (quickSheet === 'volume' && hasVolActive) ||
@@ -661,6 +751,7 @@ export function CatalogView({
                         } else if (quickSheet === 'volume') {
                           setVmin('')
                           setVmax('')
+                          setParams({ vmin: '', vmax: '' })
                         } else if (quickSheet === 'material') {
                           setMaterialsPicked([])
                           setParam('material', '')
@@ -680,6 +771,30 @@ export function CatalogView({
                   </button>
                 </div>
               </div>
+
+              {quickSheet === 'sub' && subs && (
+                <div className="ux-sheet-actions">
+                  <button
+                    type="button"
+                    className={`ux-sheet-action ux-sort-sheet-item${!subSlug ? ' on' : ''}`}
+                    onClick={() => pickSub('')}
+                  >
+                    <span>Все товары</span>
+                    {!subSlug && <Icon name="check" size={18} className="ux-pop-check" />}
+                  </button>
+                  {subs.map((s) => (
+                    <button
+                      key={s.slug}
+                      type="button"
+                      className={`ux-sheet-action ux-sort-sheet-item${subSlug === s.slug ? ' on' : ''}`}
+                      onClick={() => pickSub(s.slug)}
+                    >
+                      <span>{s.title}</span>
+                      {subSlug === s.slug && <Icon name="check" size={18} className="ux-pop-check" />}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {quickSheet === 'shape' && (
                 <div className="ux-filter-pills">
@@ -709,7 +824,7 @@ export function CatalogView({
                       inputMode="decimal"
                       placeholder="0"
                       value={vmin}
-                      onChange={(e) => setVmin(e.target.value)}
+                      onChange={(e) => updateVmin(e.target.value)}
                     />
                   </label>
                   <label className="ux-range-field">
@@ -719,7 +834,7 @@ export function CatalogView({
                       inputMode="decimal"
                       placeholder="80"
                       value={vmax}
-                      onChange={(e) => setVmax(e.target.value)}
+                      onChange={(e) => updateVmax(e.target.value)}
                     />
                   </label>
                 </div>
@@ -744,9 +859,11 @@ export function CatalogView({
                 </div>
               )}
 
-              <button type="button" className="ux-primary-cta" style={{ marginTop: 18 }} onClick={() => setQuickSheet(null)}>
-                Показать товары ({list.length})
-              </button>
+              {quickSheet !== 'sub' && (
+                <button type="button" className="ux-primary-cta" style={{ marginTop: 18 }} onClick={() => setQuickSheet(null)}>
+                  Показать
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -781,6 +898,36 @@ export function CatalogView({
               </div>
 
               <div className="ux-drawer-body">
+                {hasSubs && subs && (
+                  <section className="ux-filter-section">
+                    <h3>{title}</h3>
+                    <div className="ux-filter-pills">
+                      <button
+                        type="button"
+                        className={`ux-fpill${!subSlug ? ' on' : ''}`}
+                        aria-pressed={!subSlug}
+                        onClick={() => pickSub('')}
+                      >
+                        Все товары
+                      </button>
+                      {subs.map((s) => {
+                        const on = subSlug === s.slug
+                        return (
+                          <button
+                            key={s.slug}
+                            type="button"
+                            className={`ux-fpill${on ? ' on' : ''}`}
+                            aria-pressed={on}
+                            onClick={() => pickSub(s.slug)}
+                          >
+                            {s.title}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
+
                 {shapes.length > 1 && (
                   <section className="ux-filter-section">
                     <h3>Форма</h3>
@@ -814,7 +961,7 @@ export function CatalogView({
                           inputMode="decimal"
                           placeholder="0"
                           value={vmin}
-                          onChange={(e) => setVmin(e.target.value)}
+                          onChange={(e) => updateVmin(e.target.value)}
                         />
                       </label>
                       <label className="ux-range-field">
@@ -824,7 +971,7 @@ export function CatalogView({
                           inputMode="decimal"
                           placeholder="80"
                           value={vmax}
-                          onChange={(e) => setVmax(e.target.value)}
+                          onChange={(e) => updateVmax(e.target.value)}
                         />
                       </label>
                     </div>
@@ -856,7 +1003,7 @@ export function CatalogView({
 
               <div className="ux-drawer-foot">
                 <button type="button" className="ux-primary-cta" onClick={() => setFiltersOpen(false)}>
-                  Показать товары ({list.length})
+                  Показать
                 </button>
               </div>
             </div>
@@ -875,13 +1022,11 @@ export function CatalogView({
               </div>
             )}
 
-            {list.length > limit && (
-              <div className="more">
-                <button type="button" className="ux-secondary-cta auto" onClick={() => setLimit((l) => l + PAGE)}>
-                  Показать ещё {Math.min(PAGE, list.length - limit)}
-                </button>
-              </div>
-            )}
+            <InfiniteSentinel
+              hasMore={list.length > limit}
+              count={Math.min(limit, list.length)}
+              onMore={() => setLimit((l) => l + PAGE)}
+            />
           </div>
         ) : (
           <div className="ux-sheet-card ux-empty-block centered">
@@ -895,9 +1040,9 @@ export function CatalogView({
                   Сбросить фильтры
                 </button>
               ) : (
-                <Link className="ux-primary-cta" href="/catalog">
-                  Перейти в каталог
-                </Link>
+                <button type="button" className="ux-primary-cta" onClick={openCatalogOverlay}>
+                  Открыть каталог
+                </button>
               )}
             </div>
           </div>
@@ -907,11 +1052,11 @@ export function CatalogView({
   )
 }
 
-function QueryListener({ onChange }: { onChange: (p: URLSearchParams) => void }) {
+function QueryListener({ onChange }: { onChange: () => void }) {
   const params = useSearchParams()
   const key = params.toString()
   useEffect(() => {
-    onChange(new URLSearchParams(key))
+    onChange()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return null

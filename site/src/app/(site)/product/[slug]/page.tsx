@@ -19,7 +19,7 @@ export default async function ProductPage({ params }: Props) {
   const p = getProduct((await params).slug)
   if (!p) notFound()
   const cat = getCategory(p.cat)!
-  const related = cardsOf(productsIn(cat.slug).filter((x) => x.slug !== p.slug)).slice(0, 4)
+  const related = cardsOf(productsIn(cat.slug).filter((x) => x.slug !== p.slug)).slice(0, 5)
   const poster = productPosterMeta(p)
 
   return (
