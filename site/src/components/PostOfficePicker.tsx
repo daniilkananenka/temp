@@ -12,7 +12,17 @@ const BY_CENTER: [number, number] = [53.7, 27.9]
  * Отделение Европочты — только из списка, на карте: точки отделений, поиск по городу, нажатие выбирает.
  * Вписать отделение текстом нельзя, поэтому в заказ попадает настоящий пункт выдачи.
  */
-export function PostOfficePicker({ value, onChange, invalid }: { value: PostOffice | null; onChange: (p: PostOffice) => void; invalid?: boolean }) {
+export function PostOfficePicker({
+  value,
+  onChange,
+  invalid,
+  compact = false,
+}: {
+  value: PostOffice | null
+  onChange: (p: PostOffice) => void
+  invalid?: boolean
+  compact?: boolean
+}) {
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<LMap | null>(null)
@@ -25,7 +35,7 @@ export function PostOfficePicker({ value, onChange, invalid }: { value: PostOffi
   }, [q])
 
   const paint = (id: string | null) => {
-    for (const [k, m] of dots.current) m.setStyle(k === id ? { radius: 10, fillColor: '#c2410c', color: '#fff', weight: 3 } : { radius: 7, fillColor: '#1d5c3c', color: '#fff', weight: 2 })
+    for (const [k, m] of dots.current) m.setStyle(k === id ? { radius: 10, fillColor: '#f91155', color: '#fff', weight: 3 } : { radius: 7, fillColor: '#00874b', color: '#fff', weight: 2 })
   }
 
   const pick = (p: PostOffice, fly = true) => {
@@ -71,28 +81,36 @@ export function PostOfficePicker({ value, onChange, invalid }: { value: PostOffi
   }, [])
 
   return (
-    <div className={`map-picker${invalid ? ' invalid' : ''}`}>
+    <div className={`map-picker${invalid ? ' invalid' : ''}${compact ? ' compact' : ''}`}>
       <div className="map-search">
-        <Icon name="search" size={15} />
-        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Город или номер отделения — например, Гродно" aria-label="Найти отделение Европочты" />
+        <Icon name="search" size={16} />
+        <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск города или улицы" aria-label="Найти отделение Европочты" />
       </div>
       {found.length > 0 && (
-        <ul className="po-list">
-          {found.slice(0, 6).map((p) => (
+        <ul className="ux-map-suggest">
+          {found.slice(0, 5).map((p) => (
             <li key={p.id}>
-              <button type="button" aria-pressed={value?.id === p.id} onClick={() => pick(p)}>
-                <b>№ {p.n}</b> {p.city}, {p.address}
+              <button type="button" className={`ux-map-suggest-btn${value?.id === p.id ? ' on' : ''}`} onClick={() => pick(p)}>
+                <Icon name="pin" size={15} />
+                <span>
+                  <b>г. {p.city}, {p.address}</b>
+                  <small>Отделение № {p.n}</small>
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
       <div ref={box} className="map-box" aria-label="Карта отделений Европочты: нажмите на точку, чтобы выбрать" />
-      <div className={`map-picked${value ? ' on' : ''}`} id="naddr" tabIndex={-1}>
-        <Icon name="mail" size={15} />
-        <span>{value ? <b>Отделение № {value.n} · г. {value.city}, {value.address}</b> : 'Выберите отделение на карте или найдите по городу'}</span>
-      </div>
-      <p className="tiny dim">Демо: отделения и адреса примерные — в рабочей версии список приходит из Европочты</p>
+      {!compact && (
+        <>
+          <div className={`map-picked${value ? ' on' : ''}`} id="naddr" tabIndex={-1}>
+            <Icon name="mail" size={15} />
+            <span>{value ? <b>Отделение № {value.n} · г. {value.city}, {value.address}</b> : 'Выберите отделение на карте или найдите по городу'}</span>
+          </div>
+          <p className="tiny dim">Демо: отделения и адреса примерные — в рабочей версии список приходит из Европочты</p>
+        </>
+      )}
     </div>
   )
 }

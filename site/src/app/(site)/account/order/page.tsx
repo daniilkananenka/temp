@@ -2,328 +2,406 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
-import { confirmDialog } from '@/components/ConfirmDialog'
-import { toast } from '@/components/Toaster'
-import { CompanyName, date, dateTime, money, OrderProgress, PayBadge, StatusBadge } from '@/components/account/bits'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { useColors } from '@/lib/client/cms'
-import { cancelOrder, simulatePayment } from '@/lib/client/db'
-import { buyerTitle, DAY, overdueOrdersOf, paidOf, PAY_METHOD, remainingOf } from '@/lib/model'
-import { fmtQty } from '@/lib/pricing'
+import { simulatePayment } from '@/lib/client/db'
+import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
+import { toast } from '@/components/Toaster'
+import { companyTitle, remainingOf } from '@/lib/model'
+import { fmtOrderDate, orderNeedsPayment, orderStatusLabel } from '@/lib/order-ui'
+import { fmtQty, formatMoney, packOf, roundMoney } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
-export default function Page() {
+export default function OrderPage() {
   return (
-    <Suspense fallback={<div className="skeleton" style={{ height: 400 }} />}>
-      <OrderView />
+    <Suspense fallback={null}>
+      <OrderDetail />
     </Suspense>
   )
 }
 
-function OrderView() {
+/**
+ * Страница заказа (Figma 43:563, 43:627, 43:681):
+ * - статус одной фразой (комм. 2050235924)
+ * - меню «•••» (шторка на телефоне / поповер на ПК, комм. 2050245001): Открыть чат, Счёт на оплату, Отменить
+ * - кнопка «Оплатить» открывает шторку «Инструкция по оплате» (с «Скачать счёт» только если выставлен счёт, комм. 2050250709)
+ * - после завершения — кнопка «Повторить заказ» (комм. 2050287524)
+ */
+function OrderDetail() {
+  const router = useRouter()
   const params = useSearchParams()
   const id = params.get('id')
-  const router = useRouter()
-  const { now, orders, companyOf, placedBy } = useAccount()
+  const openPayInit = params.get('pay') === '1'
+  const { orders, companyOf } = useAccount()
   const idx = useCatalogIndex()
-  const colors = useColors()
+
   const o = orders.find((x) => x.id === id)
-  const [, force] = useState(0)
-  // Обратный отсчёт до следующего действия менеджера в демо
+  const company = o ? companyOf(o) : undefined
+
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [payOpen, setPayOpen] = useState(openPayInit)
+  const menuRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    if (!o?.next) return
-    const t = setInterval(() => force((n) => n + 1), 1000)
-    return () => clearInterval(t)
-  }, [o?.next])
+    if (!menuOpen) return
+    const off = (e: MouseEvent) => {
+      if (window.innerWidth <= 760) return
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', off)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', off)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [menuOpen])
+
+  useEffect(() => {
+    if (!payOpen) return
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPayOpen(false)
+    }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [payOpen])
+
+  const savings = useMemo(() => {
+    if (!o) return 0
+    if (!idx) return o.discount
+    const baseSum = o.lines.reduce((s, l) => {
+      const it = idx.get(l.s)
+      const base = it ? Math.max(it.op ?? it.p, it.p) : l.price
+      return s + base * l.qty
+    }, 0)
+    return Math.max(o.discount, Math.max(0, roundMoney(baseSum - o.total)))
+  }, [o, idx])
 
   if (!o) {
     return (
-      <div className="panel empty">
-        <h3>Заказ не найден</h3>
-        <Link className="btn btn-ghost" href="/account/orders">
-          К списку заказов
-        </Link>
+      <div className="wrap ux-acc-wrap">
+        <div className="ux-white-card ux-empty-block">
+          <h1 className="ux-empty-title">Заказ не найден</h1>
+          <Link className="ux-primary-cta ux-empty-cta" href="/account/orders" prefetch={false}>
+            К списку заказов
+          </Link>
+        </div>
       </div>
     )
   }
-  const c = companyOf(o)
-  const r = SITE
+
+  const st = orderStatusLabel(o)
+  const canPay = orderNeedsPayment(o)
+  const isFinished = o.status === 'done' || o.status === 'cancelled'
+  const hasInvoiceDoc = Boolean(o.invoice && o.payMethod === 'invoice')
   const rem = remainingOf(o)
-  const paid = paidOf(o)
-  const overdueDays = o.invoice?.dueAt && o.invoice.dueAt < now && rem > 0 ? Math.floor((now - o.invoice.dueAt) / DAY) : 0
-  const canCancel = o.status === 'review' || (o.status === 'invoiced' && paid === 0)
-  const cancelled = o.status === 'cancelled'
-  // Отсрочка: до отгрузки платить нечего — срок отсчитывается с даты отгрузки, кнопок оплаты не показываем
-  const beforeShipment = o.payment === 'deferral' && !o.shippedAt
-  // Оплата при получении (картой на складе, наложенный платёж): по счёту платить нечего
-  const atReceipt = o.payMethod === 'card' || o.payMethod === 'cod'
-  const canPay = !!o.invoice && rem > 0 && !cancelled && !beforeShipment && !atReceipt
-  const secs = o.next ? Math.max(0, Math.ceil((o.next.at - Date.now()) / 1000)) : 0
-  const payText = `Получатель: ${r.legalEntity}\n${r.bank}\nНазначение: оплата по счёту ${o.invoice?.number ?? ''} за тару, сумма ${money(rem)}`
+
+  const repeatOrder = () => {
+    addToCart(o.lines.map((l) => ({ s: l.s, q: l.qty })))
+    toast('Товары добавлены в корзину')
+    router.push('/cart')
+  }
+
+  const copyText = (value: string, label: string) => {
+    try {
+      void navigator.clipboard.writeText(value)
+      toast(`${label} скопирован`)
+    } catch {
+      toast(value)
+    }
+  }
+
+  const handleDownloadInvoice = () => {
+    downloadInvoicePdf(o, company)
+    setMenuOpen(false)
+    setPayOpen(false)
+    toast('Счёт скачан')
+  }
 
   return (
-    <div className="stack-lg">
-      <div>
-        <Link className="back-link small" href="/account/orders">
-          <Icon name="back" size={14} /> Заказы
-        </Link>
-        <div className="dash-head">
-          <div>
-            <h1 className="page-title mono">{o.number}</h1>
-            <p className="muted small">
-              от {date(o.createdAt)} · {c ? <CompanyName c={c} link /> : buyerTitle(o)}
-              {o.po && ` · ваш № ${o.po}`} · оформил {placedBy(o)}
-            </p>
+    <div className={`ux-order-detail-shell${canPay || isFinished ? ' has-sticky-bar' : ''}`}>
+      {/* Верхняя шапка со стыковкой статуса прямо к хедеру */}
+      <div className="ux-order-top-shell">
+        <div className="ux-appbar plain">
+          <div className="wrap ux-appbar-in">
+            <Link className="ux-circle-btn" href="/account/orders" aria-label="Назад к заказам" prefetch={false}>
+              <Icon name="back" size={19} />
+            </Link>
+            <div className="ux-appbar-center">
+              <h1 className="ux-appbar-title">Заказ № {o.number}</h1>
+              <span className="ux-appbar-sub">оформлен {fmtOrderDate(o.createdAt)}</span>
+            </div>
+            <div className="ux-menu-anchor" ref={menuRef}>
+              <button
+                type="button"
+                className="ux-circle-btn"
+                aria-label="Действия по заказу"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <Icon name="dots" size={19} />
+              </button>
+
+              {/* Десктопный поповер (комм. 2050245001) */}
+              {menuOpen && (
+                <div className="ux-desktop-popover" role="menu">
+                  <Link
+                    href={`/account/chat?order=${encodeURIComponent(o.number)}`}
+                    className="ux-pop-item"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    prefetch={false}
+                  >
+                    <Icon name="chat" size={18} />
+                    <span>Открыть чат</span>
+                  </Link>
+                  {hasInvoiceDoc && (
+                    <button
+                      type="button"
+                      className="ux-pop-item"
+                      role="menuitem"
+                      onClick={handleDownloadInvoice}
+                    >
+                      <Icon name="doc" size={18} />
+                      <span>Счёт на оплату</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-          <div className="row">
-            <StatusBadge o={o} />
-            <PayBadge o={o} now={now} />
-          </div>
+        </div>
+
+        {/* Статус одной фразой — пристыкован к шапке и скруглён снизу */}
+        <div className={`ux-order-status-banner docked ${st.tone}`}>
+          <span>{st.label}</span>
         </div>
       </div>
 
-      <OrderProgress o={o} />
+      <div className="wrap ux-acc-wrap ux-confirm-stack">
+        {/* Итого и товары в одной секции, разделены аккуратной внутренней линией */}
+        <div className="ux-confirm-card">
+          <div className="ux-confirm-row first total">
+            <span>Итого</span>
+            <span>{formatMoney(o.total)}</span>
+          </div>
+          {savings > 0 && (
+            <div className="ux-confirm-row savings">
+              <span>Скидки</span>
+              <b>−{formatMoney(savings)}</b>
+            </div>
+          )}
 
-      {/* Таймер имитации: когда менеджер или склад сделают следующий шаг */}
-      {o.next && !cancelled && (
-        <div className="alert alert-demo">
-          <Icon name="clock" size={16} />
-          <span>
-            Демо: {o.next.step === 'ship' ? 'склад отгрузит заказ' : 'менеджер подтвердит заказ'} через {secs} с.
-          </span>
+          <div className="ux-inner-sep" />
+
+          <div className="ux-order-lines">
+            {o.lines.map((l, i) => {
+              const it = idx?.get(l.s)
+              const oldPrice = it ? Math.max(it.op ?? it.p, it.p) : 0
+              const lineTotal = roundMoney(l.price * l.qty)
+              const oldLineTotal = oldPrice > l.price ? roundMoney(oldPrice * l.qty) : 0
+              const pack = it ? packOf(it.st) : 0
+              const specs = [
+                it?.dm ?? null,
+                it?.vl ?? null,
+                pack > 1 && it ? `${fmtQty(pack)} ${it.u}. в ${it.o === 1 ? 'коробке' : 'уп.'}` : null,
+              ].filter(Boolean) as string[]
+              return (
+                <Link key={`${l.s}-${i}`} href={`/product/${l.s}`} className="ux-order-line-row linkable" prefetch={false}>
+                  <span className="ux-order-line-thumb">
+                    {it?.i ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={`/img/p/${it.i}-240.webp`} alt="" width={60} height={60} loading="lazy" />
+                    ) : (
+                      <Icon name="box" size={20} />
+                    )}
+                  </span>
+                  <span className="ux-order-line-info">
+                    <span className="ux-order-line-top">
+                      <span className="ux-order-line-prices">
+                        <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
+                        {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                      </span>
+                      <span className="ux-order-line-qty">
+                        {fmtQty(l.qty)} {l.unit}.
+                      </span>
+                    </span>
+                    <span className="ux-order-line-title">
+                      {l.name}
+                      {l.color ? ` · ${l.color}` : ''}
+                    </span>
+                    {specs.length > 0 && (
+                      <span className="ux-prow-specs">
+                        {specs.map((sp, j) => (
+                          <span key={j}>{sp}</span>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Доставка */}
+        <div className="ux-confirm-card">
+          <span className="ux-confirm-section">Доставка</span>
+          <b className="ux-confirm-val">{o.delivery.title}</b>
+          <span className="ux-confirm-sub">{o.delivery.address || SITE.warehouses[0].address}</span>
+          <span className="ux-confirm-cost">{o.delivery.cost > 0 ? formatMoney(o.delivery.cost) : 'Бесплатно'}</span>
+        </div>
+
+        {/* Покупатель */}
+        <div className="ux-confirm-card">
+          <span className="ux-confirm-section">Покупатель</span>
+          <b className="ux-confirm-val">{company ? companyTitle(company) : 'Физическое лицо'}</b>
+          {company ? (
+            <span className="ux-confirm-sub">
+              {SITE.taxIdLabel} {company.taxId}
+            </span>
+          ) : o.person ? (
+            <span className="ux-confirm-sub">
+              {o.person.name} · {o.person.phone}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Нижняя кнопка: Оплатить (если не оплачен и по предоплате) или Повторить заказ (после завершения) */}
+      {(canPay || isFinished) && (
+        <div className="ux-sticky-bar">
+          <div className="wrap ux-sticky-bar-in">
+            {canPay ? (
+              <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>
+                Оплатить
+              </button>
+            ) : (
+              <button type="button" className="ux-primary-cta" onClick={repeatOrder}>
+                Повторить заказ
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      <div className="grid cols-2 order-cards">
-        <div className="panel">
-          <h2 className="h3">Оплата</h2>
-          <dl className="kv">
-            <dt>Условия</dt>
-            <dd>{o.payment === 'deferral' ? `Отсрочка ${o.deferralDays} дней после отгрузки — согласована менеджером` : o.payMethod && o.payMethod !== 'invoice' ? PAY_METHOD[o.payMethod] : 'Предоплата по счёту'}</dd>
-            {!atReceipt && (
-              <>
-                <dt>Счёт</dt>
-                <dd>
-                  {cancelled ? (o.invoice ? `${o.invoice.number} аннулирован` : 'не выставлялся') : o.invoice ? `${o.invoice.number} от ${date(o.invoice.issuedAt)}` : 'будет выставлен после подтверждения'}
-                  {o.payMethod === 'erip' && o.status === 'invoiced' && <span className="tiny dim block">ЕРИП → «E-POS — оплата товаров и услуг» → номер {o.invoice?.number}</span>}
-                </dd>
-              </>
-            )}
-            <dt>Сумма</dt>
-            <dd className="mono">{money(o.total)}</dd>
-            {paid > 0 && (
-              <>
-                <dt>Оплачено</dt>
-                <dd className="mono">
-                  {money(paid)}
-                  {o.payments.map((p) => (
-                    <span key={p.doc} className="tiny dim block">
-                      {p.doc} от {date(p.at)}
-                    </span>
-                  ))}
-                </dd>
-              </>
-            )}
-            {rem > 0 && o.invoice && !cancelled && !beforeShipment && (
-              <>
-                <dt>Осталось</dt>
-                <dd className={`mono ${overdueDays ? 'bad' : ''}`}>
-                  <b>{money(rem)}</b>
-                </dd>
-                <dt>Оплатить до</dt>
-                <dd className={overdueDays ? 'bad' : ''}>
-                  {o.invoice.dueAt ? date(o.invoice.dueAt) : 'отсчёт с даты отгрузки'}
-                  {overdueDays > 0 && ` · просрочка ${overdueDays} дн.`}
-                </dd>
-              </>
-            )}
-          </dl>
-          {o.invoice && !cancelled && !atReceipt && (
-            <div className="row" style={{ marginTop: 14 }}>
-              <Link className="btn btn-ghost btn-sm" href={`/account/doc?kind=invoice&id=${o.id}`} target="_blank">
-                <Icon name="print" size={14} /> Счёт на оплату
+      {/* Мобильная шторка меню «•••» (Figma 43:627) */}
+      {menuOpen && (
+        <div className="ux-sheet-backdrop mobile-only" onClick={() => setMenuOpen(false)}>
+          <div className="ux-bottom-sheet" role="menu" onClick={(e) => e.stopPropagation()}>
+            <div className="ux-sheet-actions">
+              <Link
+                href={`/account/chat?order=${encodeURIComponent(o.number)}`}
+                className="ux-sheet-action"
+                onClick={() => setMenuOpen(false)}
+                prefetch={false}
+              >
+                <Icon name="chat" size={20} />
+                <span>Открыть чат</span>
               </Link>
-              {canPay && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    const fail = () => toast({ text: 'Не удалось скопировать. Реквизиты есть в счёте на оплату', tone: 'error', key: 'copy' })
-                    if (!navigator.clipboard) return fail()
-                    navigator.clipboard.writeText(payText).then(() => toast({ text: 'Реквизиты для оплаты скопированы', key: 'copy' }), fail)
-                  }}
-                >
-                  <Icon name="copy" size={14} /> Реквизиты для оплаты
+              {hasInvoiceDoc && (
+                <button type="button" className="ux-sheet-action" onClick={handleDownloadInvoice}>
+                  <Icon name="doc" size={20} />
+                  <span>Счёт на оплату</span>
                 </button>
               )}
             </div>
-          )}
-          {canPay && (
-            <div className="demo-action">
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => simulatePayment(o.id)}>
-                Провести оплату {money(rem)}
+          </div>
+        </div>
+      )}
+
+      {/* Шторка «Инструкция по оплате» (Figma 43:681, стрелка 44:737) */}
+      {payOpen && canPay && (
+        <div className="ux-sheet-backdrop" onClick={() => setPayOpen(false)}>
+          <div className="ux-bottom-sheet" role="dialog" aria-modal="true" aria-label="Инструкция по оплате" onClick={(e) => e.stopPropagation()}>
+            <div className="ux-sheet-head">
+              <h2>Инструкция по оплате</h2>
+              <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={() => setPayOpen(false)}>
+                <Icon name="close" size={18} />
               </button>
-              <span className="tiny dim">Демо: в жизни оплату отмечает бухгалтерия по выписке банка, и статус меняется сам</span>
             </div>
-          )}
-        </div>
 
-        <div className="panel">
-          <h2 className="h3">Получение</h2>
-          <dl className="kv">
-            <dt>Способ</dt>
-            <dd>
-              {o.delivery.title}
-              {o.delivery.days && <span className="tiny dim block">{o.delivery.days}</span>}
-            </dd>
-            <dt>Стоимость</dt>
-            <dd>{o.delivery.cost ? `≈ ${money(o.delivery.cost)}, оплата перевозчику при получении` : 'бесплатно'}</dd>
-            {o.delivery.address && (
-              <>
-                <dt>Адрес</dt>
-                <dd>{o.delivery.address}</dd>
-              </>
+            {o.payMethod === 'erip' ? (
+              <div className="ux-pay-guide">
+                <p>Оплатите заказ в интернет-банке или мобильном приложении через систему ЕРИП:</p>
+                <div className="ux-pay-step-box">
+                  <span className="ux-confirm-label">Путь в дереве ЕРИП</span>
+                  <b>Платежи → Интернет-магазины → A → Amina.by</b>
+                </div>
+                <div className="ux-pay-kv-row">
+                  <div>
+                    <span className="ux-confirm-label">Номер заказа</span>
+                    <b>{o.number}</b>
+                  </div>
+                  <button type="button" className="ux-tint-pill" onClick={() => copyText(o.number, 'Номер заказа')}>
+                    Скопировать
+                  </button>
+                </div>
+                <div className="ux-pay-kv-row">
+                  <div>
+                    <span className="ux-confirm-label">Сумма к оплате</span>
+                    <b>{formatMoney(rem)}</b>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ux-primary-cta"
+                  onClick={() => {
+                    simulatePayment(o.id)
+                    setPayOpen(false)
+                    toast('Оплата прошла, заказ передан в сборку')
+                  }}
+                >
+                  Оплатить {formatMoney(rem)}
+                </button>
+              </div>
+            ) : (
+              <div className="ux-pay-guide">
+                <p>
+                  {o.invoice
+                    ? `Счёт № ${o.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
+                    : 'Менеджер проверяет наличие и скоро выставит счёт. Как только счёт появится, вы сможете скачать его здесь.'}
+                </p>
+                <div className="ux-pay-step-box">
+                  <span className="ux-confirm-label">Получатель и банк</span>
+                  <b>{SITE.legalEntity}</b>
+                  <span className="ux-confirm-sub">{SITE.bank}</span>
+                </div>
+                <div className="ux-pay-kv-row">
+                  <div>
+                    <span className="ux-confirm-label">Сумма к оплате</span>
+                    <b>{formatMoney(rem)}</b>
+                  </div>
+                </div>
+                {/* Комм. 2050250709: кнопка «Скачать счёт» только если выставляется счёт */}
+                {o.invoice && (
+                  <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
+                    Скачать счёт
+                  </button>
+                )}
+                {o.status === 'invoiced' && (
+                  <button
+                    type="button"
+                    className="ux-tint-cta"
+                    onClick={() => {
+                      simulatePayment(o.id)
+                      setPayOpen(false)
+                      toast('Оплата поступила, заказ передан в сборку')
+                    }}
+                  >
+                    Подтвердить оплату
+                  </button>
+                )}
+              </div>
             )}
-            {o.wantedDate && (
-              <>
-                <dt>Желаемая дата</dt>
-                <dd>{new Date(o.wantedDate).toLocaleDateString('ru-RU')}</dd>
-              </>
-            )}
-            {o.shippedAt && (
-              <>
-                <dt>Отгружен</dt>
-                <dd>{date(o.shippedAt)}</dd>
-                <dt>Накладная</dt>
-                <dd className="mono">ТТН № {o.ttn}</dd>
-              </>
-            )}
-            <dt>Вес</dt>
-            <dd>≈ {fmtQty(o.weight)} кг</dd>
-          </dl>
-          {/* Чат с менеджером по заказу — в следующей версии; пока кнопка только говорит об этом */}
-          <div className="order-chat">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => toast({ text: 'Чат по заказу появится позже', key: 'order-chat' })}>
-              <Icon name="chat" size={14} /> Чат по заказу
-            </button>
           </div>
         </div>
-      </div>
-
-      <div className="panel">
-        <h2 className="h3">Состав заказа</h2>
-        <div className="table-wrap">
-          <table className="data stack-sm">
-            <thead>
-              <tr>
-                <th>Товар</th>
-                <th className="num">Кол-во</th>
-                <th className="num">Цена</th>
-                <th className="num">Сумма</th>
-              </tr>
-            </thead>
-            <tbody>
-              {o.lines.map((l, i) => (
-                <tr key={`${l.s}-${i}`}>
-                  <td>
-                    <Link className="link-plain" href={`/product/${l.s}`}>
-                      {l.name}
-                    </Link>
-                    {l.color && <span className="tiny block">Цвет: {l.color}</span>}
-                    {l.sku && <span className="tiny dim mono block">{l.sku}</span>}
-                  </td>
-                  <td className="num mono" data-label="Кол-во">
-                    {fmtQty(l.qty)} {l.unit}
-                  </td>
-                  <td className="num mono" data-label="Цена">{money(l.price)}</td>
-                  <td className="num mono" data-label="Сумма">{money(l.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="totals">
-          <div>
-            <span>Товары</span>
-            <span className="mono">{money(o.subtotal)}</span>
-          </div>
-          {o.discount > 0 && (
-            <div>
-              <span>Скидка по договору {o.discountPct}%</span>
-              <span className="mono good">−{money(o.discount)}</span>
-            </div>
-          )}
-          <div className="total">
-            <span>{atReceipt ? 'К оплате при получении' : 'К оплате по счёту'}</span>
-            <span className="mono">{money(o.total)}</span>
-          </div>
-          <div>
-            <span>Доставка, отдельно</span>
-            <span className="mono">{o.delivery.cost ? `≈ ${money(o.delivery.cost)}` : 'бесплатно'}</span>
-          </div>
-        </div>
-        {o.comment && <p className="small muted" style={{ marginTop: 14 }}>Комментарий: {o.comment}</p>}
-      </div>
-
-      <div className="panel">
-        <h2 className="h3">История</h2>
-        <ul className="feed">
-          {[...o.events]
-            .filter((e) => e.at <= Date.now())
-            .reverse()
-            .map((e, i) => (
-              <li key={i} className={e.tone ?? ''}>
-                <span className="tiny dim mono">{dateTime(e.at)}</span>
-                <span>
-                  {e.text}
-                  {e.who && <span className="dim"> · {e.who}</span>}
-                </span>
-              </li>
-            ))}
-        </ul>
-      </div>
-
-      <div className="row">
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={() => {
-            // Повторяем только то, что есть в каталоге сейчас
-            const lines = idx ? o.lines.filter((l) => idx.has(l.s)) : o.lines
-            const skipped = o.lines.length - lines.length
-            if (!lines.length) return toast({ text: 'Этих товаров больше нет в каталоге', tone: 'error', key: 'cart' })
-            // Цвет — по названию из палитры CMS; если цвет убрали из палитры, позиция встанет в чёрном
-            addToCart(lines.map((l) => ({ s: l.s, q: l.qty, c: l.color ? colors.colors.find((x) => x.name === l.color)?.id : undefined })))
-            toast({
-              text: skipped ? `Добавлено ${lines.length} из ${o.lines.length} поз.: остальных больше нет в каталоге` : `Товары заказа ${o.number} добавлены в корзину`,
-              action: { label: 'Перейти в корзину', href: '/cart' },
-              key: 'cart',
-            })
-          }}
-        >
-          <Icon name="repeat" size={15} /> Повторить заказ
-        </button>
-        <span className="spacer" />
-        {canCancel && (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={async () => {
-              const ok = await confirmDialog({ title: `Отменить заказ ${o.number}?`, text: 'Менеджер увидит отмену в истории заказа. Если передумаете, заказ можно будет повторить.', ok: 'Отменить заказ', cancel: 'Не отменять', danger: true })
-              if (ok) {
-                cancelOrder(o.id)
-                router.refresh()
-              }
-            }}
-          >
-            Отменить заказ
-          </button>
-        )}
-      </div>
+      )}
     </div>
   )
 }

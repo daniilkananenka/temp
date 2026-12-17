@@ -185,7 +185,7 @@
       },
       {
         "source": "/info/b2b",
-        "destination": "/info/payment",
+        "destination": "/catalog",
         "type": 301
       }
     ]

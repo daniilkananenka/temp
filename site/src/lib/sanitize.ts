@@ -47,7 +47,8 @@ function parseUser(v: unknown): User | null {
   if (!v.email.trim() && !v.phone.trim()) return null
   const buyer = v.buyer === 'person' || v.buyer === 'business' ? v.buyer : undefined
   const activeBuyer = str(v.activeBuyer) && v.activeBuyer.length <= 40 ? v.activeBuyer : undefined
-  return { id: v.id, email: v.email, pass: str(v.pass) ? v.pass : '', name: v.name, phone: v.phone, position: optStr(v.position), buyer, activeBuyer, createdAt: v.createdAt, demo: v.demo === true ? true : undefined }
+  const addresses = Array.isArray(v.addresses) ? list(v.addresses, parseAddress) : undefined
+  return { id: v.id, email: v.email, pass: str(v.pass) ? v.pass : '', name: v.name, phone: v.phone, position: optStr(v.position), buyer, activeBuyer, ...(addresses?.length ? { addresses } : {}), createdAt: v.createdAt, demo: v.demo === true ? true : undefined }
 }
 
 function parseAddress(v: unknown): Address | null {

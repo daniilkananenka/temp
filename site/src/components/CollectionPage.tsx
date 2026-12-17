@@ -8,15 +8,12 @@ import { collectionState, STATE_LABEL } from '@/lib/cms'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useCollections } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
-import { formatMoney } from '@/lib/pricing'
-import { CatalogView } from './CatalogView'
-import { accentStyle, CollectionCover } from './collections'
+import { accentStyle, COLLECTION_ICON } from './collections'
 import { Icon } from './Icon'
+import { ProductCard } from './ProductCard'
 
 /**
- * Страница подборки. Подборки создаёт маркетинг в CMS, поэтому страница собирается в браузере:
- * адрес /collection?c=<slug>, товары — из индекса каталога в порядке, который задал маркетолог.
- * Черновик и запланированную подборку видно только по ссылке предпросмотра из CMS (&preview=1).
+ * Страница подборки: плавная цветная шапка с мягким скруглением и WB-карточки товаров.
  */
 export function CollectionPage() {
   const params = useSearchParams()
@@ -41,15 +38,15 @@ export function CollectionPage() {
     if (c && visible) document.title = `${c.title} · Amina`
   }, [c, visible])
 
-  if (!hydrated) return <div className="wrap coll-loading" />
+  if (!hydrated) return <div className="ux-app-page wrap coll-loading" />
 
   if (!c || !visible) {
     return (
-      <div className="wrap">
-        <div className="panel empty" style={{ margin: '48px auto', maxWidth: 520 }}>
-          <h1 className="h2">Подборка больше не действует</h1>
-          <p className="muted">Её сняли с сайта или закончился срок показа. Все товары — в каталоге</p>
-          <Link className="btn btn-primary" href="/catalog">
+      <div className="ux-app-page wrap">
+        <div className="ux-white-card ux-empty-block" style={{ marginInline: 'auto' }}>
+          <h1 className="ux-empty-title">Подборка больше не действует</h1>
+          <p className="ux-empty-sub">Все товары доступны в каталоге</p>
+          <Link className="ux-primary-cta" href="/catalog">
             Открыть каталог
           </Link>
         </div>
@@ -57,60 +54,51 @@ export function CollectionPage() {
     )
   }
 
-  const prices = (items ?? []).map((i) => i.price)
-
   return (
-    <>
+    <div className="ux-app-page">
       {state !== 'live' && (
         <div className="coll-preview">
           <div className="wrap">
             <Icon name="eye" size={15} />
             <span>
-              Предпросмотр · <b>{STATE_LABEL[state!].label}</b>. Покупатели эту подборку не видят
+              Предпросмотр · <b>{STATE_LABEL[state!].label}</b>
             </span>
-            <Link className="link" href={`/admin/collection?id=${c.id}`}>
-              Вернуться к редактированию
-            </Link>
           </div>
         </div>
       )}
-      <section className={`coll-hero${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} style={accentStyle(c)}>
-        <div className="wrap">
-          <nav className="crumbs" aria-label="Навигация">
-            <Link href="/">Главная</Link>
-            <span>/</span>
-            <Link href="/catalog">Каталог</Link>
-            <span>/</span>
-            <span>Подборки</span>
-          </nav>
-          <div className="coll-hero-grid">
-            <div className="coll-hero-text">
-              <h1>{c.title}</h1>
-              {c.lead && <p className="coll-hero-lead">{c.lead}</p>}
-              {c.text && <p className="coll-hero-text-body">{c.text}</p>}
-              <p className="coll-meta mono">
-                {c.items.length} в подборке{prices.length ? ` · от ${formatMoney(Math.min(...prices))}` : ''}
-              </p>
-            </div>
-            <div className="coll-hero-media">
-              <CollectionCover c={c} eager />
-            </div>
-          </div>
+
+      <section className="ux-coll-banner" style={accentStyle(c)}>
+        <div className="wrap ux-coll-banner-in">
+          <Link className="ux-coll-back" href="/catalog" aria-label="Назад в каталог">
+            <Icon name="back" size={19} />
+          </Link>
+          <span className="ux-coll-banner-ic" aria-hidden="true">
+            <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={34} />
+          </span>
+          <h1>{c.title}</h1>
+          {c.lead && <p>{c.lead}</p>}
         </div>
       </section>
-      <div className="wrap coll-items wide-list">
+
+      <div className="wrap ux-coll-grid-wrap">
         {items ? (
           items.length ? (
-            <CatalogView items={items} title={c.title} hideTitle orderLabel="Как в подборке" attributes={false} />
-          ) : (
-            <div className="panel empty">
-              <h3>В подборке пока нет товаров</h3>
+            <div className="ux-sheet-card ux-cat-products-sheet">
+              <div className="grid cols-4 pgrid ux-pgrid">
+                {items.map((p, i) => (
+                  <ProductCard key={p.slug} p={p} eager={i < 2} />
+                ))}
+              </div>
             </div>
+          ) : (
+            <p className="muted center" style={{ paddingBlock: 32 }}>
+              В подборке пока нет товаров
+            </p>
           )
         ) : (
-          <p className="muted">Загружаем товары…</p>
+          <div className="skeleton" style={{ height: 320 }} />
         )}
       </div>
-    </>
+    </div>
   )
 }

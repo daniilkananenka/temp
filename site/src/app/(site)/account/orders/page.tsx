@@ -1,70 +1,155 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
-import { Empty, OrderRow } from '@/components/account/bits'
+import { useRouter } from 'next/navigation'
+import { useMemo, useState } from 'react'
+import { Icon } from '@/components/Icon'
 import { useAccount } from '@/lib/client/auth'
-import { companyTitle, payStateOf, type Order } from '@/lib/model'
-import { Select } from '@/components/Select'
+import { addToCart } from '@/lib/client/cart'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { toast } from '@/components/Toaster'
+import { paidOf, type Order } from '@/lib/model'
+import { fmtOrderDate, orderNeedsPayment, orderStatusLabel } from '@/lib/order-ui'
+import { fmtQty, formatMoney } from '@/lib/pricing'
 
-const TABS: { key: string; label: string; test: (o: Order, now: number) => boolean }[] = [
-  { key: 'all', label: 'Все', test: () => true },
-  { key: 'work', label: 'В работе', test: (o) => ['review', 'invoiced', 'assembling'].includes(o.status) },
-  { key: 'pay', label: 'К оплате', test: (o, now) => o.status === 'invoiced' || ['awaiting', 'partial', 'overdue', 'due'].includes(payStateOf(o, now)) },
-  { key: 'done', label: 'Завершённые', test: (o) => o.status === 'done' || o.status === 'cancelled' },
-]
+type Tab = 'active' | 'done'
 
+/**
+ * Мои заказы (Figma 41:486 и 46:802):
+ * - две вкладки «Актуальные» / «Завершённые»
+ * - товары уходят вправо и свайпаются (комм. 2050276354)
+ * - на завершённых кнопка «Повторить» (комм. 2050289757), на неоплаченных предоплатных «Оплатить»
+ * - если кнопки нет, цена выравнивается справа (комм. 2050279455)
+ */
 export default function OrdersPage() {
-  const { now, orders, companies, companyOf, placedBy } = useAccount()
-  const [tab, setTab] = useState('all')
-  const [company, setCompany] = useState('')
-  const [q, setQ] = useState('')
-  const t = TABS.find((x) => x.key === tab)!
-  const needle = q.trim().toLowerCase()
-  const skuNeedle = needle.replace(/[\s-]/g, '') // артикул ищем без учёта тире: IC-35b = IC35B
-  const list = orders.filter(
-    (o) =>
-      t.test(o, now) &&
-      (!company || (company === 'person' ? !o.companyId : o.companyId === company)) &&
-      (!needle || o.number.toLowerCase().includes(needle) || (o.po ?? '').toLowerCase().includes(needle) || o.lines.some((l) => (skuNeedle !== '' && (l.sku ?? '').toLowerCase().replace(/[\s-]/g, '').includes(skuNeedle)) || l.name.toLowerCase().includes(needle))),
-  )
+  const router = useRouter()
+  const { orders } = useAccount()
+  const idx = useCatalogIndex()
+  const [tab, setTab] = useState<Tab>('active')
+
+  const activeList = useMemo(() => orders.filter((o) => !['done', 'cancelled'].includes(o.status)), [orders])
+  const doneList = useMemo(() => orders.filter((o) => ['done', 'cancelled'].includes(o.status)), [orders])
+  const list = tab === 'active' ? activeList : doneList
+
+  const repeatOrder = (o: Order) => {
+    addToCart(o.lines.map((l) => ({ s: l.s, q: l.qty })))
+    toast('Товары из заказа добавлены в корзину')
+    router.push('/cart')
+  }
 
   return (
-    <div className="stack-lg">
-      <div className="dash-head">
-        <h1 className="page-title">Заказы</h1>
-        <Link className="btn btn-primary" href="/catalog">
-          Новый заказ
-        </Link>
-      </div>
-      <div className="toolbar">
-        <div className="seg seg-sm" role="tablist">
-          {TABS.map((x) => (
-            <button key={x.key} type="button" role="tab" aria-pressed={tab === x.key} onClick={() => setTab(x.key)}>
-              {x.label} <span className="n">{orders.filter((o) => x.test(o, now)).length}</span>
+    <div className="ux-orders-shell">
+      <div className="ux-cat-top-sheet">
+        <div className="ux-appbar plain">
+          <div className="wrap ux-appbar-in">
+            <Link className="ux-circle-btn" href="/account" aria-label="Назад в аккаунт">
+              <Icon name="back" size={19} />
+            </Link>
+            <h1 className="ux-appbar-title">Заказы</h1>
+            <span className="ux-tool-spacer" />
+          </div>
+        </div>
+
+        <div className="wrap ux-orders-tabs-wrap">
+          <div className="ux-seg-tabs" role="tablist" aria-label="Фильтр заказов">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'active'}
+              className={`ux-seg-tab${tab === 'active' ? ' on' : ''}`}
+              onClick={() => setTab('active')}
+            >
+              Актуальные
             </button>
-          ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'done'}
+              className={`ux-seg-tab${tab === 'done' ? ' on' : ''}`}
+              onClick={() => setTab('done')}
+            >
+              Завершённые
+            </button>
+          </div>
         </div>
-        {companies.length + (orders.some((o) => !o.companyId) ? 1 : 0) > 1 && (
-          <Select
-            size="sm"
-            aria-label="Покупатель"
-            value={company}
-            onChange={setCompany}
-            options={[{ value: '', label: 'Все покупатели' }, ...companies.map((c) => ({ value: c.id, label: companyTitle(c) })), ...(orders.some((o) => !o.companyId) ? [{ value: 'person', label: 'Частное лицо' }] : [])]}
-          />
-        )}
-        <input className="input input-sm" type="search" placeholder="Номер, № заявки, артикул" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск по заказам" />
       </div>
-      {list.length ? (
-        <div className="olist">
-          {list.map((o) => (
-            <OrderRow key={o.id} o={o} c={companyOf(o)} now={now} by={placedBy(o)} />
-          ))}
-        </div>
-      ) : (
-        <Empty icon="box" title={orders.length ? 'Ничего не нашлось' : 'Заказов пока нет'} text={orders.length ? 'Измените фильтр' : 'Соберите корзину в каталоге и оформите заказ как частное лицо или на организацию'} action={!orders.length ? <Link className="btn btn-primary" href="/catalog">Открыть каталог</Link> : undefined} />
-      )}
+
+      <div className="wrap ux-acc-wrap ux-sheet-stack ux-orders-wrap">
+        {list.length === 0 ? (
+          <div className="ux-sheet-card ux-empty-block centered">
+            <div className="ux-empty-icon" aria-hidden="true">
+              <Icon name="box" size={28} />
+            </div>
+            <h2 className="ux-empty-title">Тут пока ничего нет</h2>
+            <p className="ux-empty-sub">
+              {tab === 'active' ? 'У вас нет активных заказов' : 'Завершённых заказов пока нет'}
+            </p>
+            <Link className="ux-primary-cta ux-empty-cta" href="/catalog" prefetch={false}>
+              Перейти в каталог
+            </Link>
+          </div>
+        ) : (
+          <div className="ux-orders-list">
+            {list.map((o) => {
+              const st = orderStatusLabel(o)
+              const canPay = orderNeedsPayment(o)
+              const isFinished = o.status === 'done' || o.status === 'cancelled'
+              const hasBtn = canPay || isFinished
+
+              return (
+                <article key={o.id} className="ux-order-card">
+                  <Link href={`/account/order?id=${encodeURIComponent(o.id)}`} className="ux-order-card-head" prefetch={false}>
+                    <span className={`ux-status-pill ${st.tone}`}>{st.label}</span>
+                    <span className="ux-order-card-num">
+                      <b>№ {o.number}</b>
+                      <span>от {fmtOrderDate(o.createdAt)}</span>
+                    </span>
+                  </Link>
+
+                  {/* Комм. 2050276354: товары уходят вправо и свайпаются */}
+                  <Link href={`/account/order?id=${encodeURIComponent(o.id)}`} className="ux-order-thumbs" prefetch={false}>
+                    {o.lines.map((l, i) => {
+                      const img = idx?.get(l.s)?.i
+                      return (
+                        <span key={`${l.s}-${i}`} className="ux-order-thumb">
+                          <span className="ux-order-thumb-img">
+                            {img ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={`/img/p/${img}-240.webp`} alt="" width={60} height={60} loading="lazy" />
+                            ) : (
+                              <Icon name="box" size={20} />
+                            )}
+                          </span>
+                          <span className="ux-order-thumb-qty">{fmtQty(l.qty)}</span>
+                        </span>
+                      )
+                    })}
+                  </Link>
+
+                  {/* Комм. 2050279455: если кнопки нет — цена справа */}
+                  <div className={`ux-order-card-foot${!hasBtn ? ' price-right' : ''}`}>
+                    <b className="ux-order-card-price">{formatMoney(o.total)}</b>
+
+                    {canPay ? (
+                      <Link
+                        href={`/account/order?id=${encodeURIComponent(o.id)}&pay=1`}
+                        className="ux-order-action primary"
+                        prefetch={false}
+                      >
+                        Оплатить
+                      </Link>
+                    ) : isFinished ? (
+                      <button type="button" className="ux-order-action tint" onClick={() => repeatOrder(o)}>
+                        Повторить
+                      </button>
+                    ) : null}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

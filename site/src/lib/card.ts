@@ -21,6 +21,12 @@ export type CardItem = {
   group: string
   /** Размеры одной строкой — для вида «списком» */
   specs: string
+  /** Короткий бейдж типа товара для карточки-постера («ЛИТОЙ», «ФОРМОВАННЫЙ», «12 ЯЧЕЕК») */
+  badge?: string
+  /** Компактные размеры («9×9×10», «⌀17×13») */
+  dims?: string
+  /** Компактный объём или фасовка («0,3 л», «70 л», «20 кг») */
+  volLabel?: string
   chips: string[]
   volume?: number
   shape?: string
@@ -43,7 +49,10 @@ export const cardFromIndex = (i: IndexItem): CardItem => ({
   own: i.o === 1,
   stock: i.sk,
   group: i.g,
-  specs: '',
+  specs: i.dm ?? '',
+  ...(i.bd ? { badge: i.bd } : {}),
+  ...(i.dm ? { dims: i.dm } : {}),
+  ...(i.vl ? { volLabel: i.vl } : {}),
   chips: i.ch,
   volume: i.v,
   shape: i.sh,

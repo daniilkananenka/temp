@@ -43,6 +43,32 @@ export function setQty(s: string, q: number, c?: string) {
 
 export const clearCart = () => cartStore.set([])
 
+/** Убрать из корзины только указанные строки (после оформления части корзины или одного товара). */
+export function removeCartLines(keys: Set<string>) {
+  cartStore.set((prev) => prev.filter((l) => !keys.has(lineKey(l))))
+}
+
+const CHECKOUT_KEYS_STORAGE = 'amina-checkout-keys'
+
+/** Какие строки корзины оформляем сейчас (null — всю корзину; массив ключей — выбранные или 1 товар по кнопке «Купить»). */
+export function setPendingCheckoutKeys(keys: string[] | null) {
+  try {
+    if (!keys || keys.length === 0) sessionStorage.removeItem(CHECKOUT_KEYS_STORAGE)
+    else sessionStorage.setItem(CHECKOUT_KEYS_STORAGE, JSON.stringify(keys))
+  } catch {}
+}
+
+export function getPendingCheckoutKeys(): string[] | null {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_KEYS_STORAGE)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) && parsed.every((k) => typeof k === 'string') ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 /** Убрать из корзины позиции, которых больше нет в каталоге (корзина живёт в браузере дольше, чем версия каталога). Возвращает, сколько убрано. */
 export function pruneCart(known: { has: (s: string) => boolean }): number {
   let removed = 0

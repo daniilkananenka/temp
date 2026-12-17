@@ -14,7 +14,7 @@ export type Buyer = 'person' | 'business'
 export const BUYER_LABEL: Record<Buyer, string> = { person: 'Частное лицо', business: 'Организация или ИП' }
 /** Вход по коду: email или телефон (хотя бы одно). pass — от старых сохранений с паролем, не используется */
 /** activeBuyer — для кого сейчас покупает (выбор в шапке): 'person' или id организации. Влияет на цены в каталоге и оформление, не на кабинет */
-export type User = { id: string; email: string; pass: string; name: string; phone: string; position?: string; buyer?: Buyer; activeBuyer?: string; createdAt: number; demo?: boolean }
+export type User = { id: string; email: string; pass: string; name: string; phone: string; position?: string; buyer?: Buyer; activeBuyer?: string; addresses?: Address[]; createdAt: number; demo?: boolean }
 
 /** Адрес доставки; lat/lon — точка на карте (адреса выбирают на карте), по ней считается расстояние от склада */
 export type Address = { id: string; label: string; address: string; lat?: number; lon?: number }

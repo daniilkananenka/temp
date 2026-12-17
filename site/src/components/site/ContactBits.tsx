@@ -94,9 +94,6 @@ export function FooterContacts() {
         </a>
       ))}
       <p>{c.address}</p>
-      <Link href="/contacts#write" prefetch={false} className="footer-write">
-        <Icon name="chat" size={14} /> Написать нам или оставить отзыв
-      </Link>
     </>
   )
 }

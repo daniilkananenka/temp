@@ -112,6 +112,94 @@ const P: Record<string, React.ReactNode> = {
   upload: <path d="M8 10.5V2M4.5 5.5L8 2l3.5 3.5M2.5 13.5h11" />,
   menu: <path d="M2 4h12M2 8h12M2 12h12" />,
   spark: <path d="M8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4M3.5 3.5l2 2M10.5 10.5l2 2M12.5 3.5l-2 2M5.5 10.5l-2 2" />,
+  sliders: (
+    <>
+      <path d="M2 3.5h12M2 8h12M2 12.5h12" />
+      <circle cx="5" cy="3.5" r="1.4" fill="currentColor" />
+      <circle cx="11" cy="8" r="1.4" fill="currentColor" />
+      <circle cx="6" cy="12.5" r="1.4" fill="currentColor" />
+    </>
+  ),
+  chevDown: <path d="M3.5 6l4.5 4.5L12.5 6" />,
+  strawberry: (
+    <>
+      <path d="M8 4.2c3 0 5 1.8 4.4 4.8-.6 2.8-2.6 5.2-4.4 5.5-1.8-.3-3.8-2.7-4.4-5.5C3 6 5 4.2 8 4.2z" />
+      <path d="M5.4 3.6c1 .8 2 .8 2.6.6.6.2 1.6.2 2.6-.6M8 1.8v2.2" />
+      <circle cx="6.5" cy="8" r="0.4" fill="currentColor" stroke="none" />
+      <circle cx="9.5" cy="8" r="0.4" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="10.8" r="0.4" fill="currentColor" stroke="none" />
+    </>
+  ),
+  blueberry: (
+    <>
+      <circle cx="6.2" cy="9.5" r="4" />
+      <path d="M4.8 6.2L6.2 5l1.4 1.2" />
+      <circle cx="11.2" cy="7.5" r="3" />
+      <path d="M10.2 5l1-1 1 1" />
+    </>
+  ),
+  greenhouse: (
+    <>
+      <path d="M2.5 14V7.5a5.5 5.5 0 0 1 11 0V14M1.5 14h13M8 2v12M2.8 8.5h10.4" />
+    </>
+  ),
+  sprout: (
+    <>
+      <path d="M8 14V7.5" />
+      <path d="M8 8.5c0-3 2.5-5 5.5-5 0 3-2 5-5.5 5z" />
+      <path d="M8 9.5c0-2.5-2-4.2-5-4.2 0 2.5 1.8 4.2 5 4.2z" />
+    </>
+  ),
+  pine: <path d="M8 2l-4 5h2.2l-3.2 4.5h3.5V14h3v-2.5H13L9.8 7H12z" />,
+  catPot: <path d="M3 4.5h10M4 4.5l1 9.5h6l1-9.5" />,
+  catCassette: <path d="M2 4.5h12v7H2zM2 8h12M6 4.5v7M10 4.5v7" />,
+  catPlanter: <path d="M3 6.5h10l-1.5 7.5h-7zM5 6.5c0-2.2 1.3-4 3-4s3 1.8 3 4" />,
+  catSoil: (
+    <>
+      <path d="M4.5 3.5h7l1.5 3v7.5H3V6.5zM3 6.5h10" />
+      <circle cx="6.5" cy="10" r="0.6" fill="currentColor" stroke="none" />
+      <circle cx="9.5" cy="9.5" r="0.6" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="11.8" r="0.6" fill="currentColor" stroke="none" />
+    </>
+  ),
+  catCover: (
+    <>
+      <ellipse cx="4.5" cy="8" rx="2" ry="4.5" />
+      <path d="M4.5 3.5h7c1.1 0 2 2 2 4.5s-.9 4.5-2 4.5h-7" />
+    </>
+  ),
+  catSupport: <path d="M4 14L8 2l4 12M5.5 9.5h5" />,
+  catTools: <path d="M4 2.5v4a2 2 0 0 0 4 0v-4M6 6.5V14M11.5 2.5v11.5M9.5 6h4" />,
+  courier: (
+    <>
+      <path d="M2 4h8v7H2zM10 6h2.8L14 8.2V11h-4" />
+      <circle cx="4.5" cy="12" r="1.3" />
+      <circle cx="11.5" cy="12" r="1.3" />
+    </>
+  ),
+  route: (
+    <>
+      <circle cx="4" cy="4" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <path d="M5.7 4H10a2 2 0 0 1 0 4H6a2 2 0 0 0 0 4h4.3" />
+    </>
+  ),
+  post: <path d="M2 4h12v8H2zM2 4.5l6 4.5 6-4.5" />,
+  dots: (
+    <>
+      <circle cx="3.2" cy="8" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="12.8" cy="8" r="1.2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  send: <path d="M14 2L7 9M14 2l-4.5 12.5-2.5-5.5L1.5 6.5z" />,
+  card: (
+    <>
+      <rect x="1.5" y="3.2" width="13" height="9.6" rx="1.6" />
+      <path d="M1.5 6.5h13M4.5 10h3" />
+    </>
+  ),
+  crown: <path d="M2.2 12.5h11.6l.7-7-3.5 2.7L8 3.2 5 8.2 1.5 5.5z" />,
 }
 
 export function Icon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {

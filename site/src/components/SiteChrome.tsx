@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
-import { Footer } from './Footer'
 import { Header } from './Header'
 import { TabBar } from './TabBar'
 import { Ticker } from './site/Ticker'
 
-/** Шапка, подвал и нижняя панель сайта. У CMS (/admin) своя оболочка. */
+/** Шапка и нижняя панель сайта. Футер есть только на главной (HomeView). У CMS (/admin) своя оболочка. */
 export function SiteChrome({ children }: { children: ReactNode }) {
   return (
     <>
@@ -14,7 +13,6 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       <Ticker />
       <Header />
       <main id="main">{children}</main>
-      <Footer />
       <TabBar />
     </>
   )

@@ -1,14 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import { PAGE_HREF, quoteTariff, TARIFF_KIND, type PageKey, type Tariff } from '@/lib/cms-content'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
+import { PAGE_HREF, quoteTariff, type PageKey, type Tariff } from '@/lib/cms-content'
+import { useActiveBuyer, useAuth } from '@/lib/client/auth'
+import { useCart } from '@/lib/client/cart'
+import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useContacts, usePage, useTariffs } from '@/lib/client/cms'
 import { kmFromWarehouse } from '@/lib/client/geo'
-import { nearestPostOffice } from '@/lib/europost'
-import { formatMoney } from '@/lib/pricing'
+import type { PostOffice } from '@/lib/europost'
+import { formatMoney, tierDiscount } from '@/lib/pricing'
+import { FullscreenMapPicker } from '../FullscreenMapPicker'
 import { Icon } from '../Icon'
-import { MapPicker, type Picked } from '../MapPicker'
+import type { Picked } from '../MapPicker'
 import { RichText } from './RichText'
 
 function Shell({ k, aside, children }: { k: PageKey; aside?: React.ReactNode; children?: React.ReactNode }) {
@@ -40,7 +45,7 @@ function Shell({ k, aside, children }: { k: PageKey; aside?: React.ReactNode; ch
   )
 }
 
-/** Цена способа доставки словами — как на странице доставки, так и в CMS */
+/** Цена способа доставки словами — используется в админке тарифов */
 export function tariffPrice(t: Tariff) {
   if (t.kind === 'pickup') return 'бесплатно'
   if (t.payer === 'us') return t.minSum ? `бесплатно, за наш счёт · заказ от ${formatMoney(t.minSum, 0)}` : 'бесплатно, за наш счёт'
@@ -50,122 +55,235 @@ export function tariffPrice(t: Tariff) {
   return parts.join(' · ')
 }
 
-/** Мини-калькулятор доставки: вес, сумма и место на карте → все способы с ценой и сроком, как на шаге «Получение» */
-function DeliveryCalc({ tariffs }: { tariffs: Tariff[] }) {
-  const [kg, setKg] = useState('40')
-  const [sum, setSum] = useState('350')
-  const [picked, setPicked] = useState<Picked | null>(null)
-  const [km, setKm] = useState<number | null>(null)
-  const byDistance = tariffs.some((t) => t.perKm > 0 || t.kind === 'post')
-  const bySum = tariffs.some((t) => t.freeFrom > 0 || t.minSum > 0)
+/**
+ * Страница «Доставка» (Figma 59:1143 и 59:1201, комм. 2050710208):
+ * 4 чистые WB-секции: Самовывоз, Доставка по маршруту, Курьером, Европочта.
+ * По кнопке «Рассчитать цену» открывается полноэкранная карта (как в оформлении, но без галочки сохранения).
+ */
+export function DeliveryPage() {
+  const router = useRouter()
+  const tariffs = useTariffs().filter((t) => t.on)
+  const contacts = useContacts()
+  const { user } = useAuth()
+  const buyer = useActiveBuyer()
+  const savedAddresses = buyer.kind === 'company' ? buyer.company.addresses : user?.addresses ?? []
+  const cart = useCart()
+  const idx = useCatalogIndex(cart.length > 0)
+
+  const [mapMode, setMapMode] = useState<'carrier' | 'post' | null>(null)
+  const [courierPick, setCourierPick] = useState<Picked | null>(null)
+  const [courierKm, setCourierKm] = useState<number | null>(null)
+  const [courierBusy, setCourierBusy] = useState(false)
+
+  const [postPick, setPostPick] = useState<PostOffice | null>(null)
+  const [postKm, setPostKm] = useState<number | null>(null)
+  const [postBusy, setPostBusy] = useState(false)
+
+  const carrierTariff = useMemo(() => tariffs.find((t) => t.kind === 'carrier'), [tariffs])
+  const postTariff = useMemo(() => tariffs.find((t) => t.kind === 'post'), [tariffs])
+
+  // Вес и сумма: если в корзине есть товары — считаем по ним; иначе берём ориентировочный заказ 20 кг
+  const basis = useMemo(() => {
+    if (cart.length > 0 && idx) {
+      let weight = 0
+      let sum = 0
+      for (const row of cart) {
+        const item = idx.get(row.s)
+        if (!item) continue
+        const disc = tierDiscount(row.q, item.m)
+        const unit = item.p * (1 - disc / 100)
+        weight += item.w * row.q
+        sum += unit * row.q
+      }
+      if (weight > 0 || sum > 0) {
+        return { weight: Math.max(1, weight), sum, fromCart: true }
+      }
+    }
+    return { weight: 20, sum: 200, fromCart: false }
+  }, [cart, idx])
+
   useEffect(() => {
-    if (!picked) return
+    if (!courierPick) return
     let alive = true
-    void kmFromWarehouse(picked.point).then((d) => alive && setKm(d))
+    setCourierBusy(true)
+    void kmFromWarehouse(courierPick.point)
+      .then((km) => {
+        if (alive) setCourierKm(km)
+      })
+      .finally(() => {
+        if (alive) setCourierBusy(false)
+      })
     return () => {
       alive = false
     }
-  }, [picked])
-  const n = (v: string) => Math.max(0, Number(v.replace(',', '.')) || 0)
-  const quotes = tariffs.map((t) => quoteTariff(t, n(kg), n(sum), formatMoney, 'person', km))
-  const nearest = picked ? nearestPostOffice(picked.point.lat, picked.point.lon) : null
-  return (
-    <div className="panel stack">
-      <h3>Рассчитать доставку</h3>
-      <div className="form-grid">
-        {/* Без поля суммы вес — на всю ширину карточки: ровный правый край, как у поиска адреса */}
-        <div className={`field${bySum ? '' : ' full'}`}>
-          <label htmlFor="dc-kg">Вес заказа, кг</label>
-          <input className="input mono" id="dc-kg" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} />
-        </div>
-        {/* Сумма влияет только на «бесплатно от» и «заказ от» — без таких условий поле не показываем */}
-        {bySum && (
-          <div className="field">
-            <label htmlFor="dc-sum">Сумма товаров, р.</label>
-            <input className="input mono" id="dc-sum" inputMode="decimal" value={sum} onChange={(e) => setSum(e.target.value)} />
-          </div>
-        )}
-      </div>
-      {byDistance && (
-        <div className="field">
-          <span className="label">Куда везти {km != null && <span className="dim">· {km} км от склада</span>}</span>
-          <MapPicker value={picked} onChange={setPicked} />
-        </div>
-      )}
-      <ul className="dc-list">
-        {quotes.map((q) => (
-          <li key={q.t.id} className={q.ok ? '' : 'off'}>
-            <span>
-              <b>{q.t.title}</b>
-              <span className="tiny dim block">{q.ok ? q.t.days : q.reason}</span>
-              {/* Европочта — до отделения: показываем ближайшее к выбранному месту */}
-              {q.ok && q.t.kind === 'post' && (
-                <span className="tiny dim block">
-                  {nearest ? (
-                    <>
-                      ближайшее отделение № {nearest.p.n} · {nearest.km < 1 ? 'меньше 1 км' : `${String(nearest.km).replace('.', ',')} км`}
-                      <span className="block">
-                        г. {nearest.p.city}, {nearest.p.address}
-                      </span>
-                    </>
-                  ) : (
-                    'до отделения · отметьте место — покажем ближайшее'
-                  )}
-                </span>
-              )}
-            </span>
-            <span className="mono">{!q.ok ? '—' : !q.cost ? 'бесплатно' : q.byKm ? `от ${formatMoney(q.cost)}` : `≈ ${formatMoney(q.cost)}`}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="tiny dim">Вес заказа сайт считает сам — в корзине и при оформлении. {byDistance ? 'Цена курьера зависит от расстояния до склада в Гродно' : ''}</p>
-    </div>
-  )
-}
+  }, [courierPick])
 
-export function DeliveryPage() {
-  const tariffs = useTariffs().filter((t) => t.on)
-  const c = useContacts()
+  useEffect(() => {
+    if (!postPick) return
+    let alive = true
+    setPostBusy(true)
+    void kmFromWarehouse({ lat: postPick.lat, lon: postPick.lon })
+      .then((km) => {
+        if (alive) setPostKm(km)
+      })
+      .finally(() => {
+        if (alive) setPostBusy(false)
+      })
+    return () => {
+      alive = false
+    }
+  }, [postPick])
+
+  const courierQuote = useMemo(() => {
+    if (!courierPick || !carrierTariff) return null
+    return quoteTariff(carrierTariff, basis.weight, basis.sum, formatMoney, 'person', courierKm)
+  }, [courierPick, carrierTariff, basis, courierKm])
+
+  const postQuote = useMemo(() => {
+    if (!postPick || !postTariff) return null
+    return quoteTariff(postTariff, basis.weight, basis.sum, formatMoney, 'person', postKm)
+  }, [postPick, postTariff, basis, postKm])
+
+  const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
+    else router.push('/')
+  }
+
   return (
-    <Shell
-      k="delivery"
-      aside={
-        <>
-          <DeliveryCalc tariffs={tariffs} />
-          <div className="panel">
-            <h3>Склад и самовывоз</h3>
-            <div className="iline small"><Icon name="pin" size={13} /><span>{c.address}</span></div>
-            <div className="iline small muted"><Icon name="clock" size={13} /><span>{c.hours}</span></div>
-            {c.mapUrl && (
-              <a className="link small" href={c.mapUrl} target="_blank" rel="noopener noreferrer">
-                Проложить маршрут →
-              </a>
-            )}
+    <div className="ux-app-page ux-delivery-page">
+      <header className="ux-appbar">
+        <div className="ux-appbar-in">
+          <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBack}>
+            <Icon name="back" size={18} />
+          </button>
+          <h1 className="ux-appbar-title">Доставка</h1>
+          <span className="ux-appbar-spacer" aria-hidden="true" />
+        </div>
+      </header>
+
+      <div className="wrap ux-micro-wrap ux-sheet-stack">
+        {/* 1. Самовывоз */}
+        <section className="ux-sheet-card ux-deliv-sec">
+          <h2 className="ux-deliv-title">Самовывоз</h2>
+          <p className="ux-deliv-sub">в Гродно</p>
+          <div className="ux-deliv-meta">
+            <span className="ux-deliv-meta-k">Адрес склада</span>
+            <span className="ux-deliv-meta-v">{contacts.address}</span>
           </div>
-        </>
-      }
-    >
-      <h2>Способы получения</h2>
-      <div className="tariffs">
-        {tariffs.map((t) => (
-          <div key={t.id} className="tariff">
-            <span className="feature-ic">
-              <Icon name={t.kind === 'pickup' ? 'pin' : t.kind === 'post' ? 'mail' : 'truck'} size={18} />
-            </span>
-            <div>
-              <h3>{t.title}</h3>
-              {!t.title.startsWith(TARIFF_KIND[t.kind]) && <p className="tiny dim">{TARIFF_KIND[t.kind]}</p>}
-              <p className="small">{t.note}</p>
-              <p className="small">
-                <b>{tariffPrice(t)}</b> · {t.days}
-                {t.cod === 'yes' && ' · можно оплатить при получении'}
-                {t.cod === 'only' && ' · оплата только наложенным платежом'}
-              </p>
+        </section>
+
+        {/* 2. Доставка по маршруту */}
+        <section className="ux-sheet-card ux-deliv-sec">
+          <h2 className="ux-deliv-title">Доставка по маршруту</h2>
+          <p className="ux-deliv-sub">Заказ забираете в согласованном месте вашего города, по маршруту нашей машины</p>
+          <div className="ux-deliv-free">Бесплатно</div>
+        </section>
+
+        {/* 3. Курьером */}
+        <section className="ux-sheet-card ux-deliv-sec">
+          <div className="ux-deliv-head">
+            <div className="ux-deliv-head-copy">
+              <h2 className="ux-deliv-title">Курьером</h2>
+              <p className="ux-deliv-sub">до указанного адреса</p>
             </div>
+            <button type="button" className="ux-deliv-btn" onClick={() => setMapMode('carrier')}>
+              Рассчитать цену
+            </button>
           </div>
-        ))}
+
+          {courierPick && (
+            <div className="ux-deliv-result">
+              <div className="ux-deliv-picked">
+                <Icon name="pin" size={18} className="ux-deliv-pin" />
+                <span>{courierPick.address}</span>
+              </div>
+              <div className="ux-deliv-sep" />
+              <div className="ux-deliv-cost-row">
+                {courierBusy ? (
+                  <span className="ux-deliv-calc-wait">Считаем стоимость…</span>
+                ) : courierQuote?.ok ? (
+                  <>
+                    <span className="ux-deliv-cost-label">
+                      Стоимость{courierKm != null ? ` (${courierKm} км от Гродно)` : ''}
+                    </span>
+                    <b className="ux-deliv-price">{courierQuote.cost ? formatMoney(courierQuote.cost) : 'Бесплатно'}</b>
+                  </>
+                ) : courierQuote?.reason ? (
+                  <span className="ux-deliv-reason">{courierQuote.reason}</span>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 4. Европочта */}
+        <section className="ux-sheet-card ux-deliv-sec">
+          <div className="ux-deliv-head">
+            <div className="ux-deliv-head-copy">
+              <h2 className="ux-deliv-title">Европочта</h2>
+              <p className="ux-deliv-sub">до ближайшего отделения</p>
+            </div>
+            <button type="button" className="ux-deliv-btn" onClick={() => setMapMode('post')}>
+              Рассчитать цену
+            </button>
+          </div>
+
+          {postPick && (
+            <div className="ux-deliv-result">
+              <div className="ux-deliv-picked">
+                <Icon name="pin" size={18} className="ux-deliv-pin" />
+                <span>
+                  г. {postPick.city}, {postPick.address} (отд. № {postPick.n})
+                </span>
+              </div>
+              <div className="ux-deliv-sep" />
+              <div className="ux-deliv-cost-row">
+                {postBusy ? (
+                  <span className="ux-deliv-calc-wait">Считаем стоимость…</span>
+                ) : postQuote?.ok ? (
+                  <>
+                    <span className="ux-deliv-cost-label">
+                      {basis.fromCart ? `Стоимость (≈ ${Math.round(basis.weight).toLocaleString('ru-RU')} кг)` : 'Ориентировочно (20 кг)'}
+                    </span>
+                    <b className="ux-deliv-price">{postQuote.cost ? formatMoney(postQuote.cost) : 'Бесплатно'}</b>
+                  </>
+                ) : postQuote?.reason ? (
+                  <span className="ux-deliv-reason">{postQuote.reason}</span>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </section>
       </div>
-    </Shell>
+
+      {/* Полноэкранная карта выбора адреса (без галочки сохранения, комм. 2050710208) */}
+      {mapMode === 'carrier' && (
+        <FullscreenMapPicker
+          mode="address"
+          saved={savedAddresses}
+          initialValue={courierPick}
+          allowSave={false}
+          onBack={() => setMapMode(null)}
+          onConfirm={(picked) => {
+            setCourierPick(picked)
+            setMapMode(null)
+          }}
+        />
+      )}
+
+      {/* Полноэкранная карта выбора отделения Европочты */}
+      {mapMode === 'post' && (
+        <FullscreenMapPicker
+          mode="post"
+          initialPost={postPick}
+          onBack={() => setMapMode(null)}
+          onConfirm={(office) => {
+            setPostPick(office)
+            setMapMode(null)
+          }}
+        />
+      )}
+    </div>
   )
 }
 

@@ -2,69 +2,102 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
 import { useCartCount } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
-import { AccountMenuItems } from './header-client'
-import { Icon } from './Icon'
 
 /**
- * Нижняя панель на телефоне: каталог, корзина и кабинет всегда под пальцем. После входа «Кабинет» открывает
- * то же меню, что в шапке на компьютере, шторкой снизу: «Покупаю для», кабинет, заказы, выход.
+ * Нижняя панель навигации в стиле WB — только чистые иконки (без подписей):
+ * Домик (Главная) → Список с поиском (Каталог) → Корзина → Калькулятор → Профиль.
  */
+function TabIcon({ kind }: { kind: 'home' | 'catalog' | 'cart' | 'calc' | 'profile' }) {
+  switch (kind) {
+    case 'home':
+      return (
+        <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M11.17 2.58a1.35 1.35 0 0 1 1.66 0l8.2 6.45c.46.36.72.91.72 1.49v8.73A2.25 2.25 0 0 1 19.5 21.5h-4.25a1 1 0 0 1-1-1v-5.25a1.25 1.25 0 0 0-1.25-1.25h-2a1.25 1.25 0 0 0-1.25 1.25v5.25a1 1 0 0 1-1 1H4.5a2.25 2.25 0 0 1-2.25-2.25v-8.73c0-.58.26-1.13.72-1.49l8.2-6.45Z"
+          />
+        </svg>
+      )
+    case 'catalog':
+      return (
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true">
+          <path
+            d="M3.5 6.5h6.5M3.5 12h6.5M3.5 17.5h12"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <circle cx="15.8" cy="10.2" r="4.3" stroke="currentColor" strokeWidth="2.3" />
+          <path d="M19.1 13.5 21.5 16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      )
+    case 'cart':
+      return (
+        <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M2.5 4.25a1.1 1.1 0 0 1 1.1-1.1h2.15a1.4 1.4 0 0 1 1.36 1.07l.48 1.98h12.66a1.25 1.25 0 0 1 1.22 1.54l-1.48 6.45a2.3 2.3 0 0 1-2.24 1.78H9.22a2.3 2.3 0 0 1-2.24-1.76L5.12 5.35H3.6a1.1 1.1 0 0 1-1.1-1.1Z"
+          />
+          <circle cx="9.6" cy="19.6" r="1.85" fill="currentColor" />
+          <circle cx="17.2" cy="19.6" r="1.85" fill="currentColor" />
+        </svg>
+      )
+    case 'calc':
+      return (
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M6.5 2.5A2.75 2.75 0 0 0 3.75 5.25v13.5a2.75 2.75 0 0 0 2.75 2.75h11a2.75 2.75 0 0 0 2.75-2.75V5.25a2.75 2.75 0 0 0-2.75-2.75h-11ZM7.25 5.75a.75.75 0 0 0-.75.75v2.25c0 .41.34.75.75.75h9.5a.75.75 0 0 0 .75-.75V6.5a.75.75 0 0 0-.75-.75h-9.5ZM8 12.25a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm-8 4a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z"
+          />
+        </svg>
+      )
+    case 'profile':
+      return (
+        <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
+          <circle cx="12" cy="7.75" r="4.25" fill="currentColor" />
+          <path
+            fill="currentColor"
+            d="M4.2 19.65c0-3.45 3.35-5.9 7.8-5.9s7.8 2.45 7.8 5.9c0 .75-.6 1.35-1.35 1.35H5.55a1.35 1.35 0 0 1-1.35-1.35Z"
+          />
+        </svg>
+      )
+  }
+}
+
 export function TabBar() {
   const path = usePathname()
   const count = useCartCount()
   const user = useSession()
-  // Шторка: открыта, закрывается (доигрывает анимацию ухода вниз) или нет её
-  const [menu, setMenu] = useState<'open' | 'closing' | null>(null)
-  const close = () => {
-    setMenu((m) => (m === 'open' ? 'closing' : m))
-    setTimeout(() => setMenu((m) => (m === 'closing' ? null : m)), 200)
-  }
-  // Перешли на другую страницу (в том числе из меню) — шторку закрываем
-  useEffect(() => setMenu(null), [path])
-  useEffect(() => {
-    if (menu !== 'open') return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [menu])
-  const items = [
-    { href: '/', label: 'Главная', icon: 'home', on: path === '/' },
-    { href: '/catalog', label: 'Каталог', icon: 'grid', on: path.startsWith('/catalog') || path.startsWith('/product') },
-    { href: '/cart', label: 'Корзина', icon: 'cart', on: path === '/cart' || path === '/checkout', badge: count },
+
+  const items: { href: string; label: string; kind: 'home' | 'catalog' | 'cart' | 'calc' | 'profile'; on: boolean; badge?: number }[] = [
+    { href: '/', label: 'Главная', kind: 'home', on: path === '/' },
+    {
+      href: '/catalog',
+      label: 'Каталог',
+      kind: 'catalog',
+      on: path.startsWith('/catalog') || path.startsWith('/product') || path.startsWith('/collection') || path.startsWith('/search'),
+    },
+    { href: '/cart', label: 'Корзина', kind: 'cart', on: path === '/cart' || path === '/checkout', badge: count },
+    { href: '/calculator', label: 'Калькулятор', kind: 'calc', on: path.startsWith('/calculator') },
+    user
+      ? { href: '/account', label: 'Профиль', kind: 'profile', on: path.startsWith('/account') }
+      : { href: '/login', label: 'Войти', kind: 'profile', on: path === '/login' || path === '/register' },
   ]
+
   return (
-    <>
-      {menu && user && (
-        <>
-          <div className={`acc-sheet-bg${menu === 'closing' ? ' closing' : ''}`} onClick={close} aria-hidden="true" />
-          <div className={`acc-pop acc-sheet${menu === 'closing' ? ' closing' : ''}`} role="menu" aria-label="Меню кабинета">
-            <AccountMenuItems onClose={close} />
-          </div>
-        </>
-      )}
-      <nav className="tabbar" aria-label="Быстрая навигация">
-        {items.map((i) => (
-          <Link key={i.label} href={i.href} aria-current={i.on ? 'page' : undefined} prefetch={false}>
-            <Icon name={i.icon} size={21} />
-            {i.label}
-            {i.badge ? <span className="badge">{i.badge}</span> : null}
-          </Link>
-        ))}
-        {user ? (
-          <button type="button" aria-haspopup="menu" aria-expanded={menu === 'open'} aria-current={path.startsWith('/account') ? 'page' : undefined} onClick={() => (menu === 'open' ? close() : setMenu('open'))}>
-            <Icon name="user" size={21} />
-            Кабинет
-          </button>
-        ) : (
-          <Link href="/login" aria-current={path === '/login' ? 'page' : undefined} prefetch={false}>
-            <Icon name="user" size={21} />
-            Войти
-          </Link>
-        )}
-      </nav>
-    </>
+    <nav className="tabbar ux-wb-tabbar" aria-label="Быстрая навигация">
+      {items.map((i) => (
+        <Link key={i.kind} href={i.href} aria-label={i.label} aria-current={i.on ? 'page' : undefined} prefetch={false}>
+          <span className="ux-tab-ic-wrap">
+            <TabIcon kind={i.kind} />
+            {i.badge ? <span className="badge">{i.badge > 99 ? '99+' : i.badge}</span> : null}
+          </span>
+        </Link>
+      ))}
+    </nav>
   )
 }

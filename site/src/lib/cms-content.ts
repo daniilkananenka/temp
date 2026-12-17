@@ -48,7 +48,7 @@ export const DEFAULT_HOME: HomeSettings = {
     { slug: 'omu-osennee-3-kg', badge: '', title: 'Удобрения на осень', tone: 'clay', link: '/news' },
     { slug: 'gorshok-d9sm-h70mm-obem-03l-formovannyj', badge: '0,2–80 л', title: 'Горшки для рассады', tone: 'ink', link: '/catalog/gorshki-i-kontejnery' },
   ],
-  ticker: { on: true, text: 'До 30 ноября — скидка 11% на удобрения и грунты для осенней посадки', link: '/news' },
+  ticker: { on: true, text: 'До 30 ноября скидка 11% на удобрения и грунты для осенней посадки', link: '/catalog/grunty-i-udobreniya' },
   bannersPlace: 'middle',
   novelties: DEFAULT_NOVELTIES,
 }
@@ -132,7 +132,7 @@ export const DEFAULT_CONTACTS: Contacts = {
     { kind: 'viber', url: 'viber://chat?number=%2B375333100396' },
     { kind: 'telegram', url: 'https://t.me/amina_corp' },
     { kind: 'instagram', url: 'https://instagram.com/amina_international' },
-    { kind: 'youtube', url: 'https://youtube.com/@amina' },
+    { kind: 'youtube', url: 'https://www.youtube.com/@aminatrade' },
     { kind: 'vk', url: 'https://vk.com/id830299657' },
   ],
 }
@@ -229,7 +229,7 @@ export type Quote = { t: Tariff; cost: number; ok: boolean; reason?: string; byK
 export function quoteTariff(t: Tariff, weight: number, sum: number, fmt: (v: number) => string, buyer: 'company' | 'person' = 'person', km: number | null = null): Quote {
   // Только наложенный платёж — это оплата при получении, а организации платят по счёту
   if (t.cod === 'only' && buyer === 'company') return { t, cost: 0, ok: false, reason: 'только с наложенным платежом — для частных лиц' }
-  if (t.maxKg && weight > t.maxKg) return { t, cost: 0, ok: false, reason: `до ${t.maxKg} кг, в заказе ≈ ${Math.round(weight)} кг` }
+  if (t.maxKg && weight > t.maxKg) return { t, cost: 0, ok: false, reason: `до ${t.maxKg} кг, в заказе ≈ ${Math.round(weight).toLocaleString('ru-RU')} кг` }
   if (t.minSum && sum < t.minSum) return { t, cost: 0, ok: false, reason: `от ${fmt(t.minSum)} товаров, не хватает ${fmt(t.minSum - sum)}` }
   if (t.payer === 'us' || (t.freeFrom && sum >= t.freeFrom)) return { t, cost: 0, ok: true }
   const byKm = t.perKm > 0 && km == null
@@ -359,7 +359,17 @@ export function parseContacts(v: unknown): Contacts | null {
       }).slice(0, 20)
     : []
   const socials = Array.isArray(v.socials)
-    ? v.socials.flatMap((s): Social[] => (isObj(s) && SOCIAL_KINDS.includes(s.kind as SocialKind) && /^(https?:|viber:|tg:)/.test(str(s.url, 300)) ? [{ kind: s.kind as SocialKind, url: str(s.url, 300) }] : [])).slice(0, 12)
+    ? v.socials
+        .flatMap((s): Social[] => {
+          if (!isObj(s) || !SOCIAL_KINDS.includes(s.kind as SocialKind)) return []
+          let url = str(s.url, 300)
+          if (!/^(https?:|viber:|tg:)/.test(url)) return []
+          if (s.kind === 'youtube' && /^https?:\/\/(www\.)?youtube\.com\/@amina\/?$/i.test(url)) {
+            url = 'https://www.youtube.com/@aminatrade'
+          }
+          return [{ kind: s.kind as SocialKind, url }]
+        })
+        .slice(0, 12)
     : []
   const map = str(v.mapUrl, 400)
   return {

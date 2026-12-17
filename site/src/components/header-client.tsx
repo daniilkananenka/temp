@@ -10,7 +10,9 @@ import { setActiveBuyer, useActiveBuyer } from '@/lib/client/auth'
 import { logout, useSession } from '@/lib/client/db'
 import { companyTitle } from '@/lib/model'
 import { formatMoney } from '@/lib/pricing'
+import { openAuthDialog } from './AuthForms'
 import { Icon } from './Icon'
+import { openSearchOverlay } from './SearchOverlay'
 
 export function CartLink() {
   const count = useCartCount()
@@ -24,9 +26,8 @@ export function CartLink() {
 }
 
 /**
- * Меню аккаунта: кто вошёл, «Покупаю для» (от выбора — цены в каталоге, скидка в корзине и покупатель в оформлении,
- * как переключение аккаунта в больших B2B-магазинах), кабинет, заказы, выход. Одно и то же на компьютере
- * (выпадает из шапки) и на телефоне (шторка из «Кабинета» в нижней панели).
+ * Поповер меню аккаунта на компьютере (Figma 43:565, комм. 2050324320):
+ * Имя + телефон, «Покупаю для» (Физическое лицо + организации), Заказы, Чат, Профиль, Выйти.
  */
 export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   const user = useSession()
@@ -42,43 +43,35 @@ export function AccountMenuItems({ onClose }: { onClose: () => void }) {
     <>
       <div className="acc-who">
         <b>{who}</b>
-        {user.name && <span className="tiny dim">{user.email || user.phone}</span>}
+        {user.name && <span className="tiny dim">{user.phone}</span>}
       </div>
-      {b.companies.length > 0 && (
-        <>
-          <span className="acc-h">Покупаю для</span>
-          {b.companies.map((c) => (
-            <button key={c.id} type="button" role="menuitemradio" aria-checked={b.company?.id === c.id} onClick={() => pick(c.id)}>
-              <Icon name="building" size={15} />
-              <span>
-                <b>{companyTitle(c)}</b>
-                <span className="tiny dim">{c.discount > 0 ? `скидка по договору ${c.discount}%` : 'цены каталога'}</span>
-              </span>
-              {b.company?.id === c.id && <Icon name="check" size={15} className="acc-on" />}
-            </button>
-          ))}
-          <button type="button" role="menuitemradio" aria-checked={b.kind === 'person'} onClick={() => pick('person')}>
-            <Icon name="user" size={15} />
-            <span>
-              <b>Частное лицо</b>
-              <span className="tiny dim">для себя, ЕРИП или при получении</span>
-            </span>
-            {b.kind === 'person' && <Icon name="check" size={15} className="acc-on" />}
-          </button>
-        </>
-      )}
+      <span className="acc-h">Покупаю для</span>
+      <button type="button" role="menuitemradio" aria-checked={b.kind === 'person'} onClick={() => pick('person')}>
+        <Icon name="user" size={15} />
+        <span>
+          <b>Физическое лицо</b>
+        </span>
+        {b.kind === 'person' && <Icon name="check" size={15} className="acc-on" />}
+      </button>
+      {b.companies.map((c) => (
+        <button key={c.id} type="button" role="menuitemradio" aria-checked={b.company?.id === c.id} onClick={() => pick(c.id)}>
+          <Icon name="building" size={15} />
+          <span>
+            <b>{companyTitle(c)}</b>
+          </span>
+          {b.company?.id === c.id && <Icon name="check" size={15} className="acc-on" />}
+        </button>
+      ))}
       <div className="acc-links">
-        <Link href="/account" role="menuitem" onClick={onClose}>
-          <Icon name="home" size={15} /> Кабинет
-        </Link>
         <Link href="/account/orders" role="menuitem" onClick={onClose}>
           <Icon name="box" size={15} /> Заказы
         </Link>
-        {b.companies.length === 0 && (
-          <Link href="/account/companies/new" role="menuitem" onClick={onClose}>
-            <Icon name="building" size={15} /> Покупаю для организации или ИП
-          </Link>
-        )}
+        <Link href="/account/chat" role="menuitem" onClick={onClose}>
+          <Icon name="chat" size={15} /> Чат
+        </Link>
+        <Link href="/account/profile" role="menuitem" onClick={onClose}>
+          <Icon name="user" size={15} /> Профиль
+        </Link>
         <button
           type="button"
           role="menuitem"
@@ -110,10 +103,16 @@ export function AccountLink() {
   }, [open])
   if (!user) {
     return (
-      <Link className="icon-btn" href="/login">
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={() => {
+          openAuthDialog()
+        }}
+      >
         <Icon name="user" size={20} />
         <span className="lbl">Войти</span>
-      </Link>
+      </button>
     )
   }
   // Имя спрашиваем только при первом заказе — до этого показываем номер
@@ -195,7 +194,18 @@ export function SearchBox() {
           setOpen(true)
           setActive(-1)
         }}
-        onFocus={() => {
+        onPointerDown={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth <= 760) {
+            e.preventDefault()
+            openSearchOverlay(q)
+          }
+        }}
+        onFocus={(e) => {
+          if (typeof window !== 'undefined' && window.innerWidth <= 760) {
+            e.currentTarget.blur()
+            openSearchOverlay(q)
+            return
+          }
           setOpen(true)
           if (!idx) loadIndex().then(setIdx)
         }}

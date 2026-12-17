@@ -1,80 +1,180 @@
 'use client'
 
-import { enterToNextField } from '@/lib/client/forms'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CompanyList } from '@/components/account/CompanyList'
+import { useEffect, useState } from 'react'
+import { AddAddressOverlay } from '@/components/AddAddressOverlay'
 import { Icon } from '@/components/Icon'
+import { useAccount, useAuth } from '@/lib/client/auth'
+import { addUserAddress, logout, removeUserAddress, updateUser } from '@/lib/client/db'
 import { toast } from '@/components/Toaster'
-import { useAuth } from '@/lib/client/auth'
-import { logout, resetDemo, updateUser } from '@/lib/client/db'
+import { companyTitle } from '@/lib/model'
+import { SITE } from '@/lib/site'
 
-export default function ProfilePage() {
-  const { user } = useAuth()
+/**
+ * Настройки профиля (Figma 43:567 + стрелка 47:1038 на добавление адреса 47:871):
+ * Имя, Номер телефона, Адреса (N/10 + добавить + удалить), Организации (+ добавить новую).
+ */
+export default function ProfileSettingsPage() {
   const router = useRouter()
+  const { user } = useAuth()
+  const { companies } = useAccount()
+  const [name, setName] = useState(user?.name ?? '')
+  const [addingAddr, setAddingAddr] = useState(false)
+
+  useEffect(() => {
+    if (user) setName(user.name)
+  }, [user?.name, user])
+
   if (!user) return null
+
+  const addresses = user.addresses ?? []
+
+  const saveName = () => {
+    const clean = name.trim()
+    if (clean !== user.name) {
+      updateUser({ name: clean })
+      toast('Имя сохранено')
+    }
+  }
+
   return (
-    <div className="stack-lg narrow">
-      <h1 className="page-title">Профиль</h1>
-      <form
-        onKeyDown={enterToNextField}
-        className="panel stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const f = new FormData(e.currentTarget)
-          const email = String(f.get('email') ?? '').trim().toLowerCase()
-          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return toast({ text: 'Проверьте e-mail', key: 'profile' })
-          // Телефон — это вход (код приходит в SMS), его не меняем; имя и почту — свободно, почту можно и стереть
-          updateUser({ name: String(f.get('name') ?? '').trim(), email })
-          toast({ text: 'Профиль сохранён', key: 'profile' })
-        }}
-      >
-        <div className="form-grid">
-          <div className="field full">
-            <label htmlFor="p-name">Имя</label>
-            <input className="input" id="p-name" name="name" defaultValue={user.name} />
-          </div>
-          <div className="field">
-            <label htmlFor="p-phone">Телефон для входа</label>
-            <input className="input" id="p-phone" value={user.phone} readOnly disabled />
-            <span className="tiny dim">На него приходит код для входа, поэтому не меняется</span>
-          </div>
-          <div className="field">
-            <label htmlFor="p-email">
-              E-mail <span className="dim">— необязательно</span>
-            </label>
-            <input className="input" id="p-email" name="email" type="email" defaultValue={user.email} placeholder="name@company.by" />
-          </div>
+    <div className="ux-profile-shell">
+      <div className="ux-appbar">
+        <div className="wrap ux-appbar-in">
+          <Link className="ux-circle-btn" href="/account" aria-label="Назад в аккаунт" prefetch={false}>
+            <Icon name="back" size={19} />
+          </Link>
+          <h1 className="ux-appbar-title">Настройки профиля</h1>
+          <span className="ux-tool-spacer" />
         </div>
-        <div className="row">
-          <button className="btn btn-primary">Сохранить</button>
-        </div>
-      </form>
-      <CompanyList />
-      <div className="panel stack">
-        <div className="row">
-          {user.demo && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => {
-                resetDemo()
-                router.push('/account')
+      </div>
+
+      <div className="wrap ux-acc-wrap ux-confirm-stack">
+        {/* Личные данные */}
+        <div className="ux-white-card ux-profile-fields">
+          <label className="ux-field-group">
+            <span>Имя</span>
+            <input
+              className="ux-soft-input"
+              value={name}
+              placeholder="Введите имя"
+              onChange={(e) => setName(e.target.value)}
+              onBlur={saveName}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.currentTarget.blur()
+                }
               }}
-            >
-              <Icon name="repeat" size={15} /> Вернуть демо-данные к началу
-            </button>
-          )}
+            />
+          </label>
+
+          <div className="ux-field-group">
+            <span>Номер телефона</span>
+            <div className="ux-soft-input readonly">{user.phone}</div>
+          </div>
+        </div>
+
+        {/* Адреса (N/10) */}
+        <div className="ux-white-card ux-list-card">
+          <div className="ux-list-card-head">
+            <h2>Адреса</h2>
+            <span className="ux-list-counter">{addresses.length}/10</span>
+          </div>
+
           <button
             type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              logout(() => router.push('/'))
-            }}
+            className="ux-add-row-btn"
+            disabled={addresses.length >= 10}
+            onClick={() => setAddingAddr(true)}
           >
-            <Icon name="logout" size={15} /> Выйти
+            <span className="ux-add-row-ic">
+              <Icon name="plus" size={18} />
+            </span>
+            <span>Добавить новый</span>
+          </button>
+
+          {addresses.length > 0 && (
+            <ul className="ux-entity-list">
+              {addresses.map((a) => (
+                <li key={a.id} className="ux-entity-row">
+                  <span className="ux-entity-ic">
+                    <Icon name="pin" size={18} />
+                  </span>
+                  <span className="ux-entity-text">{a.address}</span>
+                  <button
+                    type="button"
+                    className="ux-icon-trash"
+                    aria-label={`Удалить адрес ${a.address}`}
+                    onClick={() => {
+                      removeUserAddress(a.id)
+                      toast('Адрес удалён')
+                    }}
+                  >
+                    <Icon name="trash" size={17} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Организации */}
+        <div className="ux-white-card ux-list-card">
+          <div className="ux-list-card-head">
+            <h2>Организации</h2>
+          </div>
+
+          {companies.length > 0 && (
+            <ul className="ux-entity-list">
+              {companies.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/account/company?id=${encodeURIComponent(c.id)}`} className="ux-org-link-row" prefetch={false}>
+                    <span className="ux-entity-ic">
+                      <Icon name="building" size={18} />
+                    </span>
+                    <span className="ux-org-link-body">
+                      <b>{companyTitle(c)}</b>
+                      <span>
+                        {SITE.taxIdLabel} {c.taxId}
+                      </span>
+                    </span>
+                    <Icon name="chev" size={16} className="ux-cat-row-chev" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <Link href="/account/companies/new" className="ux-add-row-btn" prefetch={false}>
+            <span className="ux-add-row-ic">
+              <Icon name="plus" size={18} />
+            </span>
+            <span>Добавить новую</span>
+          </Link>
+        </div>
+
+        {/* Выйти */}
+        <div className="ux-sheet-card ux-flat-menu">
+          <button type="button" className="ux-flat-menu-row danger" onClick={() => logout(() => router.push('/'))}>
+            <Icon name="logout" size={20} className="ux-flat-menu-ic danger" />
+            <span className="ux-flat-menu-title">Выйти из аккаунта</span>
           </button>
         </div>
       </div>
+
+      {/* Оверлей добавления адреса на карте (Figma 47:871) */}
+      {addingAddr && (
+        <AddAddressOverlay
+          saved={addresses}
+          onClose={() => setAddingAddr(false)}
+          onPick={(p) => {
+            const added = addUserAddress(p.address, p.point)
+            setAddingAddr(false)
+            toast(added ? 'Адрес добавлен' : 'Такой адрес уже сохранён')
+          }}
+        />
+      )}
     </div>
   )
 }

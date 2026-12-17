@@ -10,11 +10,11 @@
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 
-const SITES = { prod: 'amina-demo', dev: 'amina-demo-development' }
+const SITES = { prod: 'amina-demo', dev: 'amina-demo-development', v2: 'amina-demo-v2' }
 const env = process.argv[2]
 const site = SITES[env]
 if (!site) {
-  console.error('Куда выкладывать: node scripts/deploy.mjs dev | prod')
+  console.error('Куда выкладывать: node scripts/deploy.mjs dev | prod | v2')
   process.exit(1)
 }
 
@@ -34,7 +34,7 @@ try {
   // повторяем — уже загруженные файлы второй раз не отправляются
   for (let i = 1; ; i++) {
     try {
-      run(`firebase deploy --only hosting --config ${tmp} --message "${env}: ${version}"`)
+      run(`npx -y firebase-tools deploy --only hosting --config ${tmp} --message "${env}: ${version}"`)
       break
     } catch (e) {
       if (i === 3) throw e

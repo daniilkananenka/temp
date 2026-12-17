@@ -10,42 +10,163 @@ import { toast } from './Toaster'
 
 const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : null)
 
-/**
- * Вход и регистрация — одна форма: номер телефона → код. Новый номер — кабинет создаётся сразу, без анкеты:
- * имя и организацию спросим при оформлении заказа. Дальше — туда, откуда пришли (из корзины — на оформление)
- */
+const fmtCountdown = (sec: number) => {
+  const m = Math.floor(sec / 60)
+  const s = sec % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+type AuthDialogRequest = {
+  next?: string | null
+  onSuccess?: () => void
+}
+
+let openAuthModalFn: ((req: AuthDialogRequest) => void) | null = null
+
+export function openAuthDialog(req: AuthDialogRequest = {}) {
+  if (openAuthModalFn) {
+    openAuthModalFn(req)
+    return true
+  }
+  return false
+}
+
 export function LoginForm() {
-  return <AuthFlow mode="login" />
+  return <AuthPageFlow />
 }
+
 export function RegisterForm() {
-  return <AuthFlow mode="register" />
+  return <AuthPageFlow />
 }
 
-type Step = { at: 'contact' } | { at: 'code'; contact: Contact; sentAt: number; demoCode: string }
-
-function AuthFlow({ mode }: { mode: 'login' | 'register' }) {
+function AuthPageFlow() {
   const router = useRouter()
   const params = useSearchParams()
   const next = safeNext(params.get('next'))
   const wantDemo = params.get('demo') === '1'
   const { ready, user } = useAuth()
-  const [step, setStep] = useState<Step>({ at: 'contact' })
 
   useEffect(() => {
     if (wantDemo) loginDemo()
   }, [wantDemo])
+
   useEffect(() => {
     if (ready && user) router.replace(next ?? '/account')
   }, [ready, user, next, router])
 
   if (wantDemo || (ready && user)) {
     return (
-      <div className="panel center">
-        <div className="spinner" aria-hidden="true" />
-        <p className="muted">{next === '/checkout' ? 'Переходим к оформлению…' : 'Открываем кабинет…'}</p>
+      <div className="ux-flow-screen">
+        <div className="ux-auth-card center">
+          <div className="spinner" aria-hidden="true" />
+          <p className="muted">{next === '/checkout' ? 'Переходим к оформлению…' : 'Открываем кабинет…'}</p>
+        </div>
       </div>
     )
   }
+
+  return (
+    <div className="ux-flow-screen ux-auth-page">
+      <div className="ux-auth-card">
+        <AuthCore
+          backHref={next === '/checkout' ? '/cart' : '/catalog'}
+          onDone={() => router.replace(next ?? '/account')}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Глобальный диалог входа: на ПК — мягкое модальное окно, на телефоне — полноэкранный лист. */
+export function AuthModalHost() {
+  const router = useRouter()
+  const [req, setReq] = useState<AuthDialogRequest | null>(null)
+  const [closing, setClosing] = useState(false)
+  const ref = useRef<HTMLDialogElement>(null)
+  const { ready, user } = useAuth()
+  const handledRef = useRef(false)
+
+  useEffect(() => {
+    openAuthModalFn = (r) => {
+      handledRef.current = false
+      setReq(r)
+    }
+    return () => {
+      openAuthModalFn = null
+    }
+  }, [])
+
+  useEffect(() => {
+    const d = ref.current
+    if (req && d && !d.open) {
+      setClosing(false)
+      d.showModal()
+    }
+  }, [req])
+
+  useEffect(() => {
+    if (!closing) return
+    const t = setTimeout(() => {
+      ref.current?.close()
+      setReq(null)
+      setClosing(false)
+    }, 160)
+    return () => clearTimeout(t)
+  }, [closing])
+
+  useEffect(() => {
+    if (!req || !ready || !user || handledRef.current) return
+    handledRef.current = true
+    const cb = req.onSuccess
+    const next = req.next
+    setClosing(true)
+    if (cb) cb()
+    else if (next) router.push(next)
+  }, [req, ready, user, router])
+
+  const close = () => {
+    if (closing) return
+    setClosing(true)
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      className="modal ux-auth-modal"
+      data-closing={closing || undefined}
+      aria-label="Вход или создание профиля"
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => e.target === ref.current && close()}
+    >
+      {req && (
+        <div className="ux-auth-modal-body">
+          <button type="button" className="ux-circle-btn ux-modal-close" aria-label="Закрыть" onClick={close}>
+            <Icon name="close" size={18} />
+          </button>
+          <AuthCore
+            onDone={() => {
+              if (handledRef.current) return
+              handledRef.current = true
+              const cb = req.onSuccess
+              const next = req.next
+              close()
+              if (cb) cb()
+              else if (next) router.push(next)
+            }}
+          />
+        </div>
+      )}
+    </dialog>
+  )
+}
+
+type Step = { at: 'contact'; phone: string } | { at: 'code'; contact: Contact; sentAt: number; demoCode: string }
+
+export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => void; backHref?: string }) {
+  const [step, setStep] = useState<Step>({ at: 'contact', phone: '' })
 
   const send = (contact: Contact) => {
     const r = sendCode(contact)
@@ -53,96 +174,145 @@ function AuthFlow({ mode }: { mode: 'login' | 'register' }) {
     setStep({ at: 'code', contact, sentAt: Date.now(), demoCode: r.code! })
   }
 
+  if (step.at === 'contact') {
+    return (
+      <ContactStep
+        initialPhone={step.phone}
+        backHref={backHref}
+        onSend={send}
+        onDemo={() => {
+          loginDemo()
+        }}
+      />
+    )
+  }
+
   return (
-    <div className="panel auth-panel">
-      {step.at === 'contact' && (
-        <ContactStep
-          mode={mode}
-          onSend={send}
-          footer={
-            mode === 'login' ? (
-              <>
-                Впервые у нас? Введите номер — <b>кабинет создастся сам</b> после подтверждения кода
-              </>
-            ) : (
-              <>
-                Уже покупали? <Link className="link" href={`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`}>Войдите</Link> — тем же номером, по коду
-              </>
-            )
-          }
-        />
-      )}
-      {step.at === 'code' && (
-        <CodeStep
-          key={step.sentAt}
-          contact={step.contact}
-          sentAt={step.sentAt}
-          demoCode={step.demoCode}
-          onBack={() => setStep({ at: 'contact' })}
-          onResend={() => send(step.contact)}
-          onDone={(r) => {
-            if (!r.known) signUp(step.contact)
-          }}
-        />
-      )}
-    </div>
+    <CodeStep
+      key={step.sentAt}
+      contact={step.contact}
+      sentAt={step.sentAt}
+      demoCode={step.demoCode}
+      onBack={() => setStep({ at: 'contact', phone: step.contact.value })}
+      onResend={() => send(step.contact)}
+      onDone={(r) => {
+        if (!r.known) signUp(step.contact)
+        onDone?.(r.known)
+      }}
+    />
   )
 }
 
-function ContactStep({ mode, onSend, footer }: { mode: 'login' | 'register'; onSend: (c: Contact) => void; footer: React.ReactNode }) {
+function ContactStep({
+  initialPhone,
+  backHref,
+  onSend,
+  onDemo,
+}: {
+  initialPhone: string
+  backHref?: string
+  onSend: (c: Contact) => void
+  onDemo: () => void
+}) {
+  const [phone, setPhone] = useState(initialPhone)
+  const [agreed, setAgreed] = useState(true)
   const [error, setError] = useState('')
-  return (
-    <>
-      <h1 className="h2">{mode === 'login' ? 'Вход в кабинет' : 'Регистрация'}</h1>
-      <p className="muted small" style={{ marginTop: 6 }}>
-        По номеру телефона, без пароля: пришлём код в SMS
-      </p>
 
+  return (
+    <div className="ux-auth-step">
+      {backHref && (
+        <div className="ux-flow-topbar">
+          <Link className="ux-circle-btn" href={backHref} aria-label="Назад">
+            <Icon name="back" size={19} />
+          </Link>
+        </div>
+      )}
+      <h1 className="ux-auth-title">Войти или создать профиль</h1>
       <form
-        className="stack"
-        style={{ marginTop: 18 }}
+        className="ux-auth-form"
         onSubmit={(e) => {
           e.preventDefault()
-          const c = parseContact(String(new FormData(e.currentTarget).get('contact') ?? ''))
-          if (c?.kind !== 'phone') return setError('Введите мобильный номер Беларуси: +375 29 123-45-67')
+          if (!agreed) return setError('Подтвердите согласие с политиками')
+          const c = parseContact(phone)
+          if (c?.kind !== 'phone') return setError('Введите номер в формате +375 29 123-45-67')
           setError('')
           onSend(c)
         }}
       >
-        <div className="field">
-          <label htmlFor="contact">Номер телефона</label>
-          <input className="input input-lg" id="contact" name="contact" type="tel" inputMode="tel" autoComplete="tel" placeholder="+375 29 123-45-67" autoFocus required />
-        </div>
-        {error && <div className="alert alert-error">{error}</div>}
-        <button className="btn btn-primary btn-lg">Получить код</button>
+        <input
+          className="ux-soft-input lg"
+          id="auth-phone"
+          name="contact"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="+375 29 123-45-67"
+          value={phone}
+          onChange={(e) => {
+            setPhone(e.target.value)
+            if (error) setError('')
+          }}
+          aria-label="Номер телефона"
+          autoFocus
+          required
+        />
+        <label className="ux-checkbox-label">
+          <input
+            type="checkbox"
+            className="ux-checkbox"
+            checked={agreed}
+            onChange={(e) => {
+              setAgreed(e.target.checked)
+              if (error) setError('')
+            }}
+          />
+          <span className="ux-checkbox-box" aria-hidden="true">
+            {agreed && <Icon name="check" size={13} />}
+          </span>
+          <span>Согласие с политиками</span>
+        </label>
+        {error && (
+          <p className="ux-field-err" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="ux-primary-cta" disabled={!agreed}>
+          Получить код
+        </button>
       </form>
-      <p className="tiny dim" style={{ marginTop: 10 }}>{footer}</p>
-
-      {mode === 'login' && (
-        <>
-          <div className="divider"><span>или</span></div>
-          <button type="button" className="btn btn-ghost btn-lg btn-block demo-btn" onClick={() => loginDemo()}>
-            <Icon name="spark" size={16} /> Открыть демо-кабинет организации
-          </button>
-          <p className="tiny dim center demo-note">Хозяйство с тремя организациями, коллегами, заказами и просроченным счётом. Изменения видите только вы</p>
-        </>
-      )}
-    </>
+      <div className="ux-auth-demo">
+        <button type="button" className="ux-soft-pill-btn" onClick={onDemo}>
+          Демо-кабинет
+        </button>
+      </div>
+    </div>
   )
 }
 
-/**
- * Код из SMS — шесть ячеек поверх одного прозрачного поля: вставка, автоподстановка кода из SMS и экранный диктор
- * работают как с обычным полем. Кнопки нет — после последней цифры код проверяется сам (onComplete).
- */
-function OtpField({ id, value, onChange, onComplete, error, inputRef, autoFocus }: { id: string; value: string; onChange: (v: string) => void; onComplete: (v: string) => void; error?: boolean; inputRef: React.RefObject<HTMLInputElement | null>; autoFocus?: boolean }) {
+function OtpField({
+  id,
+  value,
+  onChange,
+  onComplete,
+  error,
+  inputRef,
+  autoFocus,
+}: {
+  id: string
+  value: string
+  onChange: (v: string) => void
+  onComplete: (v: string) => void
+  error?: boolean
+  inputRef: React.RefObject<HTMLInputElement | null>
+  autoFocus?: boolean
+}) {
   return (
-    <div className={`otp${error ? ' bad' : ''}`}>
+    <div className={`otp ux-otp${error ? ' bad' : ''}`}>
       <input
         ref={inputRef}
         className="otp-input code-input"
         id={id}
-        aria-label="Код из SMS"
+        aria-label="Код из СМС"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={CODE.len}
@@ -162,7 +332,7 @@ function OtpField({ id, value, onChange, onComplete, error, inputRef, autoFocus 
         }}
       />
       {Array.from({ length: CODE.len }, (_, i) => (
-        <span key={i} aria-hidden="true" className={`otp-cell${value[i] ? ' on' : ''}${i === Math.min(value.length, CODE.len - 1) ? ' cur' : ''}`}>
+        <span key={i} aria-hidden="true" className={`otp-cell ux-otp-cell${value[i] ? ' on' : ''}${i === Math.min(value.length, CODE.len - 1) ? ' cur' : ''}`}>
           {value[i] ?? ''}
         </span>
       ))}
@@ -170,18 +340,36 @@ function OtpField({ id, value, onChange, onComplete, error, inputRef, autoFocus 
   )
 }
 
-function CodeStep({ contact, sentAt, demoCode, onBack, onResend, onDone }: { contact: Contact; sentAt: number; demoCode: string; onBack: () => void; onResend: () => void; onDone: (r: { known: boolean }) => void }) {
+function CodeStep({
+  contact,
+  sentAt,
+  demoCode,
+  onBack,
+  onResend,
+  onDone,
+}: {
+  contact: Contact
+  sentAt: number
+  demoCode: string
+  onBack: () => void
+  onResend: () => void
+  onDone: (r: { known: boolean }) => void
+}) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now())
   const [notice, setNotice] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
-    // Сообщение «приходит» через мгновение, как настоящее
-    const n = setTimeout(() => setNotice(true), 900)
-    return () => (clearInterval(t), clearTimeout(n))
+    const n = setTimeout(() => setNotice(true), 700)
+    return () => {
+      clearInterval(t)
+      clearTimeout(n)
+    }
   }, [])
+
   const wait = Math.max(0, Math.ceil((CODE.resend - (now - sentAt)) / 1000))
 
   const submit = (v: string) => {
@@ -197,31 +385,45 @@ function CodeStep({ contact, sentAt, demoCode, onBack, onResend, onDone }: { con
   }
 
   return (
-    <>
-      <button type="button" className="link-btn small back-link" onClick={onBack}>
-        <Icon name="back" size={14} /> Изменить номер
-      </button>
-      <h1 className="h2">Введите код</h1>
-      <p className="muted small" style={{ marginTop: 6 }}>
-        Отправили SMS на <b className="nowrap">{contact.value}</b>. Код действует <span className="nowrap">10 минут</span>
-      </p>
-      <div className="stack otp-step" style={{ marginTop: 18 }}>
-        <OtpField id="code" value={code} onChange={(v) => (setCode(v), setError(''))} onComplete={submit} error={!!error} inputRef={input} autoFocus />
+    <div className="ux-auth-step">
+      <div className="ux-flow-topbar">
+        <button type="button" className="ux-circle-btn" aria-label="Изменить номер" onClick={onBack}>
+          <Icon name="back" size={19} />
+        </button>
+      </div>
+      <div className="ux-auth-heading-group">
+        <h1 className="ux-auth-title">Введите код из СМС</h1>
+        <p className="ux-auth-sub">Отправили на {contact.value}</p>
+      </div>
+
+      <div className="ux-otp-wrap">
+        <OtpField
+          id="auth-code"
+          value={code}
+          onChange={(v) => {
+            setCode(v)
+            if (error) setError('')
+          }}
+          onComplete={submit}
+          error={!!error}
+          inputRef={input}
+          autoFocus
+        />
         {error && (
-          <span className="hint field-error" role="alert">
+          <p className="ux-field-err center" role="alert">
             {error}
-          </span>
+          </p>
         )}
       </div>
-      <p className="small" style={{ marginTop: 14 }}>
-        {wait > 0 ? (
-          <span className="dim">Отправить снова через {wait} с</span>
-        ) : (
-          <button type="button" className="link-btn" onClick={onResend}>
-            Отправить код ещё раз
-          </button>
-        )}
-      </p>
+
+      {/* Кнопка запроса нового кода не видна до завершения обратного отсчёта */}
+      {wait > 0 ? (
+        <p className="ux-auth-timer">Запросить новый код через {fmtCountdown(wait)}</p>
+      ) : (
+        <button type="button" className="ux-primary-cta" onClick={onResend}>
+          Запросить новый код
+        </button>
+      )}
 
       {notice && (
         <button
@@ -229,7 +431,6 @@ function CodeStep({ contact, sentAt, demoCode, onBack, onResend, onDone }: { con
           className="code-notice"
           aria-label={`Пришёл код ${demoCode}. Нажмите, чтобы подставить`}
           onClick={() => {
-            // Как автоподстановка кода из SMS на телефоне: подставили — и сразу проверяем
             setCode(demoCode)
             setError('')
             setNotice(false)
@@ -237,153 +438,21 @@ function CodeStep({ contact, sentAt, demoCode, onBack, onResend, onDone }: { con
           }}
         >
           <span className="code-notice-ic">
-            <Icon name={contact.kind === 'email' ? 'mail' : 'chat'} size={18} />
-          </span>
-          <span className="code-notice-body">
-            <span className="tiny dim">{contact.kind === 'email' ? 'Почта · Amina' : 'SMS · Amina'} · сейчас · имитация</span>
-            <span>
-              Код для входа: <b className="mono">{demoCode}</b>. Никому его не сообщайте
-            </span>
-            <span className="tiny code-notice-hint">Нажмите — код подставится</span>
-          </span>
-        </button>
-      )}
-    </>
-  )
-}
-
-/**
- * Вход прямо в оформлении заказа: номер → код в том же блоке, без перехода на страницу входа.
- * Знакомый номер — входим в его кабинет (организации, договорные цены и адреса подтянутся сразу),
- * новый — кабинет создаётся без анкеты, имя и организацию спросит само оформление.
- */
-export function InlinePhoneLogin({ onDone }: { onDone?: (known: boolean) => void }) {
-  const [phone, setPhone] = useState('')
-  const [sent, setSent] = useState<{ contact: Contact; at: number; demo: string } | null>(null)
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState(false)
-  const [now, setNow] = useState(Date.now())
-  const codeInput = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (!sent) return
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    const n = setTimeout(() => setNotice(true), 900)
-    return () => (clearInterval(t), clearTimeout(n))
-  }, [sent])
-  const wait = sent ? Math.max(0, Math.ceil((CODE.resend - (now - sent.at)) / 1000)) : 0
-
-  const send = (contact: Contact) => {
-    const r = sendCode(contact)
-    if (r.wait) return toast({ text: `Новый код можно запросить через ${r.wait} с`, key: 'code' })
-    setSent({ contact, at: Date.now(), demo: r.code! })
-    setCode('')
-    setError('')
-    setNotice(false)
-    requestAnimationFrame(() => codeInput.current?.focus())
-  }
-  const submit = (v: string) => {
-    if (!sent) return
-    const r = checkCode(sent.contact, v)
-    if (!r.ok) {
-      setError(r.error)
-      setCode('')
-      codeInput.current?.focus()
-      return
-    }
-    setNotice(false)
-    if (!r.known) signUp(sent.contact)
-    onDone?.(r.known)
-  }
-
-  // Не <form>: блок живёт внутри формы оформления, вложенные формы недопустимы. Enter обрабатываем сами
-  const askCode = () => {
-    const c = parseContact(phone)
-    if (c?.kind !== 'phone') return setError('Введите мобильный номер Беларуси: +375 29 123-45-67')
-    send(c)
-  }
-  const onEnter = (fn: () => void) => (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      fn()
-    }
-  }
-
-  if (!sent) {
-    return (
-      <div className="inline-login">
-        <label htmlFor="il-phone">Номер телефона</label>
-        <div className="inline-login-row">
-          <input className="input" id="il-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+375 29 123-45-67" value={phone} onChange={(e) => (setPhone(e.target.value), setError(''))} onKeyDown={onEnter(askCode)} aria-invalid={error ? true : undefined} />
-          <button type="button" className="btn btn-primary" onClick={askCode}>
-            Получить код
-          </button>
-        </div>
-        {error ? (
-          <span className="hint field-error" role="alert">
-            {error}
-          </span>
-        ) : (
-          <span className="tiny dim">Пришлём код в SMS — без пароля и регистрации. Уже покупали? Подтянем ваши организации и цены</span>
-        )}
-      </div>
-    )
-  }
-
-  return (
-    <div className="inline-login il-code-step">
-      {/* Номер только что ввели — показываем целиком, рядом «Изменить» */}
-      <div className="il-sent">
-        <label htmlFor="il-code">Введите код из SMS</label>
-        <span className="small muted">
-          Отправили на <span className="nowrap">{sent.contact.value}</span>
-          {' · '}
-          <button type="button" className="link-btn" onClick={() => (setSent(null), setNotice(false))}>
-            Изменить
-          </button>
-        </span>
-      </div>
-      {/* Шесть ячеек поверх одного поля: вставка, автоподстановка кода из SMS и диктор работают как с обычным полем.
-          Кнопки нет — код проверяется сам после последней цифры */}
-      <OtpField id="il-code" value={code} onChange={(v) => (setCode(v), setError(''))} onComplete={submit} error={!!error} inputRef={codeInput} />
-      {error && (
-        <span className="hint field-error" role="alert">
-          {error}
-        </span>
-      )}
-      <span className="tiny dim">
-        {wait > 0 ? (
-          <>Отправить снова через {wait} с</>
-        ) : (
-          <button type="button" className="link-btn" onClick={() => send(sent.contact)}>
-            Отправить код ещё раз
-          </button>
-        )}
-      </span>
-      {notice && (
-        <button
-          type="button"
-          className="code-notice"
-          aria-label={`Пришёл код ${sent.demo}. Нажмите, чтобы подставить`}
-          onClick={() => {
-            setNotice(false)
-            setCode(sent.demo)
-            submit(sent.demo)
-          }}
-        >
-          <span className="code-notice-ic">
             <Icon name="chat" size={18} />
           </span>
           <span className="code-notice-body">
-            <span className="tiny dim">SMS · Amina · сейчас · имитация</span>
+            <span className="tiny dim">SMS · Amina</span>
             <span>
-              Код для входа: <b className="mono">{sent.demo}</b>. Никому его не сообщайте
+              Код: <b className="mono">{demoCode}</b>
             </span>
-            <span className="tiny code-notice-hint">Нажмите — код подставится</span>
+            <span className="tiny code-notice-hint">Нажмите, чтобы вставить код</span>
           </span>
         </button>
       )}
     </div>
   )
+}
+
+export function InlinePhoneLogin({ onDone }: { onDone?: (known: boolean) => void }) {
+  return <AuthCore onDone={onDone} />
 }

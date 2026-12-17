@@ -1,13 +1,14 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
-import { calculate, type CalcItem } from '@/lib/calc'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { calculate, type CalcBreakdownRow, type CalcItem, type CalcLine } from '@/lib/calc'
 import { addToCart } from '@/lib/client/cart'
 import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
 import { Icon } from './Icon'
-import { RequestForm } from './RequestForm'
-import { Select, type SelectOption } from './Select'
+import { toast } from './Toaster'
+import { ProductImage } from './ui'
+
 type Defaults = {
   floorShare: number
   defaultArea: number
@@ -22,6 +23,7 @@ type Defaults = {
   coverId?: string
   fastenerId?: string
 }
+
 type Props = {
   softPots: CalcItem[]
   hardPots: CalcItem[]
@@ -31,39 +33,257 @@ type Props = {
   covers: CalcItem[]
   fasteners: CalcItem[]
   defaults: Defaults
-  disclaimer?: string | null
 }
 
-const n = (s: string) => {
+type PickerConfig = {
+  title: string
+  placeholder: string
+  items: CalcItem[]
+  selectedId?: string
+  potTabs?: boolean
+  onSelect: (id: string) => void
+}
+
+type PricedLine = CalcLine & {
+  qty: number
+  unitPrice: number
+  baseUnitPrice: number
+  sum: number
+  discountSum: number
+  fullBreakdown: CalcBreakdownRow[]
+}
+
+const numVal = (s: string) => {
   const v = Number(String(s).replace(',', '.'))
   return Number.isFinite(v) ? v : 0
 }
 
-function Num({ id, label, value, onChange, hint, step = 1 }: { id: string; label: string; value: string; onChange: (v: string) => void; hint?: string; step?: number }) {
+/** Короткие характеристики карточки без артикулов (комм. 2050720264) */
+function itemSpecs(item: CalcItem): string[] {
+  const parts: string[] = []
+  if (item.dims) parts.push(item.dims)
+  else if (item.length && item.diameter) parts.push(`${String(item.length).replace('.', ',')}×${String(item.diameter).replace('.', ',')} см`)
+  else if (item.rollWidth && item.rollLength) parts.push(`${String(item.rollWidth).replace('.', ',')}×${String(item.rollLength).replace('.', ',')} м`)
+
+  if (item.cells) parts.push(`${item.cells} яч.`)
+  else if (item.volLabel) parts.push(item.volLabel)
+  else if (item.volume) parts.push(`${String(item.volume).replace('.', ',')} л`)
+  else if (item.packL) parts.push(`${String(item.packL).replace('.', ',')} л`)
+  else if (item.packKg) parts.push(`${String(item.packKg).replace('.', ',')} кг`)
+
+  const boxStep = item.step || item.minOrder
+  if (boxStep > 1) {
+    parts.push(`${boxStep.toLocaleString('ru-RU')} ${item.unit}. в коробке`)
+  } else if (item.packQty && item.packQty > 1) {
+    parts.push(`${item.packQty.toLocaleString('ru-RU')} шт. в уп.`)
+  }
+  return parts.slice(0, 3)
+}
+
+function ItemSpecRow({ item }: { item: CalcItem }) {
+  const specs = itemSpecs(item)
+  if (!specs.length) return null
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input className="input mono" id={id} inputMode="decimal" step={step} value={value} onChange={(e) => onChange(e.target.value)} />
-      {hint && <span className="hint">{hint}</span>}
+    <div className="ux-calc-specs">
+      {specs.map((s, i) => (
+        <span key={`${s}-${i}`} className="ux-calc-spec-pill">
+          {s}
+        </span>
+      ))}
     </div>
   )
 }
 
-const option = (i: CalcItem, group?: string): SelectOption => ({
-  value: i.id,
-  label: i.name,
-  hint: i.sku ? `арт. ${i.sku}` : undefined,
-  meta: `${formatMoney(i.price)} / ${i.unit}`,
-  img: i.img,
-  group,
-})
-
-function Pick({ id, label, items, value, onChange, groups }: { id: string; label: string; items?: CalcItem[]; value?: string; onChange: (id: string) => void; groups?: [string, CalcItem[]][] }) {
-  const options = groups ? groups.flatMap(([g, list]) => list.map((i) => option(i, g))) : items!.map((i) => option(i))
+function NumField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  step = 1,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (v: string) => void
+  hint?: string
+  step?: number
+}) {
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <Select id={id} options={options} value={value ?? ''} onChange={onChange} thumbs />
+    <div className="ux-calc-field">
+      <label htmlFor={id} className="ux-calc-label">
+        {label}
+      </label>
+      <input
+        id={id}
+        className="ux-field-input ux-calc-input"
+        inputMode="decimal"
+        step={step}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {hint && <span className="ux-calc-hint">{hint}</span>}
+    </div>
+  )
+}
+
+function ItemPickCard({
+  item,
+  placeholder,
+  onClick,
+}: {
+  item?: CalcItem
+  placeholder: string
+  onClick: () => void
+}) {
+  return (
+    <button type="button" className="ux-calc-pick" onClick={onClick}>
+      <span className="ux-calc-pick-img">
+        {item ? (
+          <ProductImage img={item.img ?? null} alt="" cat={item.cat ?? 'gorshki-litye'} sizes="64px" />
+        ) : (
+          <Icon name="box" size={22} />
+        )}
+      </span>
+      <span className="ux-calc-pick-body">
+        <span className="ux-calc-pick-name">{item ? item.name : placeholder}</span>
+        {item && <ItemSpecRow item={item} />}
+      </span>
+      <Icon name="chev" size={16} className="ux-cat-row-chev" />
+    </button>
+  )
+}
+
+function SectionCheckbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="ux-checkbox-label ux-calc-check" aria-label={label}>
+      <input type="checkbox" className="ux-checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="ux-checkbox-box" aria-hidden="true">
+        {checked && <Icon name="check" size={13} />}
+      </span>
+    </label>
+  )
+}
+
+/**
+ * Полноэкранный поиск-выбор товара для калькулятора (комм. 2050718035 и 2050720264):
+ * открывается поверх экрана как WB-поиск, без артикулов.
+ */
+function CalcPickerOverlay({ config, onClose }: { config: PickerConfig; onClose: () => void }) {
+  const [q, setQ] = useState('')
+  const [mat, setMat] = useState<'all' | 'soft' | 'hard'>('all')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 40)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase().replace(/,/g, '.')
+    return config.items.filter((item) => {
+      if (config.potTabs && mat !== 'all') {
+        if (mat === 'soft' && item.cat !== 'gorshki-myagkie') return false
+        if (mat === 'hard' && item.cat !== 'gorshki-litye') return false
+      }
+      if (!query) return true
+      const hay = [item.name, item.dims, item.volLabel, item.material, item.cells ? `${item.cells} ячеек` : '']
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .replace(/,/g, '.')
+      return query.split(/\s+/).every((part) => hay.includes(part))
+    })
+  }, [config.items, config.potTabs, mat, q])
+
+  return (
+    <div className="ux-search-overlay ux-calc-picker-overlay" role="dialog" aria-modal="true" aria-label={config.title}>
+      <div className="ux-so-bar">
+        <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={onClose}>
+          <Icon name="back" size={18} />
+        </button>
+        <div className="ux-so-input-wrap">
+          <Icon name="search" size={17} className="ux-so-ic" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={config.placeholder}
+            autoComplete="off"
+          />
+          {q && (
+            <button type="button" className="ux-so-clear" aria-label="Очистить" onClick={() => setQ('')}>
+              <Icon name="close" size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="ux-so-body">
+        {config.potTabs && (
+          <div className="ux-sheet-card ux-calc-picker-tabs-sheet">
+            <div className="ux-calc-pills" role="group" aria-label="Тип горшка">
+              <button type="button" className={`ux-calc-pill${mat === 'all' ? ' on' : ''}`} onClick={() => setMat('all')}>
+                Все
+              </button>
+              <button type="button" className={`ux-calc-pill${mat === 'soft' ? ' on' : ''}`} onClick={() => setMat('soft')}>
+                Мягкие
+              </button>
+              <button type="button" className={`ux-calc-pill${mat === 'hard' ? ' on' : ''}`} onClick={() => setMat('hard')}>
+                Литые
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="ux-sheet-card ux-calc-picker-list-sheet">
+          {filtered.length > 0 ? (
+            <div className="ux-calc-picker-list">
+              {filtered.map((item) => {
+                const selected = item.id === config.selectedId
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`ux-calc-picker-row${selected ? ' on' : ''}`}
+                    onClick={() => {
+                      config.onSelect(item.id)
+                      onClose()
+                    }}
+                  >
+                    <span className="ux-calc-pick-img">
+                      <ProductImage img={item.img ?? null} alt="" cat={item.cat ?? 'gorshki-litye'} sizes="60px" />
+                    </span>
+                    <span className="ux-calc-pick-body">
+                      <span className="ux-calc-pick-name">{item.name}</span>
+                      <ItemSpecRow item={item} />
+                      <span className="ux-calc-picker-price">
+                        {formatMoney(item.price)} / {item.unit}
+                      </span>
+                    </span>
+                    {selected && <Icon name="check" size={18} className="ux-buyer-tick" />}
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="ux-so-empty">
+              <span className="ux-empty-ic">
+                <Icon name="search" size={26} />
+              </span>
+              <h2 className="ux-empty-title">Ничего не нашлось по запросу</h2>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -71,9 +291,14 @@ function Pick({ id, label, items, value, onChange, groups }: { id: string; label
 export function Calculator(props: Props) {
   const d = props.defaults
   const router = useRouter()
-  const allPots = [...props.softPots, ...props.hardPots]
-  const firstPot = allPots.find((p) => p.shape === 'round' && p.volume && p.volume >= 1) ?? allPots.find((p) => p.volume && p.volume >= 1) ?? allPots[0]
+  const allPots = useMemo(() => [...props.softPots, ...props.hardPots], [props.softPots, props.hardPots])
+  const firstPot =
+    allPots.find((p) => p.shape === 'round' && p.volume && p.volume >= 1) ??
+    allPots.find((p) => p.volume && p.volume >= 1) ??
+    allPots[0]
 
+  const [screen, setScreen] = useState<'form' | 'result'>('form')
+  const [taraOn, setTaraOn] = useState(true)
   const [tara, setTara] = useState<'pot' | 'cassette'>('pot')
   const [potId, setPotId] = useState(firstPot?.id)
   const [casId, setCasId] = useState(props.cassettes[0]?.id)
@@ -84,12 +309,15 @@ export function Calculator(props: Props) {
   const [step, setStep] = useState(String(Math.ceil((firstPot?.diameter ?? 15) + 2)))
   const [stagger, setStagger] = useState(false)
   const [share, setShare] = useState(String(d.floorShare))
+
   const [soilOn, setSoilOn] = useState(true)
   const [soilId, setSoilId] = useState(d.soilId ?? props.soils[0]?.id)
   const [compaction, setCompaction] = useState(String(d.compaction))
+
   const [fertOn, setFertOn] = useState(true)
   const [fertId, setFertId] = useState(d.fertId ?? props.ferts[0]?.id)
   const [fertNorm, setFertNorm] = useState(String(d.fertilizerNorm))
+
   const [coverOn, setCoverOn] = useState(false)
   const [coverId, setCoverId] = useState(d.coverId ?? props.covers[0]?.id)
   const [coverL, setCoverL] = useState('50')
@@ -98,264 +326,511 @@ export function Calculator(props: Props) {
   const [tuck, setTuck] = useState(String(d.tuckCm))
   const [fastenerId, setFastenerId] = useState(d.fastenerId ?? props.fasteners[0]?.id)
   const [fStep, setFStep] = useState(String(d.fastenerStep))
-  const [showForm, setShowForm] = useState(false)
+
+  const [picker, setPicker] = useState<PickerConfig | null>(null)
+  const [infoLine, setInfoLine] = useState<PricedLine | null>(null)
 
   const pot = allPots.find((p) => p.id === potId)
   const cassette = props.cassettes.find((c) => c.id === casId)
+  const soil = props.soils.find((x) => x.id === soilId)
+  const fert = props.ferts.find((x) => x.id === fertId)
+  const cover = props.covers.find((x) => x.id === coverId)
+  const fastener = props.fasteners.find((x) => x.id === fastenerId)
+
   const res = useMemo(
     () =>
       calculate({
+        taraOn,
         tara,
         pot,
         cassette,
         mode,
-        area: n(area),
-        count: tara === 'pot' ? n(count) : n(countK),
-        step: n(step),
+        area: numVal(area),
+        count: tara === 'pot' ? numVal(count) : numVal(countK),
+        step: numVal(step),
         stagger,
-        share: Math.min(1, Math.max(0.05, n(share))),
-        soil: soilOn ? props.soils.find((x) => x.id === soilId) : undefined,
-        compaction: n(compaction) || 1,
-        fert: fertOn ? props.ferts.find((x) => x.id === fertId) : undefined,
-        fertNorm: n(fertNorm),
-        cover: coverOn ? props.covers.find((x) => x.id === coverId) : undefined,
-        coverL: n(coverL),
-        coverW: n(coverW),
-        overlapCm: n(overlap),
-        tuckCm: n(tuck),
-        fastener: coverOn ? props.fasteners.find((x) => x.id === fastenerId) : undefined,
-        fastenerStep: n(fStep),
+        share: Math.min(1, Math.max(0.05, numVal(share))),
+        soil: taraOn && soilOn ? soil : undefined,
+        compaction: numVal(compaction) || 1,
+        fert: taraOn && fertOn ? fert : undefined,
+        fertNorm: numVal(fertNorm),
+        cover: coverOn ? cover : undefined,
+        coverL: numVal(coverL),
+        coverW: numVal(coverW),
+        overlapCm: numVal(overlap),
+        tuckCm: numVal(tuck),
+        fastener: coverOn ? fastener : undefined,
+        fastenerStep: numVal(fStep),
       }),
-    [tara, pot, cassette, mode, area, count, countK, step, stagger, share, soilOn, soilId, compaction, fertOn, fertId, fertNorm, coverOn, coverId, coverL, coverW, overlap, tuck, fastenerId, fStep, props],
+    [taraOn, tara, pot, cassette, mode, area, count, countK, step, stagger, share, soilOn, soil, compaction, fertOn, fert, fertNorm, coverOn, cover, coverL, coverW, overlap, tuck, fastener, fStep],
   )
 
-  const priced = (res?.lines ?? []).map((l) => {
-    const qty = normalizeQty(l.cartQty, l.item.minOrder || 1, l.item.minOrder || 1)
-    const sum = l.item.price * (1 - tierDiscount(qty, l.item.minOrder || 1) / 100) * qty
-    return { ...l, qty, sum }
-  })
+  const priced: PricedLine[] = useMemo(() => {
+    return (res?.lines ?? []).map((l) => {
+      const boxStep = l.item.step || l.item.minOrder || 1
+      const minOrder = l.item.minOrder || 1
+      const qty = normalizeQty(l.cartQty, minOrder, boxStep)
+      const discPct = tierDiscount(qty, minOrder)
+      const unitPrice = Math.round(l.item.price * (1 - discPct / 100) * 100) / 100
+      const baseUnitPrice = l.item.oldPrice ?? l.item.price
+      const sum = unitPrice * qty
+      const discountSum = Math.max(0, (baseUnitPrice - unitPrice) * qty)
+      const fullBreakdown: CalcBreakdownRow[] = [...l.breakdown]
+      if (qty !== l.cartQty && boxStep > 1) {
+        fullBreakdown.push({
+          label: `Округление до кратности коробки (${boxStep.toLocaleString('ru-RU')} ${l.item.unit}.)`,
+          value: `${qty.toLocaleString('ru-RU')} ${l.item.unit}.`,
+          accent: true,
+        })
+      } else if (qty !== l.cartQty) {
+        fullBreakdown.push({
+          label: `Минимальный заказ (${minOrder.toLocaleString('ru-RU')} ${l.item.unit}.)`,
+          value: `${qty.toLocaleString('ru-RU')} ${l.item.unit}.`,
+          accent: true,
+        })
+      }
+      if (discPct > 0) {
+        fullBreakdown.push({
+          label: 'Скидка от объёма',
+          value: `−${discPct}%`,
+        })
+      }
+      return { ...l, qty, unitPrice, baseUnitPrice, sum, discountSum, fullBreakdown }
+    })
+  }, [res])
+
   const total = priced.reduce((s, l) => s + l.sum, 0)
+  const totalDiscount = priced.reduce((s, l) => s + l.discountSum, 0)
 
   const choosePot = (id: string) => {
     setPotId(id)
     const p = allPots.find((x) => x.id === id)
     if (p?.diameter) setStep(String(Math.ceil(p.diameter + 2)))
+    if (p?.shape === 'square') setStagger(false)
   }
+
   const enableCover = (on: boolean) => {
     setCoverOn(on)
-    if (on && res) {
+    if (on && res?.platform) {
       const w = 10
       setCoverW(String(w))
       setCoverL(String(Math.max(1, Math.round(res.platform / w))))
     }
   }
 
-  const toCart = () => {
+  const openResult = () => {
+    if (!priced.length) return
+    setScreen('result')
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }
+
+  const addAllToCart = () => {
+    if (!priced.length) return
     addToCart(priced.map((l) => ({ s: l.item.id, q: l.qty })))
+    toast('Товары из расчёта добавлены в корзину')
     router.push('/cart')
   }
 
-  const potGroups: [string, CalcItem[]][] = [
-    ['Мягкие формованные', props.softPots],
-    ['Литые твёрдые', props.hardPots],
-  ]
+  const goBackFromForm = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) router.back()
+    else router.push('/')
+  }
 
   return (
-    <div className="calc">
-      <div>
-        <section className="calc-block">
-          <header>
-            <h3>1. Тара и площадка</h3>
-          </header>
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="seg" role="group" aria-label="Тара">
-              <button type="button" aria-pressed={tara === 'pot'} onClick={() => setTara('pot')}>
-                Горшки
+    <div className="ux-app-page ux-calc-page">
+      {screen === 'form' ? (
+        <>
+          <header className="ux-appbar">
+            <div className="ux-appbar-in">
+              <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={goBackFromForm}>
+                <Icon name="back" size={18} />
               </button>
-              <button type="button" aria-pressed={tara === 'cassette'} onClick={() => setTara('cassette')}>
-                Кассеты
-              </button>
+              <h1 className="ux-appbar-title">Калькулятор</h1>
+              <span className="ux-appbar-spacer" aria-hidden="true" />
             </div>
-            <div className="calc-fields">
-              <div className="full">
-                {tara === 'pot' ? (
-                  <Pick id="c-pot" label="Горшок" groups={potGroups} value={potId} onChange={choosePot} />
-                ) : (
-                  <Pick id="c-cas" label="Кассета" items={props.cassettes} value={casId} onChange={setCasId} />
-                )}
+          </header>
+
+          <div className="wrap ux-micro-wrap ux-sheet-stack">
+            {/* Секция 1: Тара и площадка */}
+            <section className="ux-sheet-card">
+              <div className="ux-calc-sec-head">
+                <h2 className="ux-calc-sec-title">Тара и площадка</h2>
+                <SectionCheckbox checked={taraOn} onChange={setTaraOn} label="Включить расчёт тары и площадки" />
               </div>
-              <div className="full">
-                <div className="seg" role="group" aria-label="Режим расчёта">
-                  <button type="button" aria-pressed={mode === 'area'} onClick={() => setMode('area')}>
+
+              <div className={`ux-calc-sec-body${taraOn ? '' : ' disabled'}`} aria-disabled={!taraOn} inert={!taraOn}>
+                <div className="ux-calc-pills" role="group" aria-label="Тип тары">
+                  <button
+                    type="button"
+                    className={`ux-calc-pill${tara === 'pot' ? ' on' : ''}`}
+                    aria-pressed={tara === 'pot'}
+                    onClick={() => setTara('pot')}
+                  >
+                    Горшки
+                  </button>
+                  <button
+                    type="button"
+                    className={`ux-calc-pill${tara === 'cassette' ? ' on' : ''}`}
+                    aria-pressed={tara === 'cassette'}
+                    onClick={() => setTara('cassette')}
+                  >
+                    Кассеты
+                  </button>
+                </div>
+
+                {tara === 'pot' ? (
+                  <ItemPickCard
+                    item={pot}
+                    placeholder="Выбрать горшок"
+                    onClick={() =>
+                      setPicker({
+                        title: 'Выбор горшка',
+                        placeholder: 'Поиск горшка по названию или объёму',
+                        items: allPots,
+                        selectedId: potId,
+                        potTabs: true,
+                        onSelect: choosePot,
+                      })
+                    }
+                  />
+                ) : (
+                  <ItemPickCard
+                    item={cassette}
+                    placeholder="Выбрать кассету"
+                    onClick={() =>
+                      setPicker({
+                        title: 'Выбор кассеты',
+                        placeholder: 'Поиск кассеты по ячейкам или размеру',
+                        items: props.cassettes,
+                        selectedId: casId,
+                        onSelect: setCasId,
+                      })
+                    }
+                  />
+                )}
+
+                <div className="ux-calc-pills" role="group" aria-label="Режим расчёта">
+                  <button
+                    type="button"
+                    className={`ux-calc-pill${mode === 'area' ? ' on' : ''}`}
+                    aria-pressed={mode === 'area'}
+                    onClick={() => setMode('area')}
+                  >
                     От площади
                   </button>
-                  <button type="button" aria-pressed={mode === 'count'} onClick={() => setMode('count')}>
+                  <button
+                    type="button"
+                    className={`ux-calc-pill${mode === 'count' ? ' on' : ''}`}
+                    aria-pressed={mode === 'count'}
+                    onClick={() => setMode('count')}
+                  >
                     От количества
                   </button>
                 </div>
+
+                <div className="ux-calc-fields-grid">
+                  {mode === 'area' ? (
+                    <NumField id="c-area" label="Площадь площадки, м²" value={area} onChange={setArea} />
+                  ) : tara === 'pot' ? (
+                    <NumField id="c-count" label="Количество горшков, шт." value={count} onChange={setCount} step={100} />
+                  ) : (
+                    <NumField id="c-countk" label="Количество кассет, шт." value={countK} onChange={setCountK} step={10} />
+                  )}
+
+                  <NumField
+                    id="c-share"
+                    label="Доля площадки под тарой"
+                    value={share}
+                    onChange={setShare}
+                    step={0.05}
+                    hint="С учётом проходов, обычно 0,7–0,8"
+                  />
+
+                  {tara === 'pot' && (
+                    <>
+                      <NumField
+                        id="c-step"
+                        label="Шаг расстановки, см"
+                        value={step}
+                        onChange={setStep}
+                        step={0.5}
+                        hint="По умолчанию: диаметр + 2 см"
+                      />
+                      <div className="ux-calc-field">
+                        <span className="ux-calc-label">Расстановка</span>
+                        <div className="ux-calc-pills" role="group" aria-label="Расстановка">
+                          <button
+                            type="button"
+                            className={`ux-calc-pill${!stagger ? ' on' : ''}`}
+                            aria-pressed={!stagger}
+                            onClick={() => setStagger(false)}
+                          >
+                            Рядами
+                          </button>
+                          <button
+                            type="button"
+                            className={`ux-calc-pill${stagger ? ' on' : ''}`}
+                            aria-pressed={stagger}
+                            disabled={pot?.shape === 'square'}
+                            onClick={() => setStagger(true)}
+                          >
+                            В шахматку (+15%)
+                          </button>
+                        </div>
+                        {pot?.shape === 'square' && <span className="ux-calc-hint">Квадратные горшки ставятся только рядами</span>}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-              {mode === 'area' ? (
-                <Num id="c-area" label="Площадь площадки, м²" value={area} onChange={setArea} />
-              ) : tara === 'pot' ? (
-                <Num id="c-count" label="Горшков, шт" value={count} onChange={setCount} step={100} />
-              ) : (
-                <Num id="c-countk" label="Кассет, шт" value={countK} onChange={setCountK} step={10} />
-              )}
-              <Num id="c-share" label="Доля площадки под тарой" value={share} onChange={setShare} step={0.05} hint="С учётом проходов, обычно 0,7–0,8" />
-              {tara === 'pot' && (
-                <>
-                  <Num id="c-step" label="Шаг расстановки, см" value={step} onChange={setStep} step={0.5} hint="По умолчанию: диаметр + 2 см" />
-                  <div className="field full">
-                    <span className="label">Расстановка</span>
-                    <div className="seg" role="group" aria-label="Расстановка">
-                      <button type="button" aria-pressed={!stagger} onClick={() => setStagger(false)}>
-                        Рядами
-                      </button>
-                      <button type="button" aria-pressed={stagger} disabled={pot?.shape === 'square'} onClick={() => setStagger(true)} title={pot?.shape === 'square' ? 'Квадратные горшки ставятся только рядами' : undefined}>
-                        В шахматку {pot?.shape === 'square' ? '(не для квадратных)' : '(+15%)'}
-                      </button>
+            </section>
+
+            {/* Секция 2: Субстрат */}
+            <section className="ux-sheet-card">
+              <div className="ux-calc-sec-head">
+                <h2 className="ux-calc-sec-title">Субстрат</h2>
+                <SectionCheckbox
+                  checked={taraOn && soilOn}
+                  onChange={(v) => {
+                    if (!taraOn) {
+                      setTaraOn(true)
+                      setSoilOn(true)
+                    } else {
+                      setSoilOn(v)
+                    }
+                  }}
+                  label="Включить расчёт субстрата"
+                />
+              </div>
+
+              <div className={`ux-calc-sec-body${taraOn && soilOn ? '' : ' disabled'}`} aria-disabled={!(taraOn && soilOn)} inert={!(taraOn && soilOn)}>
+                <ItemPickCard
+                  item={soil}
+                  placeholder="Выбрать субстрат"
+                  onClick={() =>
+                    setPicker({
+                      title: 'Выбор субстрата',
+                      placeholder: 'Поиск грунта или торфа',
+                      items: props.soils,
+                      selectedId: soilId,
+                      onSelect: setSoilId,
+                    })
+                  }
+                />
+                <NumField id="c-compaction" label="Коэффициент уплотнения" value={compaction} onChange={setCompaction} step={0.05} />
+              </div>
+            </section>
+
+            {/* Секция 3: Удобрение */}
+            <section className="ux-sheet-card">
+              <div className="ux-calc-sec-head">
+                <h2 className="ux-calc-sec-title">Удобрение</h2>
+                <SectionCheckbox
+                  checked={taraOn && fertOn}
+                  onChange={(v) => {
+                    if (!taraOn) {
+                      setTaraOn(true)
+                      setFertOn(true)
+                    } else {
+                      setFertOn(v)
+                    }
+                  }}
+                  label="Включить расчёт удобрения"
+                />
+              </div>
+
+              <div className={`ux-calc-sec-body${taraOn && fertOn ? '' : ' disabled'}`} aria-disabled={!(taraOn && fertOn)} inert={!(taraOn && fertOn)}>
+                <ItemPickCard
+                  item={fert}
+                  placeholder="Выбрать удобрение"
+                  onClick={() =>
+                    setPicker({
+                      title: 'Выбор удобрения',
+                      placeholder: 'Поиск удобрения',
+                      items: props.ferts,
+                      selectedId: fertId,
+                      onSelect: setFertId,
+                    })
+                  }
+                />
+                <NumField id="c-norm" label="Норма, г на 1 л субстрата" value={fertNorm} onChange={setFertNorm} step={0.1} />
+              </div>
+            </section>
+
+            {/* Секция 4: Агроткань */}
+            <section className="ux-sheet-card">
+              <div className="ux-calc-sec-head">
+                <h2 className="ux-calc-sec-title">Агроткань</h2>
+                <SectionCheckbox checked={coverOn} onChange={enableCover} label="Включить расчёт агроткани" />
+              </div>
+
+              <div className={`ux-calc-sec-body${coverOn ? '' : ' disabled'}`} aria-disabled={!coverOn} inert={!coverOn}>
+                <ItemPickCard
+                  item={cover}
+                  placeholder="Выбрать агроткань"
+                  onClick={() =>
+                    setPicker({
+                      title: 'Выбор агроткани',
+                      placeholder: 'Поиск агроткани или спанбонда',
+                      items: props.covers,
+                      selectedId: coverId,
+                      onSelect: setCoverId,
+                    })
+                  }
+                />
+
+                <NumField id="c-cl" label="Длина площадки, м" value={coverL} onChange={setCoverL} step={0.5} />
+                <NumField id="c-cw" label="Ширина площадки, м" value={coverW} onChange={setCoverW} step={0.5} />
+                <NumField id="c-ov" label="Нахлёст полос, см" value={overlap} onChange={setOverlap} />
+                <NumField id="c-tuck" label="Подворот, см" value={tuck} onChange={setTuck} />
+
+                {props.fasteners.length > 0 && (
+                  <>
+                    <div className="ux-calc-sublabel">Крепёж</div>
+                    <ItemPickCard
+                      item={fastener}
+                      placeholder="Выбрать крепёж"
+                      onClick={() =>
+                        setPicker({
+                          title: 'Выбор крепежа',
+                          placeholder: 'Поиск крепежа',
+                          items: props.fasteners,
+                          selectedId: fastenerId,
+                          onSelect: setFastenerId,
+                        })
+                      }
+                    />
+                    <NumField id="c-fstep" label="Шаг крепежа, м" value={fStep} onChange={setFStep} step={0.1} />
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <div className="ux-sticky-bar">
+            <div className="wrap ux-sticky-bar-in">
+              <button type="button" className="ux-primary-cta" disabled={!priced.length} onClick={openResult}>
+                Рассчитать
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <header className="ux-appbar">
+            <div className="ux-appbar-in">
+              <button type="button" className="ux-circle-btn" aria-label="Назад к параметрам" onClick={() => setScreen('form')}>
+                <Icon name="back" size={18} />
+              </button>
+              <h1 className="ux-appbar-title">Расчёт</h1>
+              <span className="ux-appbar-spacer" aria-hidden="true" />
+            </div>
+          </header>
+
+          <div className="wrap ux-micro-wrap ux-sheet-stack">
+            {priced.map((line) => {
+              const hasDisc = line.baseUnitPrice > line.unitPrice + 0.004
+              return (
+                <section key={`${line.sectionKey}-${line.item.id}`} className="ux-sheet-card ux-calc-res-sec">
+                  <div className="ux-calc-sec-head">
+                    <h2 className="ux-calc-sec-title">{line.group}</h2>
+                    <button
+                      type="button"
+                      className="ux-calc-info-btn"
+                      aria-label={`Как рассчитано: ${line.group}`}
+                      onClick={() => setInfoLine(line)}
+                    >
+                      <Icon name="info" size={18} />
+                    </button>
+                  </div>
+
+                  <div className="ux-calc-res-row">
+                    <span className="ux-calc-res-img">
+                      <ProductImage img={line.item.img ?? null} alt="" cat={line.item.cat ?? 'gorshki-litye'} sizes="72px" />
+                    </span>
+                    <div className="ux-calc-res-body">
+                      <div className="ux-calc-res-top">
+                        <span className="ux-calc-res-prices">
+                          <b className="ux-calc-res-price">{formatMoney(line.unitPrice)}</b>
+                          {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
+                        </span>
+                        <span className="ux-calc-res-qty">
+                          {line.qty.toLocaleString('ru-RU')} {line.item.unit}.
+                        </span>
+                      </div>
+                      <div className="ux-calc-res-name">{line.item.name}</div>
+                      <ItemSpecRow item={line.item} />
                     </div>
                   </div>
-                </>
+                </section>
+              )
+            })}
+
+            {/* Итого и скидки */}
+            <section className="ux-sheet-card ux-calc-total-card">
+              <div className="ux-calc-total-row">
+                <span className="ux-calc-total-label">Итого</span>
+                <b className="ux-calc-total-val">{formatMoney(total)}</b>
+              </div>
+              {totalDiscount > 0.005 && (
+                <div className="ux-calc-disc-row">
+                  <span>Скидки</span>
+                  <b className="ux-calc-disc-val">−{formatMoney(totalDiscount)}</b>
+                </div>
               )}
+            </section>
+          </div>
+
+          <div className="ux-sticky-bar">
+            <div className="wrap ux-sticky-bar-in">
+              <button type="button" className="ux-primary-cta" onClick={addAllToCart}>
+                В корзину
+              </button>
             </div>
           </div>
-        </section>
+        </>
+      )}
 
-        <section className={`calc-block${soilOn ? '' : ' off'}`}>
-          <header>
-            <h3>2. Субстрат</h3>
-            <label className="toggle">
-              <input type="checkbox" checked={soilOn} onChange={(e) => setSoilOn(e.target.checked)} /> в расчёт
-            </label>
-          </header>
-          <div className="calc-fields">
-            <div className="wide">
-              <Pick id="c-soil" label="Субстрат или торф" items={props.soils} value={soilId} onChange={setSoilId} />
-            </div>
-            <Num id="c-compaction" label="Коэффициент уплотнения" value={compaction} onChange={setCompaction} step={0.05} />
-          </div>
-        </section>
+      {/* Оверлей выбора товара (поиск только по нужной группе) */}
+      {picker && <CalcPickerOverlay config={picker} onClose={() => setPicker(null)} />}
 
-        <section className={`calc-block${fertOn ? '' : ' off'}`}>
-          <header>
-            <h3>3. Удобрение длительного действия</h3>
-            <label className="toggle">
-              <input type="checkbox" checked={fertOn} onChange={(e) => setFertOn(e.target.checked)} /> в расчёт
-            </label>
-          </header>
-          <div className="calc-fields">
-            <div className="wide">
-              <Pick id="c-fert" label="Удобрение" items={props.ferts} value={fertId} onChange={setFertId} />
+      {/* Шторка «Как рассчитано?» (Figma 59:1356, комм. 2050726576) */}
+      {infoLine && (
+        <div
+          className="ux-sheet-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Как рассчитано"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInfoLine(null)
+          }}
+        >
+          <div className="ux-bottom-sheet ux-calc-how-sheet">
+            <div className="ux-sheet-head">
+              <div>
+                <h2 className="ux-sheet-title">Как рассчитано?</h2>
+                <div className="ux-calc-how-sub">{infoLine.group}</div>
+              </div>
+              <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={() => setInfoLine(null)}>
+                <Icon name="close" size={16} />
+              </button>
             </div>
-            <Num id="c-norm" label="Норма, г на 1 л субстрата" value={fertNorm} onChange={setFertNorm} step={0.1} />
-          </div>
-        </section>
 
-        <section className={`calc-block${coverOn ? '' : ' off'}`}>
-          <header>
-            <h3>4. Агроткань под площадку</h3>
-            <label className="toggle">
-              <input type="checkbox" checked={coverOn} onChange={(e) => enableCover(e.target.checked)} /> в расчёт
-            </label>
-          </header>
-          <div className="calc-fields">
-            <div className="full">
-              <Pick id="c-cover" label="Агроткань или спанбонд" items={props.covers} value={coverId} onChange={setCoverId} />
-            </div>
-            <Num id="c-cl" label="Длина площадки, м" value={coverL} onChange={setCoverL} step={0.5} />
-            <Num id="c-cw" label="Ширина площадки, м" value={coverW} onChange={setCoverW} step={0.5} />
-            <Num id="c-ov" label="Нахлёст полос, см" value={overlap} onChange={setOverlap} />
-            <Num id="c-tuck" label="Подворот с каждой стороны, см" value={tuck} onChange={setTuck} />
-            <div className="wide">
-              <Pick id="c-fast" label="Крепёж" items={props.fasteners} value={fastenerId} onChange={setFastenerId} />
-            </div>
-            <Num id="c-fstep" label="Шаг крепежа, м" value={fStep} onChange={setFStep} step={0.1} />
-          </div>
-        </section>
-      </div>
-
-      <aside className="calc-result" aria-live="polite">
-        <div className="rhead">
-          <div className="eyebrow">Комплект</div>
-          <b>{res ? `${res.units.toLocaleString('ru-RU')} ${res.unitLabel}` : 'Заполните параметры'}</b>
-          {res && <span className="small" style={{ opacity: 0.85 }}>площадка {res.platform.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} м² · смесь {(res.mixL / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} м³</span>}
-        </div>
-        <div className="rbody">
-          {!res ? (
-            <p className="small muted" style={{ paddingTop: 16 }}>
-              Укажите тару, площадь или количество и шаг расстановки, и здесь появится список позиций.
-            </p>
-          ) : (
-            <>
-              {priced.map((l) => (
-                <div className="rline" key={l.group}>
-                  <span className="g">{l.group}</span>
-                  <span className="n">{l.item.name}</span>
-                  <span className="q">
-                    {l.amount.toLocaleString('ru-RU', { maximumFractionDigits: l.amountDigits ?? 0 })} {l.amountUnit}
-                  </span>
-                  <span className="u">{l.detail}</span>
-                  <span className="s">{formatMoney(l.sum)}</span>
+            <div className="ux-calc-how-list">
+              {infoLine.fullBreakdown.map((row, idx) => (
+                <div key={`${row.label}-${idx}`} className={`ux-calc-how-row${row.accent ? ' accent' : ''}`}>
+                  <span className="ux-calc-how-k">{row.label}</span>
+                  <b className="ux-calc-how-v">{row.value}</b>
                 </div>
               ))}
-              <div className="rtotal">
-                <span>Ориентировочно</span>
-                <b>{formatMoney(total)}</b>
-              </div>
-              <p className="tiny dim" style={{ margin: '8px 0 14px' }}>
-                {props.disclaimer}
-              </p>
-              <div className="stack" style={{ gap: 8 }}>
-                <button type="button" className="btn btn-primary btn-block" onClick={toCart}>
-                  <Icon name="cart" size={15} /> Добавить всё в корзину
-                </button>
-              </div>
-              <div className={`disclosure${showForm ? ' open' : ''}`}>
-                <button type="button" className="disclosure-head" onClick={() => setShowForm((v) => !v)} aria-expanded={showForm} aria-controls="calc-send">
-                  <span className="disclosure-ic">
-                    <Icon name="chat" size={16} />
-                  </span>
-                  <span className="disclosure-text">
-                    <b>Не уверены в расчёте?</b>
-                    <span>Отправьте его менеджеру: проверит, подберёт аналоги и пришлёт счёт</span>
-                  </span>
-                  <Icon name="chev" size={16} className="disclosure-chev" />
-                </button>
-                {/* Тело всегда в DOM: высота плавно раскрывается через grid-template-rows; в закрытом виде inert — без фокуса и для скринридеров скрыто */}
-                <div className="disclosure-wrap" id="calc-send" inert={!showForm}>
-                  <div className="disclosure-clip">
-                    <div className="disclosure-body">
-                      <RequestForm
-                        kind="calculator"
-                        subject={`Калькулятор: ${(tara === 'pot' ? pot?.name : cassette?.name) ?? ''}, площадка ${Math.round(res.platform)} м², ориентировочно ${formatMoney(total)}`}
-                        items={priced.map((l) => ({ s: l.item.id, name: l.item.name, qty: l.qty, unit: l.item.unit, note: l.detail }))}
-                        messageLabel="Что ещё важно: сроки, адрес доставки"
-                        submitLabel="Отправить расчёт менеджеру"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <details style={{ marginTop: 14 }}>
-                <summary className="small link" style={{ cursor: 'pointer' }}>
-                  Исходные данные расчёта
-                </summary>
-                <table className="spec-table" style={{ marginTop: 8 }}>
-                  <tbody>
-                    {res.inputs.map(([k, v]) => (
-                      <tr key={k}>
-                        <td>{k}</td>
-                        <td style={{ fontFamily: 'var(--font-body)' }}>{v}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
-            </>
-          )}
+            </div>
+
+            <button type="button" className="ux-primary-cta" onClick={() => setInfoLine(null)}>
+              Понятно
+            </button>
+          </div>
         </div>
-      </aside>
+      )}
     </div>
   )
 }

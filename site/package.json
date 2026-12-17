@@ -16,6 +16,7 @@
     "test": "next build && playwright test",
     "deploy:dev": "node scripts/deploy.mjs dev",
     "deploy:prod": "node scripts/deploy.mjs prod",
+    "deploy:v2": "node scripts/deploy.mjs v2",
     "test:only": "playwright test"
   },
   "dependencies": {

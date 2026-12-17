@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёты — Amina</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5c3c'/%3E%3Cpath d='M9 13h14l-1.6 10.4a2 2 0 0 1-2 1.6h-6.8a2 2 0 0 1-2-1.6z' fill='%23e9f5ee'/%3E%3Cpath d='M16 13c0-3 1.6-5 4.4-5.6C20.2 10.4 18.6 12.4 16 13zm0 0c0-2.2-1.2-3.8-3.4-4.3.2 2.3 1.4 3.8 3.4 4.3z' fill='%237fd0a0'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<!-- Embedded SDK: браузерная сборка, глобальный supersetEmbeddedSdk -->
+<script src="https://cdn.jsdelivr.net/npm/@superset-ui/embedded-sdk@0.4.0/bundle/index.js"></script>
+<style>
+  /* Цвета и шрифты — из site/src/app/globals.css */
+  :root {
+    --paper: #f5f6f2; --surface: #fff; --surface-2: #edf0ea; --ink: #17201b; --ink-2: #4f5b54; --ink-3: #5c6860;
+    --line: #dde2d8; --line-2: #c9d0c4; --green: #1d5c3c; --green-700: #154530; --green-300: #7fd0a0; --green-050: #e7f1ea;
+    --clay: #b5582a; --red: #b3412a; --r: 10px; --hdr: 64px;
+    color-scheme: light;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 'IBM Plex Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; display: flex; flex-direction: column; }
+
+  .hdr { height: var(--hdr); flex: none; display: flex; align-items: center; gap: 20px; padding: 0 24px; background: var(--green-700); color: #fff; }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; min-width: 0; }
+  .brand svg { width: 36px; height: 36px; flex: none; }
+  .brand b { font: 800 18px/1 Manrope, sans-serif; letter-spacing: 0.02em; }
+  .brand span { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--green-300); margin-top: 3px; }
+  .sep { width: 1px; height: 28px; background: rgb(255 255 255 / 18%); flex: none; }
+  .title { font: 700 17px/1.2 Manrope, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title small { display: block; font: 400 12px/1.3 'IBM Plex Sans', sans-serif; color: rgb(255 255 255 / 66%); margin-top: 2px; }
+  .sp { flex: 1; }
+
+  .org { position: relative; display: flex; align-items: center; gap: 10px; }
+  .org label { font-size: 12px; color: rgb(255 255 255 / 66%); white-space: nowrap; }
+  .org select {
+    appearance: none; font: 600 14px 'IBM Plex Sans', sans-serif; color: #fff; cursor: pointer;
+    background: rgb(255 255 255 / 10%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%237fd0a0' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;
+    border: 1px solid rgb(255 255 255 / 22%); border-radius: var(--r); padding: 8px 36px 8px 14px; min-height: 40px;
+    transition: background-color .15s, border-color .15s;
+  }
+  .org select:hover { background-color: rgb(255 255 255 / 16%); border-color: var(--green-300); }
+  .org select:focus-visible { outline: 2px solid var(--green-300); outline-offset: 2px; }
+  .org select option { color: var(--ink); background: #fff; }
+
+  main { flex: 1; position: relative; min-height: 0; }
+  #dash, #dash iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  #dash { transition: opacity .25s; }
+  main[data-state='loading'] #dash { opacity: 0; }
+
+  .state { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; }
+  main[data-state='loading'] .loading, main[data-state='error'] .error { display: grid; }
+  .loading { color: var(--ink-3); font-size: 14px; }
+  .loading i { display: block; width: 28px; height: 28px; margin: 0 auto 12px; border: 3px solid var(--line); border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .loading i { animation: none; } }
+  .error .card { max-width: 520px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+  .error h2 { font: 700 20px Manrope, sans-serif; margin: 0 0 8px; }
+  .error p { margin: 0 0 8px; color: var(--ink-2); }
+  .error code { font: 500 13px 'IBM Plex Mono', monospace; background: var(--surface-2); padding: 2px 6px; border-radius: 6px; }
+  .error pre { font: 500 12px 'IBM Plex Mono', monospace; color: var(--red); white-space: pre-wrap; word-break: break-word; margin: 12px 0 0; text-align: left; }
+
+  @media (max-width: 720px) {
+    :root { --hdr: 104px; }
+    .hdr { flex-wrap: wrap; gap: 8px 14px; padding: 10px 16px; height: auto; min-height: var(--hdr); }
+    .sep, .title small, .org label { display: none; }
+    .org { width: 100%; } .org select { width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header class="hdr">
+    <a class="brand" href="http://localhost:3000/" aria-label="Amina — на главную">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1d5c3c" stroke="#7fd0a0" stroke-opacity=".35"/><path d="M9 13h14l-1.6 10.4a2 2 0 0 1-2 1.6h-6.8a2 2 0 0 1-2-1.6z" fill="#e9f5ee"/><path d="M16 13c0-3 1.6-5 4.4-5.6C20.2 10.4 18.6 12.4 16 13zm0 0c0-2.2-1.2-3.8-3.4-4.3.2 2.3 1.4 3.8 3.4 4.3z" fill="#7fd0a0"/></svg>
+      <div><b>AMINA</b><span>Тара для рассады</span></div>
+    </a>
+    <div class="sep"></div>
+    <div class="title">Отчёты по закупкам<small>Данные из учётной системы, обновляются раз в сутки</small></div>
+    <div class="sp"></div>
+    <div class="org">
+      <label for="client">Организация</label>
+      <!-- В демо — переключатель, чтобы показать RLS. В бою организация берётся из сессии -->
+      <select id="client">
+        <option value="c1">ООО «Зелёный двор»</option>
+        <option value="c2">КФХ «Ягодное поле»</option>
+        <option value="c3">ИП Ковалёв А. С.</option>
+      </select>
+    </div>
+  </header>
+
+  <main data-state="loading">
+    <div id="dash"></div>
+    <div class="state loading"><div><i></i>Загружаем отчёт…</div></div>
+    <div class="state error"><div class="card">
+      <h2>Superset не отвечает</h2>
+      <p>Запустите в папке <code>superset-demo</code>: <code>./up.sh</code> и <code>node token-server.mjs</code></p>
+      <pre id="err"></pre>
+    </div></div>
+  </main>
+
+<script>
+  // Тема Superset — токены Ant Design. Те же значения стоят в superset_config.py (THEME_DEFAULT),
+  // а здесь их можно поменять на лету: dashboard.setThemeConfig(...)
+  const AMINA_THEME = {
+    algorithm: 'default',
+    token: {
+      colorPrimary: '#1d5c3c', colorLink: '#1d5c3c', colorSuccess: '#2f8f5b', colorWarning: '#8a5f00',
+      colorError: '#b3412a', colorInfo: '#2c5d8f', colorText: '#17201b', colorTextSecondary: '#4f5b54',
+      colorBorder: '#dde2d8', colorBorderSecondary: '#e3e8df', colorBgLayout: '#f5f6f2',
+      colorBgContainer: '#ffffff', colorBgBase: '#ffffff', borderRadius: 10,
+      fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontFamilyCode: "'IBM Plex Mono', ui-monospace, monospace",
+      fontUrls: ['https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@500&family=Manrope:wght@600;700;800&display=swap'],
+    },
+  }
+
+  const main = document.querySelector('main')
+  const select = document.getElementById('client')
+  let dashboard = null
+
+  async function show(client) {
+    main.dataset.state = 'loading'
+    const url = `/embed?client=${client}`
+    try {
+      // Свой бэкенд: проверяет, кто вошёл, и выдаёт гостевой токен с фильтром строк
+      const first = await fetch(url).then((r) => (r.ok ? r.json() : r.text().then((t) => Promise.reject(new Error(t)))))
+      dashboard?.unmount()
+      let token = first.token
+      dashboard = await supersetEmbeddedSdk.embedDashboard({
+        id: first.dashboardId,
+        supersetDomain: first.supersetDomain,
+        mountPoint: document.getElementById('dash'),
+        iframeTitle: 'Отчёт по закупкам',
+        // первый раз — уже полученный токен, дальше SDK сам просит свежий до истечения
+        fetchGuestToken: async () => {
+          if (token) { const t = token; token = null; return t }
+          return (await fetch(url).then((r) => r.json())).token
+        },
+        dashboardUiConfig: {
+          hideTitle: true,          // заголовок — в нашей шапке
+          hideChartControls: true,  // без меню «…» у графиков
+          hideTab: true,
+          filters: { visible: true, expanded: innerWidth > 900 }, // на телефоне панель свёрнута, иначе закрывает графики
+        },
+      })
+      dashboard.setThemeConfig({ theme_default: AMINA_THEME })
+      // даём iframe дорисоваться, чтобы не мелькал пустой каркас
+      setTimeout(() => (main.dataset.state = 'ready'), 600)
+    } catch (e) {
+      document.getElementById('err').textContent = e.message || String(e)
+      main.dataset.state = 'error'
+    }
+  }
+
+  select.addEventListener('change', () => show(select.value))
+  show(select.value)
+</script>
+</body>
+</html>

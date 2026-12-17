@@ -19,8 +19,8 @@ let push: ((t: ToastInput) => void) | null = null
 let seq = 0
 
 /** Короткое уведомление внизу экрана. */
-export function toast(t: ToastInput) {
-  push?.(t)
+export function toast(t: string | ToastInput) {
+  push?.(typeof t === 'string' ? { text: t } : t)
 }
 
 /** Один экземпляр на приложение — подключён в layout. */
@@ -31,7 +31,8 @@ export function Toaster() {
     push = (t) => {
       const id = ++seq
       const key = t.key ?? `t${id}`
-      setItems((list) => [...list.filter((x) => x.key !== key), { ...t, id, key }].slice(-3))
+      // Всегда один активный тост — без прыжков и багов при исчезновении
+      setItems([{ ...t, id, key }])
     }
     return () => {
       push = null
@@ -52,7 +53,7 @@ export function Toaster() {
 function ToastItem({ t, onClose }: { t: Toast; onClose: () => void }) {
   const [paused, setPaused] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  const left = useRef(t.duration ?? 4000)
+  const left = useRef(t.duration ?? 2800)
   // Плавное исчезновение: сначала анимация, потом удаление из списка
   const leave = () => setLeaving(true)
   useEffect(() => {

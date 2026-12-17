@@ -3,40 +3,107 @@
 import { useEffect, useState } from 'react'
 import { BASE_COLOR } from '@/lib/cms-content'
 import { useContractDiscount } from '@/lib/client/auth'
-import { addToCart } from '@/lib/client/cart'
+import { addToCart, setQty, useCart } from '@/lib/client/cart'
 import { useColorsFor } from '@/lib/client/cms'
 import { formatMoney, fmtQty, nextTier, normalizeQty, packOf, packWord, roundMoney, tierDiscount, withMarkup } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
-export function AddToCartButton({ s, qty, label = 'В корзину', className = 'btn btn-primary btn-block btn-sm' }: { s: string; qty: number; label?: string; className?: string }) {
-  const [done, setDone] = useState(false)
-  useEffect(() => {
-    if (!done) return
-    const t = setTimeout(() => setDone(false), 1600)
-    return () => clearTimeout(t)
-  }, [done])
+/**
+ * Кнопка «В корзину» с мгновенной заменой на счётчик кратно коробке (шагу товара).
+ */
+export function CartActionButton({
+  s,
+  minOrder,
+  step,
+  color,
+  size = 'sm',
+  className = '',
+}: {
+  s: string
+  minOrder: number
+  step: number
+  color?: string
+  size?: 'sm' | 'lg'
+  className?: string
+}) {
+  const cart = useCart()
+  const normColor = color && color !== BASE_COLOR ? color : undefined
+  const line = cart.find((x) => x.s === s && (x.c ?? undefined) === normColor)
+  const qty = line?.q ?? 0
+  const pack = packOf(step)
+  const inc = pack > 1 ? pack : Math.max(1, minOrder)
+
+  if (qty > 0) {
+    const dec = () => {
+      const next = qty - inc
+      if (next < minOrder || next <= 0) setQty(s, 0, normColor)
+      else setQty(s, next, normColor)
+    }
+    const add = () => setQty(s, qty + inc, normColor)
+
+    return (
+      <div className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`} role="group" aria-label="Количество в корзине">
+        <button type="button" className="ux-step-btn" onClick={dec} aria-label="Уменьшить">
+          <Icon name="minus" size={15} />
+        </button>
+        <span className="ux-step-val">{fmtQty(qty)}</span>
+        <button type="button" className="ux-step-btn" onClick={add} aria-label="Увеличить">
+          <Icon name="plus" size={15} />
+        </button>
+      </div>
+    )
+  }
+
   return (
     <button
       type="button"
-      className={className}
+      className={`ux-cart-btn ${size === 'lg' ? 'lg' : 'sm'} ${className}`}
       onClick={() => {
-        addToCart([{ s, q: qty }])
-        setDone(true)
-        toast({ text: 'Товар добавлен в корзину', action: { label: 'Перейти в корзину', href: '/cart' }, key: 'cart' })
+        const initial = normalizeQty(minOrder, minOrder, step)
+        addToCart([{ s, q: initial, c: normColor }])
       }}
     >
-      <Icon name={done ? 'check' : 'cart'} size={14} />
-      {done ? 'Добавлено' : label}
+      <Icon name="cart" size={size === 'lg' ? 18 : 15} />
+      <span>В корзину</span>
     </button>
   )
 }
 
-/**
- * Поле количества. value — в единицах товара (так хранится корзина и заказ). Если товар продаётся
- * упаковками (step > 1), в поле — число коробок, рядом подпись «кор. × 100 шт»: клиент считает коробками.
- */
-export function QtyInput({ value, onChange, min, step, size, own = false, unit = 'шт', compact = false }: { value: number; onChange: (v: number) => void; min: number; step: number; size?: 'sm'; own?: boolean; unit?: string; compact?: boolean }) {
+export function AddToCartButton({
+  s,
+  qty,
+  step = 1,
+  className = 'btn-block',
+}: {
+  s: string
+  qty: number
+  step?: number
+  label?: string
+  className?: string
+}) {
+  return <CartActionButton s={s} minOrder={qty} step={step} className={className} />
+}
+
+export function QtyInput({
+  value,
+  onChange,
+  min,
+  step,
+  size,
+  own = false,
+  unit = 'шт',
+  compact = false,
+}: {
+  value: number
+  onChange: (v: number) => void
+  min: number
+  step: number
+  size?: 'sm'
+  own?: boolean
+  unit?: string
+  compact?: boolean
+}) {
   const pack = packOf(step)
   const boxed = pack > 1
   const shown = boxed ? Math.round(value / pack) : value
@@ -68,7 +135,6 @@ export function QtyInput({ value, onChange, min, step, size, own = false, unit =
       </div>
       {boxed && (
         <span className="qty-pack">
-          {/* В списке упаковка уже в своей колонке — под полем только итог в штуках */}
           {compact ? (
             <>
               {fmtQty(value)} {unit}
@@ -85,33 +151,30 @@ export function QtyInput({ value, onChange, min, step, size, own = false, unit =
   )
 }
 
-/** Наличие — по правилу каталога: своё производство в наличии, сопутствующее под заказ (в рабочей версии — из учётной системы) */
 export function StockChip({ stock }: { stock: 'in' | 'order' }) {
   return stock === 'in' ? <span className="chip chip-green">В наличии</span> : <span className="chip chip-amber">Под заказ</span>
 }
 
-/** Цена в карточке: базовая, а после входа — ещё и цена по договору юрлица */
-export function CardPrice({ price, unit, old }: { price: number; unit: string; old?: number }) {
+/**
+ * Современная строка цены в стиле маркетплейсов (WB / Ozon):
+ * Акцентная цена, зачёркнутая старая цена, компактная плашка скидки.
+ */
+export function CardPrice({ price, old, sale }: { price: number; unit?: string; old?: number; sale?: number }) {
   const my = useContractDiscount()
-  const mine = my ? roundMoney(price * (1 - my.pct / 100)) : price
+  const baseOld = old && old > price ? old : price
+  const finalPrice = my ? roundMoney(price * (1 - my.pct / 100)) : price
+  const hasDiscount = finalPrice < baseOld
+  const totalPct = hasDiscount ? Math.round((1 - finalPrice / baseOld) * 100) : sale ?? 0
+
   return (
-    <span className="price-stack">
-      {old ? <s className="price-old">{formatMoney(old)}</s> : null}
-      <span className={`price${old ? ' price-sale' : ''}`}>
-        {formatMoney(price)}
-        <small> / {unit}</small>
-      </span>
-      {/* Своя цена — только если после округления она действительно ниже: «ваша 0,13 р.» рядом с «0,13 р.» сбивает с толку */}
-      {my && mine < price && (
-        <span className="my-price" title={`Цена по договору ${my.name}`}>
-          ваша цена <b>{formatMoney(mine)}</b>
-        </span>
-      )}
-    </span>
+    <div className="ux-price-row">
+      <span className={`ux-price-main${hasDiscount ? ' sale' : ''}`}>{formatMoney(finalPrice)}</span>
+      {hasDiscount && <s className="ux-price-old">{formatMoney(baseOld)}</s>}
+      {totalPct > 0 && <span className="ux-disc-badge">−{totalPct}%</span>}
+    </div>
   )
 }
 
-/** Цена по договору на странице товара — видна после входа */
 export function ContractPrice({ price, unit }: { price: number; unit: string }) {
   const my = useContractDiscount()
   const mine = my ? roundMoney(price * (1 - my.pct / 100)) : price
@@ -126,7 +189,6 @@ export function ContractPrice({ price, unit }: { price: number; unit: string }) 
   )
 }
 
-/** Блок покупки в карточке товара: цвет, количество в коробках, живая цена со скидкой за объём, паллета. */
 export function BuyBox({ s, colored, price, minOrder, step, unit, palletQty, own }: { s: string; colored: boolean; price: number; minOrder: number; step: number; unit: string; palletQty: number | null; own: boolean }) {
   const [qty, setQty] = useState(minOrder)
   const palette = useColorsFor(s, colored)
@@ -156,19 +218,6 @@ export function BuyBox({ s, colored, price, minOrder, step, unit, palletQty, own
               <button key={c.id} type="button" role="radio" aria-checked={color === c.id} aria-label={c.name} title={c.name} style={{ background: c.hex }} onClick={() => setColor(c.id)} />
             ))}
           </div>
-          {inColor && (
-            <p className="tiny colors-note">
-              {palletQty && qty >= palletQty ? (
-                <>
-                  <Icon name="factory" size={13} /> От паллеты — изготовим в цвете под ваш заказ
-                </>
-              ) : (
-                <>
-                  <Icon name="info" size={13} /> Цветные — в производство от паллеты{palletQty ? ` (${fmtQty(palletQty)} ${unit})` : ''}. Меньше паллеты — менеджер проверит остатки на складе и подтвердит заказ
-                </>
-              )}
-            </p>
-          )}
         </div>
       )}
       <div className="buy-row">

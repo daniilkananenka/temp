@@ -1,0 +1,36 @@
+/* CSS дашборда (Superset → дашборд → «Редактировать CSS»). Дополняет тему:
+   токены задают цвета и шрифты, а здесь — то, чего в токенах нет. */
+
+/* Фон как у страницы сайта, без лишних отступов вокруг сетки */
+.dashboard, .dashboard-content, .grid-container { background: #f5f6f2 !important; }
+
+/* Карточки графиков как .panel на сайте: тонкая рамка, радиус 14, без тени */
+.dashboard-component-chart-holder {
+  border: 1px solid #dde2d8 !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+
+/* Заголовки графиков — шрифт заголовков сайта */
+.chart-header .header-title, .chart-header .header-title span {
+  font-family: Manrope, 'IBM Plex Sans', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: #17201b;
+}
+
+/* Крупные числа — моноширинный шрифт для данных, как в кабинете */
+.superset-legacy-chart-big-number .header-line {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace !important;
+  font-weight: 500 !important;
+  color: #1d5c3c !important;
+  letter-spacing: -0.02em;
+}
+.superset-legacy-chart-big-number .subheader-line { color: #5c6860 !important; }
+
+/* Таблица: шапка таблицы как на сайте */
+.superset-legacy-chart-table thead th, table.table thead th {
+  background: #edf0ea !important;
+  color: #4f5b54 !important;
+  font-weight: 600;
+}

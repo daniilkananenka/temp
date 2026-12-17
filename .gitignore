@@ -35,3 +35,6 @@ site/AGENTS.md
 # Результаты тестов Playwright
 site/test-results/
 site/playwright-report/
+
+# Локальный Superset: uuid встраиваемого дашборда пересоздаётся скриптом
+superset-demo/embed.json

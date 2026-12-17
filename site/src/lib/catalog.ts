@@ -94,6 +94,10 @@ export type IndexItem = {
   /** Цена до скидки и скидка, % */
   op?: number
   sp?: number
+  /** Постер-бейдж, компактные размеры, объём/фасовка */
+  bd?: string
+  dm?: string
+  vl?: string
 }
 
 type Raw = {
@@ -204,51 +208,106 @@ const cardSpecs = (p: Product) => {
   return size ? `${size} см` : ''
 }
 
+const fmtNum = (n: number) => String(n).replace('.', ',')
+
+/** Короткие данные для карточки-постера и строки: тип («ЛИТОЙ»), размеры («9×9×10»), объём («0,3 л»). */
+export function productPosterMeta(p: Product): { badge?: string; dims?: string; volLabel?: string } {
+  const t = p.tech ?? {}
+  let badge: string | undefined
+  if (p.material === 'Литые') badge = 'ЛИТОЙ'
+  else if (p.material === 'Формованные') badge = 'ФОРМОВАННЫЙ'
+  else if (t.cells) badge = `${t.cells} ЯЧЕЕК`
+  else if (t.density) badge = `${t.density} г/м²`
+
+  const specVal = (label: string) => p.specs.find(([l]) => l === label)?.[1]?.replace('.', ',')
+  const len = specVal('Длина, см')
+  const wid = specVal('Ширина, см')
+  const hSpec = specVal('Высота, см')
+  const dSpec = specVal('Диаметр, см')
+
+  let dims: string | undefined
+  if (t.shape === 'square' && t.diameter && t.height) {
+    dims = `${fmtNum(t.diameter)}×${fmtNum(t.diameter)}×${fmtNum(t.height)} см`
+  } else if (len && wid && hSpec) {
+    dims = `${len}×${wid}×${hSpec} см`
+  } else if (t.diameter && t.height) {
+    dims = `⌀${fmtNum(t.diameter)}×${fmtNum(t.height)} см`
+  } else if (dSpec && hSpec) {
+    dims = `⌀${dSpec}×${hSpec} см`
+  } else if (t.rollWidth && t.rollLength) {
+    dims = `${fmtNum(t.rollWidth)}×${fmtNum(t.rollLength)} м`
+  } else if (t.length) {
+    dims = `${fmtNum(t.length)} см`
+  } else if (dSpec) {
+    dims = `⌀${dSpec} см`
+  }
+
+  let volLabel: string | undefined
+  if (t.volume) volLabel = `${fmtNum(t.volume)} л`
+  else if (t.packL) volLabel = `${fmtNum(t.packL)} л`
+  else if (t.packKg) volLabel = `${fmtNum(t.packKg)} кг`
+  else if (t.cellVolume) volLabel = `${fmtNum(t.cellVolume)} л`
+
+  return { badge, dims, volLabel }
+}
+
 const sorted = [...products].sort(defaultSort)
 const rank = new Map(sorted.map((p, i) => [p.slug, i]))
-export const toCard = (p: Product): CardItem => ({
-  slug: p.slug,
-  name: p.name,
-  sku: p.sku,
-  cat: p.kind,
-  img: p.img,
-  price: p.price,
-  ...(p.oldPrice ? { old: p.oldPrice, sale: p.sale } : {}),
-  unit: p.unit,
-  minOrder: p.minOrder,
-  step: p.step,
-  own: p.own,
-  stock: p.stock,
-  group: p.cat,
-  specs: cardSpecs(p),
-  chips: cardChips(p).map(([, v]) => v),
-  volume: p.tech.volume,
-  shape: p.tech.shape,
-  material: p.material,
-  rank: rank.get(p.slug) ?? 999,
-})
-export const toIndex = (p: Product): IndexItem => ({
-  s: p.slug,
-  n: p.name,
-  k: p.sku,
-  c: p.kind,
-  i: p.img,
-  p: p.price,
-  u: p.unit,
-  m: p.minOrder,
-  st: p.step,
-  w: Math.round(unitWeightKg(p.tech) * 1000) / 1000,
-  ch: cardChips(p).map(([, v]) => v),
-  v: p.tech.volume,
-  sh: p.tech.shape,
-  mt: p.material,
-  r: rank.get(p.slug) ?? 999,
-  g: p.cat,
-  ...(p.own ? { o: 1 as const } : {}),
-  sk: p.stock,
-  ...(p.palletQty ? { pq: p.palletQty } : {}),
-  ...(p.colored ? { cl: 1 as const } : {}),
-  ...(p.oldPrice ? { op: p.oldPrice, sp: p.sale } : {}),
-})
+export const toCard = (p: Product): CardItem => {
+  const poster = productPosterMeta(p)
+  return {
+    slug: p.slug,
+    name: p.name,
+    sku: p.sku,
+    cat: p.kind,
+    img: p.img,
+    price: p.price,
+    ...(p.oldPrice ? { old: p.oldPrice, sale: p.sale } : {}),
+    unit: p.unit,
+    minOrder: p.minOrder,
+    step: p.step,
+    own: p.own,
+    stock: p.stock,
+    group: p.cat,
+    specs: cardSpecs(p),
+    ...(poster.badge ? { badge: poster.badge } : {}),
+    ...(poster.dims ? { dims: poster.dims } : {}),
+    ...(poster.volLabel ? { volLabel: poster.volLabel } : {}),
+    chips: cardChips(p).map(([, v]) => v),
+    volume: p.tech.volume,
+    shape: p.tech.shape,
+    material: p.material,
+    rank: rank.get(p.slug) ?? 999,
+  }
+}
+export const toIndex = (p: Product): IndexItem => {
+  const poster = productPosterMeta(p)
+  return {
+    s: p.slug,
+    n: p.name,
+    k: p.sku,
+    c: p.kind,
+    i: p.img,
+    p: p.price,
+    u: p.unit,
+    m: p.minOrder,
+    st: p.step,
+    w: Math.round(unitWeightKg(p.tech) * 1000) / 1000,
+    ch: cardChips(p).map(([, v]) => v),
+    v: p.tech.volume,
+    sh: p.tech.shape,
+    mt: p.material,
+    r: rank.get(p.slug) ?? 999,
+    g: p.cat,
+    ...(p.own ? { o: 1 as const } : {}),
+    sk: p.stock,
+    ...(p.palletQty ? { pq: p.palletQty } : {}),
+    ...(p.colored ? { cl: 1 as const } : {}),
+    ...(p.oldPrice ? { op: p.oldPrice, sp: p.sale } : {}),
+    ...(poster.badge ? { bd: poster.badge } : {}),
+    ...(poster.dims ? { dm: poster.dims } : {}),
+    ...(poster.volLabel ? { vl: poster.volLabel } : {}),
+  }
+}
 
 export const cardsOf = (list: Product[]) => list.map(toCard).sort((a, b) => a.rank - b.rank)

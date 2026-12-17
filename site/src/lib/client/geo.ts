@@ -34,6 +34,44 @@ export async function geocode(text: string): Promise<Point | null> {
   return hit ? { lat: Number(hit.lat), lon: Number(hit.lon) } : null
 }
 
+export type PlaceSuggestion = { address: string; sub: string; point: Point }
+
+/** Подсказки адресов по Беларуси для выпадающего списка под строкой поиска на карте */
+export async function searchPlaces(text: string): Promise<PlaceSuggestion[]> {
+  const q = text.trim()
+  if (q.length < 3) return []
+  try {
+    const res = await fetch(
+      `${GEO}/search?format=jsonv2&limit=5&addressdetails=1&countrycodes=by&accept-language=ru&q=${encodeURIComponent(q)}`,
+    )
+    const rows = (await res.json()) as { lat: string; lon: string; display_name: string; address?: Addr }[]
+    const out: PlaceSuggestion[] = []
+    const seen = new Set<string>()
+    for (const r of rows) {
+      const a = r.address ?? {}
+      const town = [a.city, a.town].find((x) => !notPlace(x))
+      const village = [a.village, a.hamlet, a.suburb].find((x) => !notPlace(x))
+      const place = town ? `г. ${town}` : village ?? ''
+      const street = [a.road, a.pedestrian, a.footway].find((x) => !notStreet(x))
+      const main = place
+        ? street
+          ? `${place}, ${street}${a.house_number ? `, ${a.house_number}` : ''}`
+          : place
+        : r.display_name.split(',').slice(0, 2).join(', ').trim()
+      if (!main || seen.has(main)) continue
+      seen.add(main)
+      out.push({
+        address: main,
+        sub: town || village || a.state || 'Беларусь',
+        point: { lat: Number(r.lat), lon: Number(r.lon) },
+      })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 type Addr = { country_code?: string; city?: string; town?: string; village?: string; hamlet?: string; suburb?: string; county?: string; state?: string; road?: string; pedestrian?: string; footway?: string; house_number?: string }
 
 /** Сельсовет, район, номер трассы («H23168», «М1») — не адрес, такое не подставляем */

@@ -1,3 +1,6 @@
+'use client'
+
+import { useState } from 'react'
 import { formatMoney, unitPrice } from '@/lib/pricing'
 import { KindIcon } from './Icon'
 
@@ -42,7 +45,7 @@ const KIND_BY_CATEGORY: Record<string, string> = {
   'tovary-dlya-podvyazki': 'pin',
 }
 
-/** Фото товара: WebP нужного размера через srcset; без фото — честная заглушка по типу товара. */
+/** Фото товара: WebP нужного размера через srcset; при отсутствии или ошибке загрузки — аккуратная заглушка. */
 export function ProductImage({
   img,
   alt,
@@ -58,7 +61,10 @@ export function ProductImage({
   eager?: boolean
   alpha?: boolean
 }) {
-  if (!img) {
+  const [failedImg, setFailedImg] = useState<string | null>(null)
+  const broken = !img || failedImg === img
+
+  if (broken) {
     return (
       <div className="ph" role="img" aria-label={`${alt}: фото готовится`}>
         <KindIcon kind={KIND_BY_CATEGORY[cat ?? ''] ?? 'pot'} />
@@ -68,12 +74,25 @@ export function ProductImage({
   }
   const base = `/img/p/${img}`
   if (alpha) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`${base}-a560.webp`} alt={alt} width={560} height={560} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined} />
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        key={img}
+        src={`${base}-a560.webp`}
+        alt={alt}
+        width={560}
+        height={560}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchPriority={eager ? 'high' : undefined}
+        onError={() => setFailedImg(img)}
+      />
+    )
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      key={img}
       src={`${base}-480.webp`}
       srcSet={`${base}-240.webp 240w, ${base}-480.webp 480w, ${base}-800.webp 800w`}
       sizes={sizes}
@@ -83,6 +102,7 @@ export function ProductImage({
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={eager ? 'high' : undefined}
+      onError={() => setFailedImg(img)}
     />
   )
 }

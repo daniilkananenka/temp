@@ -149,20 +149,31 @@ export function HomeCollections({ seed }: { seed: Seed }) {
   )
 }
 
-/** Все подборки на сайте — отдельным блоком на странице каталога. */
-export function CatalogCollections({ seed }: { seed: Seed }) {
+export const COLLECTION_ICON: Record<string, string> = {
+  'vsyo-dlya-klubniki': 'strawberry',
+  'vsyo-dlya-golubiki': 'blueberry',
+  'teplica-i-parnik': 'greenhouse',
+  'start-sezona-rassady': 'sprout',
+  'hvojnyj-pitomnik': 'pine',
+}
+
+/** Все подборки на странице каталога — мягкие цветные карточки с иконкой в светлом бейдже. */
+export function CatalogCollections({ seed }: { seed?: Seed }) {
+  void seed
   const list = useLiveCollections()
-  const info = useItemInfo(list, seed)
   if (!list.length) return null
   return (
-    <section className="cat-section" aria-labelledby="cat-colls-h">
-      <div className="cat-section-head">
-        <h2 id="cat-colls-h">Подборки</h2>
-        <span className="small muted">Готовые наборы товаров под задачу</span>
-      </div>
-      <div className={`colls-row n${list.length === 4 ? 4 : Math.min(list.length, 3)}`}>
+    <section className="ux-sheet-card ux-cat-block" aria-labelledby="cat-colls-h">
+      <h2 id="cat-colls-h" className="ux-cat-heading">Подборки</h2>
+      <div className="ux-coll-list">
         {list.map((c) => (
-          <CollectionTile key={c.id} c={c} info={info} />
+          <Link key={c.id} className="ux-coll-pill" href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+            <span className="ux-coll-ic" aria-hidden="true">
+              <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={22} />
+            </span>
+            <span className="ux-coll-pill-title">{c.title}</span>
+            <Icon name="chev" size={16} className="ux-coll-chev" />
+          </Link>
         ))}
       </div>
     </section>

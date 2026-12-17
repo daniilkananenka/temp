@@ -76,12 +76,12 @@ export type CodeResult = { ok: false; error: string } | { ok: true; known: true 
 /** Проверить код. Знакомый номер — сразу вход; новый — аккаунт создаёт signUp, без анкеты */
 export function checkCode(c: Contact, code: string, now = Date.now()): CodeResult {
   if (!pending || pending.contact.value !== c.value) return { ok: false, error: 'Запросите код ещё раз' }
-  if (now - pending.sentAt > CODE.ttl) return { ok: false, error: 'Код устарел — отправьте новый' }
-  if (pending.tries >= CODE.tries) return { ok: false, error: 'Слишком много попыток — отправьте новый код' }
+  if (now - pending.sentAt > CODE.ttl) return { ok: false, error: 'Код устарел. Отправьте новый' }
+  if (pending.tries >= CODE.tries) return { ok: false, error: 'Слишком много попыток. Отправьте новый код' }
   if (code.trim() !== pending.code) {
     pending.tries++
     const left = CODE.tries - pending.tries
-    return { ok: false, error: left > 0 ? `Неверный код. Осталось попыток: ${left}` : 'Слишком много попыток — отправьте новый код' }
+    return { ok: false, error: left > 0 ? `Неверный код. Осталось попыток: ${left}` : 'Слишком много попыток. Отправьте новый код' }
   }
   pending = null
   if (c.kind === 'phone' && phoneKey(c.value) === phoneKey(DEMO_PHONE) && !findUser(c)) {
@@ -129,6 +129,27 @@ export const logout = (go?: () => void) => {
 
 export function updateUser(patch: Partial<Pick<User, 'name' | 'phone' | 'position' | 'email' | 'buyer' | 'activeBuyer'>>) {
   db.set((s) => ({ ...s, users: s.users.map((u) => (u.id === s.session ? { ...u, ...patch } : u)) }))
+}
+
+export function addUserAddress(address: string, point?: { lat: number; lon: number }) {
+  const clean = address.trim()
+  if (!clean) return null
+  const s = db.get()
+  const u = s.users.find((x) => x.id === s.session)
+  if (!u) return null
+  const current = u.addresses ?? []
+  if (current.some((a) => a.address.trim().toLowerCase() === clean.toLowerCase())) return null
+  if (current.length >= 10) return null
+  const a = { id: uid(), label: `Адрес ${current.length + 1}`, address: clean, ...(point ? { lat: point.lat, lon: point.lon } : {}) }
+  db.set({ ...s, users: s.users.map((x) => (x.id === u.id ? { ...x, addresses: [...current, a] } : x)) })
+  return a
+}
+
+export function removeUserAddress(addressId: string) {
+  db.set((s) => ({
+    ...s,
+    users: s.users.map((u) => (u.id === s.session ? { ...u, addresses: (u.addresses ?? []).filter((a) => a.id !== addressId) } : u)),
+  }))
 }
 
 // ---------- Юрлица ----------
@@ -211,15 +232,47 @@ export function declineAccess(companyId: string, userId: string) {
   db.set((s) => ({ ...s, companies: s.companies.map((c) => (c.id === companyId ? { ...c, accessRequests: c.accessRequests.filter((r) => r.userId !== userId) } : c)) }))
 }
 
-/** Передать организацию: новый владелец — участник с аккаунтом; прежний остаётся участником */
+/** Передать организацию: новый владелец — участник; прежний остаётся участником */
 export function transferOwnership(companyId: string, phone: string): string | null {
   const s = db.get()
   const c = s.companies.find((x) => x.id === companyId)
-  const to = s.users.find((u) => samePhone(u.phone, phone))
-  const from = s.users.find((u) => u.id === c?.userId)
-  if (!c || !to) return 'Передать можно участнику, который уже зарегистрирован на сайте'
+  if (!c) return 'Организация не найдена'
+  let to = s.users.find((u) => samePhone(u.phone, phone))
+  const from = s.users.find((u) => u.id === c.userId)
+  const member = c.members.find((m) => samePhone(m.phone, phone))
+  if (!to && member) {
+    to = { id: uid(), email: '', pass: '', name: member.name || member.phone, phone: member.phone, createdAt: Date.now() }
+    db.set((cur) => ({ ...cur, users: [...cur.users, to!] }))
+  }
+  if (!to) return 'Участник не найден'
   const members = [...c.members.filter((m) => !samePhone(m.phone, phone)), ...(from ? [{ phone: from.phone, name: from.name || from.phone, addedAt: Date.now() }] : [])]
   updateCompany(companyId, { userId: to.id, members })
+  return null
+}
+
+/** Покинуть организацию: участник выходит сам; единственный владелец может уйти, если нет других участников */
+export function leaveCompany(companyId: string): string | null {
+  const s = db.get()
+  const u = s.users.find((x) => x.id === s.session)
+  const c = s.companies.find((x) => x.id === companyId)
+  if (!u || !c) return 'Организация не найдена'
+  if (c.userId === u.id) {
+    if (c.members.length > 0) return 'Сначала передайте права владельца другому участнику'
+    const hasOrders = s.orders.some((o) => o.companyId === companyId)
+    db.set({
+      ...s,
+      companies: hasOrders
+        ? s.companies.map((x) => (x.id === companyId ? { ...x, userId: '__archived__' } : x))
+        : s.companies.filter((x) => x.id !== companyId),
+      users: s.users.map((x) => (x.id === u.id && x.activeBuyer === companyId ? { ...x, activeBuyer: 'person' } : x)),
+    })
+    return null
+  }
+  db.set({
+    ...s,
+    companies: s.companies.map((x) => (x.id === companyId ? { ...x, members: x.members.filter((m) => !samePhone(m.phone, u.phone)) } : x)),
+    users: s.users.map((x) => (x.id === u.id && x.activeBuyer === companyId ? { ...x, activeBuyer: 'person' } : x)),
+  })
   return null
 }
 
@@ -576,7 +629,21 @@ export function resetDemo() {
 
 function buildDemo(idx: Map<string, IndexItem>, now: number) {
   const userId = DEMO_ID
-  const user: User = { id: userId, email: DEMO_EMAIL, pass: '', name: 'Ольга Петрова', phone: DEMO_PHONE, position: 'Закупщик', buyer: 'business', createdAt: now - 400 * DAY, demo: true }
+  const user: User = {
+    id: userId,
+    email: DEMO_EMAIL,
+    pass: '',
+    name: 'Ольга Петрова',
+    phone: DEMO_PHONE,
+    position: 'Закупщик',
+    buyer: 'business',
+    addresses: [
+      { id: 'ua1', label: 'Дом', address: 'г. Минск, ул. Ленина, д. 22', lat: 53.8965, lon: 27.5608 },
+      { id: 'ua2', label: 'Дача', address: 'г. Гродно, ул. Советская, д. 14', lat: 53.6834, lon: 23.8295 },
+    ],
+    createdAt: now - 400 * DAY,
+    demo: true,
+  }
   // Коллеги из организаций демо-кабинета: агроном оформляет заказы «Зелёного питомника», у «Сад-Профи» свой владелец
   const lock = ''
   const igor: User = { id: 'demo-igor', email: 'i.melnik@zelpitomnik.by', pass: lock, name: 'Игорь Мельник', phone: '+375 29 111-22-33', position: 'Агроном', createdAt: now - 300 * DAY, demo: true }
@@ -591,8 +658,8 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     id: 'c-green', userId, form: 'ООО', name: 'Зелёный питомник', taxId: '590123456', address: '230005, г. Гродно, ул. Советская, 1',
     bankAccount: 'BY20 BAPB 3012 0000 0000 0000 0000', bankName: 'ОАО «Белагропромбанк»', bic: 'BAPBBY2X',
     addresses: [
-      { id: 'a1', label: 'Питомник', address: 'Гродненский р-н, д. Коптёвка, ул. Садовая, 12' },
-      { id: 'a2', label: 'Склад в городе', address: 'г. Гродно, ул. Индустриальная, 8' },
+      { id: 'a1', label: 'Питомник', address: 'Гродненский р-н, д. Коптёвка, ул. Садовая, 12', lat: 53.6061, lon: 23.8742 },
+      { id: 'a2', label: 'Склад в городе', address: 'г. Гродно, ул. Индустриальная, 8', lat: 53.6562, lon: 23.8559 },
     ],
     status: 'active', discount: 5, contract: '47/2025 от 14.01.2025', manager: MANAGER, createdAt: now - 400 * DAY,
     members: [
@@ -604,13 +671,13 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
   }
   const berry: Company = {
     id: 'c-berry', userId, form: 'КФХ', name: 'Ягодная долина', taxId: '591234567', address: 'Лидский р-н, аг. Ягодное, 3',
-    addresses: [{ id: 'a3', label: 'Хозяйство', address: 'Лидский р-н, аг. Ягодное, 3' }],
+    addresses: [{ id: 'a3', label: 'Хозяйство', address: 'Лидский р-н, аг. Ягодное, 3', lat: 53.8881, lon: 25.2997 }],
     status: 'active', discount: 0, manager: MANAGER, createdAt: now - 60 * DAY, members: [], accessRequests: [],
   }
   const sad: Company = {
     id: 'c-sadprofi', userId: andrey.id, form: 'ЧУП', name: 'Сад-Профи', taxId: '192345678', address: '220089, г. Минск, ул. Железнодорожная, 33',
     bankAccount: 'BY86 ALFA 3012 0000 0000 0000 0000', bankName: 'ЗАО «Альфа-Банк»', bic: 'ALFABY2X',
-    addresses: [{ id: 'a4', label: 'Садовый центр', address: 'Минский р-н, д. Боровляны, ул. Лесная, 5' }],
+    addresses: [{ id: 'a4', label: 'Садовый центр', address: 'Минский р-н, д. Боровляны, ул. Лесная, 5', lat: 53.9978, lon: 27.6744 }],
     status: 'active', discount: 3, contract: '112/2026 от 03.03.2026', manager: MANAGER, createdAt: now - 200 * DAY,
     members: [{ phone: user.phone, name: user.name, addedAt: now - 200 * DAY }], accessRequests: [],
   }
@@ -676,8 +743,8 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     mk(green, 13, [[ic1, 2000], [fert, 6]], { status: 'done', shippedDaysAgo: 9, paidShare: 1, paidDaysAgo: 11, delivery: { code: 'route', title: 'Доставка Amina по маршруту', cost: 0, address: green.addresses[1].address, payer: 'us', days: '2–7 дней' }, po: 'ЗК-131', by: igor }),
     // Минск: отгружен и оплачен
     mk(sad, 25, [[ic35, 700], [cas2, 500]], { status: 'done', shippedDaysAgo: 22, paidShare: 1, paidDaysAgo: 9 }),
-    // Минск: оплачен, собирается, доставка Европочтой
-    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', paidShare: 1, paidDaysAgo: 0.5, delivery: { code: 'europost', title: 'Европочта', cost: 38, address: sad.addresses[0].address, payer: 'client', days: '2–4 дня' }, by: andrey }),
+    // Минск: оплачен, собирается, доставка по маршруту
+    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', paidShare: 1, paidDaysAgo: 0.5, delivery: { code: 'route', title: 'Доставка по маршруту', cost: 0, address: sad.addresses[0].address, payer: 'us', days: '2–7 дней' }, by: andrey }),
     // Предоплата: счёт выставлен, ждёт оплаты
     mk(berry, 1, [[cas, 600], [soil, 10]], { status: 'invoiced' }),
   ]

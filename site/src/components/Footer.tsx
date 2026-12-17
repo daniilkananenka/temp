@@ -19,18 +19,17 @@ export function Footer() {
               {c.short}
             </Link>
           ))}
-          <Link href="/calculator" prefetch={false}>Калькулятор питомниковода</Link>
         </div>
         <div>
           <h2 className="fh">Покупателям</h2>
-          <Link href="/info/how-to-order" prefetch={false}>Как сделать заказ</Link>
-          <Link href="/info/delivery" prefetch={false}>Доставка</Link>
-          <Link href="/info/payment" prefetch={false}>Оплата</Link>
+          <Link href="/catalog" prefetch={false}>Каталог товаров</Link>
           <Link href="/news" prefetch={false}>Акции и новости</Link>
-          <Link href="/account" prefetch={false}>Личный кабинет</Link>
-          <Link href="/register" prefetch={false}>Регистрация</Link>
-          <Link href="/info/custom" prefetch={false}>Изготовление на заказ</Link>
+          <Link href="/calculator" prefetch={false}>Калькулятор</Link>
+          <Link href="/info/delivery" prefetch={false}>Доставка</Link>
           <Link href="/contacts" prefetch={false}>Контакты</Link>
+          <Link href="/socials" prefetch={false}>Социальные сети</Link>
+          <Link href="/account/orders" prefetch={false}>Мои заказы</Link>
+          <Link href="/account/profile" prefetch={false}>Профиль</Link>
         </div>
         <div>
           <FooterContacts />
@@ -40,7 +39,6 @@ export function Footer() {
         <div className="wrap">
           <span>© 2026 Amina</span>
           <span>{SITE.domain}</span>
-          <Link href="/admin" prefetch={false}>Управление сайтом</Link>
         </div>
       </div>
     </footer>

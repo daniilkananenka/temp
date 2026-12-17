@@ -66,11 +66,6 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
             <Link className="cmenu-all" href="/catalog" onClick={() => setOpen(false)}>
               Весь каталог <Icon name="chev" size={12} />
             </Link>
-            <span className="cmenu-tools">
-              <Link href="/calculator" prefetch={false} onClick={() => setOpen(false)}>
-                <Icon name="calc" size={14} /> Калькулятор питомниковода
-              </Link>
-            </span>
           </div>
         </div>
       </div>

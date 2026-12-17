@@ -36,6 +36,9 @@ export function Header() {
         <div className="wrap">
           <div className="nav-links">
             <CatalogMenu sections={sections} />
+            <Link className="nav-cat" href="/catalog" prefetch={false}>
+              Все товары
+            </Link>
             <Link className="nav-cat" href="/news" prefetch={false}>
               Акции и новости
             </Link>
@@ -45,11 +48,11 @@ export function Header() {
             <Link className="nav-cat" href="/info/delivery" prefetch={false}>
               Доставка
             </Link>
-            <Link className="nav-cat" href="/info/payment" prefetch={false}>
-              Оплата
-            </Link>
             <Link className="nav-cat" href="/contacts" prefetch={false}>
               Контакты
+            </Link>
+            <Link className="nav-cat" href="/account/orders" prefetch={false}>
+              Заказы
             </Link>
           </div>
           <div className="nav-side">
