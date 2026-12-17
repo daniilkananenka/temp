@@ -131,7 +131,6 @@ export default function NewCompanyPage() {
           className="ux-soft-input lg white"
           placeholder="УНП или название"
           value={q}
-          autoFocus
           onChange={(e) => {
             setQ(e.target.value)
             setSelected(null)

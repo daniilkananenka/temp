@@ -175,13 +175,11 @@ function CalcPickerOverlay({ config, onClose }: { config: PickerConfig; onClose:
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const t = setTimeout(() => inputRef.current?.focus(), 40)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => {
-      clearTimeout(t)
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose])

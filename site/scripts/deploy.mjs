@@ -34,7 +34,9 @@ try {
   // повторяем — уже загруженные файлы второй раз не отправляются
   for (let i = 1; ; i++) {
     try {
-      run(`npx -y firebase-tools deploy --only hosting --config ${tmp} --message "${env}: ${version}"`)
+      run(`npx -y firebase-tools deploy --only hosting --config ${tmp} --message "${env}: ${version}"`, {
+        FIREBASE_HOSTING_UPLOAD_CONCURRENCY: '15',
+      })
       break
     } catch (e) {
       if (i === 3) throw e

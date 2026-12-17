@@ -308,7 +308,6 @@ function CompanyDetail() {
               inputMode="tel"
               placeholder="+375 29 123-45-67"
               value={invitePhone}
-              autoFocus
               onChange={(e) => {
                 setInvitePhone(e.target.value)
                 setInviteErr('')

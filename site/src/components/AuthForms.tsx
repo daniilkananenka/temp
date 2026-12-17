@@ -253,7 +253,6 @@ function ContactStep({
             if (error) setError('')
           }}
           aria-label="Номер телефона"
-          autoFocus
           required
         />
         <label className="ux-checkbox-label">
@@ -407,7 +406,6 @@ function CodeStep({
           onComplete={submit}
           error={!!error}
           inputRef={input}
-          autoFocus
         />
         {error && (
           <p className="ux-field-err center" role="alert">
