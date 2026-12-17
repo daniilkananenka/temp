@@ -11,6 +11,7 @@ import { useHydrated } from '@/lib/client/store'
 import { accentStyle, CollectionCover } from '../collections'
 import { Icon } from '../Icon'
 import { ProductGrid } from '../ProductCard'
+import { NewsItemSkeleton, NewsListSkeleton } from '../Skeletons'
 import { RichText } from './RichText'
 
 export const postDate = (d: string) => d.split('-').reverse().join('.')
@@ -81,7 +82,7 @@ function PostCompactRow({ p }: { p: Post }) {
 /** Страница «Акции и новости» (Figma 60:1395 и 60:1437) с переключением вида 16:9 / 1:1 */
 export function NewsList() {
   return (
-    <Suspense fallback={<div className="ux-app-page" />}>
+    <Suspense fallback={<NewsListSkeleton />}>
       <NewsListInner />
     </Suspense>
   )
@@ -141,8 +142,18 @@ function NewsListInner() {
 
       <div className="wrap ux-micro-wrap ux-news-wrap ux-sheet-stack">
         {loading ? (
-          <div className="ux-sheet-card ux-news-empty-sheet">
-            <div className="skeleton" style={{ height: 220, borderRadius: 12 }} />
+          <div className="ux-news-cards-grid" aria-busy="true">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="ux-sheet-card ux-news-card-sheet">
+                <div className="ux-sk ux-sk-news-wide" />
+                <div className="ux-news-card-body">
+                  <div className="ux-sk ux-sk-line" style={{ width: '88%', height: 17 }} />
+                  <div className="ux-sk ux-sk-line" style={{ width: '64%', height: 17, marginTop: 2 }} />
+                  <div className="ux-sk ux-sk-line" style={{ width: '96%', height: 13, marginTop: 6 }} />
+                  <div className="ux-sk ux-sk-line" style={{ width: 76, height: 12, alignSelf: 'flex-end', marginTop: 8 }} />
+                </div>
+              </div>
+            ))}
           </div>
         ) : !all.length ? (
           <div className="ux-sheet-card ux-news-empty-sheet">
@@ -177,7 +188,7 @@ function NewsListInner() {
 /** Страница конкретной новости / акции (Figma 60:1453): /news/item?p=slug */
 export function NewsItem() {
   return (
-    <Suspense fallback={<div className="ux-app-page" />}>
+    <Suspense fallback={<NewsItemSkeleton />}>
       <NewsItemInner />
     </Suspense>
   )
@@ -220,8 +231,15 @@ function NewsItemInner() {
 
       <div className="wrap ux-micro-wrap ux-sheet-stack">
         {!hydrated || state === null ? (
-          <div className="ux-sheet-card ux-news-empty-sheet">
-            <div className="skeleton" style={{ height: 260, borderRadius: 12 }} />
+          <div className="ux-sheet-card ux-news-article-sheet" aria-busy="true">
+            <div className="ux-sk ux-sk-news-wide" />
+            <div className="ux-news-article-body">
+              <div className="ux-sk ux-sk-line" style={{ width: 78, height: 13, alignSelf: 'flex-end' }} />
+              <div className="ux-sk ux-sk-line" style={{ width: '92%', height: 22 }} />
+              <div className="ux-sk ux-sk-line" style={{ width: '72%', height: 22 }} />
+              <div className="ux-sk ux-sk-line" style={{ width: '100%', height: 14, marginTop: 8 }} />
+              <div className="ux-sk ux-sk-line" style={{ width: '94%', height: 14 }} />
+            </div>
           </div>
         ) : !p ? (
           <div className="ux-sheet-card ux-news-empty-sheet">

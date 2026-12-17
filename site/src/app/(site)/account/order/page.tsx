@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/Icon'
+import { OrderDetailSkeleton } from '@/components/Skeletons'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
@@ -17,7 +18,7 @@ import { SITE } from '@/lib/site'
 
 export default function OrderPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<OrderDetailSkeleton />}>
       <OrderDetail />
     </Suspense>
   )
@@ -261,15 +262,11 @@ function OrderDetail() {
         <div className="ux-confirm-card">
           <span className="ux-confirm-section">Покупатель</span>
           <b className="ux-confirm-val">{company ? companyTitle(company) : 'Физическое лицо'}</b>
-          {company ? (
+          {company && (
             <span className="ux-confirm-sub">
               {SITE.taxIdLabel} {company.taxId}
             </span>
-          ) : o.person ? (
-            <span className="ux-confirm-sub">
-              {o.person.name} · {o.person.phone}
-            </span>
-          ) : null}
+          )}
         </div>
       </div>
 

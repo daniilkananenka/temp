@@ -6,6 +6,7 @@ import { CatalogCategoryBranch, CatalogView } from './CatalogView'
 import { CatalogCollections } from './collections'
 import { SearchBox } from './header-client'
 import { Icon } from './Icon'
+import { SearchSkeleton } from './Skeletons'
 
 const count = (slug: string) => productsIn(slug).length
 
@@ -67,7 +68,7 @@ export function CatalogPage({ cat }: { cat: Category }) {
     }))
     return (
       <div className="ux-app-page">
-        <Suspense fallback={null}>
+        <Suspense fallback={<SearchSkeleton />}>
           <CatalogCategoryBranch
             slug={cat.slug}
             title={cat.title}

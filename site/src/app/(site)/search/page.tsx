@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { SearchResults } from '@/components/SearchResults'
+import { SearchSkeleton } from '@/components/Skeletons'
 import { categories, getCategory } from '@/lib/catalog'
 
 export const metadata: Metadata = { title: 'Поиск по каталогу' }
@@ -12,7 +13,7 @@ const sections = Object.fromEntries(
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="ux-app-page" />}>
+    <Suspense fallback={<SearchSkeleton />}>
       <SearchResults sections={sections} />
     </Suspense>
   )

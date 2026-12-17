@@ -193,7 +193,7 @@ function HomeCollectionsSection() {
       </h2>
 
       <div className="ux-home-colls">
-        <Link className="ux-home-coll-big" href={collectionHref(first)} style={accentStyle(first)} prefetch={false}>
+        <Link className="ux-home-coll-big" href={collectionHref(first)} style={accentStyle(first)}>
           <span className="ux-home-coll-big-ic" aria-hidden="true">
             <Icon name={COLLECTION_ICON[first.slug] ?? 'layers'} size={54} />
           </span>
@@ -206,7 +206,7 @@ function HomeCollectionsSection() {
         {rest.length > 0 && (
           <div className="ux-home-coll-rest">
             {rest.map((c) => (
-              <Link key={c.id} className="ux-home-coll-small" href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+              <Link key={c.id} className="ux-home-coll-small" href={collectionHref(c)} style={accentStyle(c)}>
                 <span className="ux-home-coll-small-ic" aria-hidden="true">
                   <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={20} />
                 </span>

@@ -4,11 +4,12 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/Icon'
+import { ChatSkeleton } from '@/components/Skeletons'
 import { sendChatMessage, useChat } from '@/lib/client/chat'
 
 export default function ChatPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ChatSkeleton />}>
       <ChatView />
     </Suspense>
   )

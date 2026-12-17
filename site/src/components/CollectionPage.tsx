@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo } from 'react'
-import { cardFromIndex } from '@/lib/card'
+import { cardFromIndex, type CardItem } from '@/lib/card'
 import { collectionState, STATE_LABEL } from '@/lib/cms'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useCollections } from '@/lib/client/cms'
@@ -11,11 +11,13 @@ import { useHydrated } from '@/lib/client/store'
 import { accentStyle, COLLECTION_ICON } from './collections'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
+import { CollectionSkeleton, ProductGridSkeleton } from './Skeletons'
 
 /**
  * Страница подборки: плавная цветная шапка с мягким скруглением и WB-карточки товаров.
+ * Для стандартных подборок товары приходят из seedCards сразу (0 мс без запроса index.json).
  */
-export function CollectionPage() {
+export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, CardItem> }) {
   const params = useSearchParams()
   const slug = params.get('c') ?? ''
   const preview = params.get('preview') === '1'
@@ -24,21 +26,31 @@ export function CollectionPage() {
   const c = all.find((x) => x.slug === slug)
   const state = c ? collectionState(c) : null
   const visible = !!c && (state === 'live' || preview)
-  const idx = useCatalogIndex(visible)
+
+  // Индекс грузим только если в подборке есть товары, которых нет в seedCards (например, правка из CMS)
+  const needsIndex = useMemo(() => {
+    if (!c || !visible) return false
+    return c.items.some((s) => !(s in seedCards))
+  }, [c, visible, seedCards])
+
+  const idx = useCatalogIndex(needsIndex)
 
   const items = useMemo(() => {
-    if (!c || !idx) return null
+    if (!c) return null
+    if (needsIndex && !idx) return null
     return c.items.flatMap((s, i) => {
-      const it = idx.get(s)
+      const seeded = seedCards[s]
+      if (seeded) return [{ ...seeded, rank: i }]
+      const it = idx?.get(s)
       return it ? [{ ...cardFromIndex(it), rank: i }] : []
     })
-  }, [c, idx])
+  }, [c, needsIndex, idx, seedCards])
 
   useEffect(() => {
     if (c && visible) document.title = `${c.title} · Amina`
   }, [c, visible])
 
-  if (!hydrated && !c) return <div className="ux-app-page" />
+  if (!hydrated && !c) return <CollectionSkeleton />
 
   if (!c || !visible) {
     return (
@@ -86,7 +98,7 @@ export function CollectionPage() {
             <div className="ux-sheet-card ux-cat-products-sheet">
               <div className="grid cols-4 pgrid ux-pgrid">
                 {items.map((p, i) => (
-                  <ProductCard key={p.slug} p={p} eager={i < 2} />
+                  <ProductCard key={p.slug} p={p} eager={i < 4} />
                 ))}
               </div>
             </div>
@@ -96,7 +108,9 @@ export function CollectionPage() {
             </p>
           )
         ) : (
-          <div className="skeleton" style={{ height: 320 }} />
+          <div className="ux-sheet-card ux-cat-products-sheet">
+            <ProductGridSkeleton count={6} />
+          </div>
         )}
       </div>
     </div>

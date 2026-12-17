@@ -8,6 +8,7 @@ import { SEARCH_EVENT, searchIndex, useCatalogIndex } from '@/lib/client/catalog
 import { SearchBox } from './header-client'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
+import { ProductGridSkeleton } from './Skeletons'
 
 const PAGE = 24
 const POPULAR = ['кассета', 'горшок литой', 'агроткань', 'субстрат', 'осмокот', 'кашпо']
@@ -59,7 +60,9 @@ export function SearchResults({ sections }: { sections?: Sections }) {
             </div>
           </div>
         ) : !idx ? (
-          <div className="skeleton" style={{ height: 280, marginTop: 12 }} />
+          <div className="ux-sheet-card">
+            <ProductGridSkeleton count={6} />
+          </div>
         ) : list.length > 0 ? (
           <div className="ux-sheet-card ux-cat-products-sheet">
             <h1 className="ux-search-query">{q}</h1>

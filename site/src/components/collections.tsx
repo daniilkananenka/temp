@@ -167,7 +167,7 @@ export function CatalogCollections({ seed }: { seed?: Seed }) {
       <h2 id="cat-colls-h" className="ux-cat-heading">Подборки</h2>
       <div className="ux-coll-list">
         {list.map((c) => (
-          <Link key={c.id} className="ux-coll-pill" href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+          <Link key={c.id} className="ux-coll-pill" href={collectionHref(c)} style={accentStyle(c)}>
             <span className="ux-coll-ic" aria-hidden="true">
               <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={22} />
             </span>

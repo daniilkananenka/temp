@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { AddAddressOverlay } from '@/components/AddAddressOverlay'
 import { Icon } from '@/components/Icon'
+import { CompanySkeleton } from '@/components/Skeletons'
 import { useAccount, useAuth } from '@/lib/client/auth'
 import { addAddress, inviteMember, leaveCompany, removeAddress, removeMember, transferOwnership } from '@/lib/client/db'
 import { toast } from '@/components/Toaster'
@@ -13,7 +14,7 @@ import { SITE } from '@/lib/site'
 
 export default function CompanyPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<CompanySkeleton />}>
       <CompanyDetail />
     </Suspense>
   )
