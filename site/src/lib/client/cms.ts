@@ -116,6 +116,8 @@ export function useColorsFor(slug: string, colored: boolean) {
   }, [c, slug, colored])
 }
 export const colorName = (c: ColorSettings, id: string | undefined) => (id && id !== BASE_COLOR ? c.colors.find((x) => x.id === id)?.name ?? null : null)
+export const findColorOpt = (c: ColorSettings, idOrName: string | undefined) =>
+  idOrName ? c.colors.find((x) => x.id === idOrName || x.name === idOrName) ?? null : null
 
 /** Активен ли элемент главной по флагу и сроку показа */
 export const isShown = (x: { on: boolean }) => x.on

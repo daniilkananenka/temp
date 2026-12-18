@@ -155,13 +155,11 @@ export default function OrdersPage() {
         )}
       </div>
 
-      {payOrder && (
-        <OrderPayModal
-          order={payOrder}
-          company={companyOf(payOrder)}
-          onClose={() => setPayOrderId(null)}
-        />
-      )}
+      <OrderPayModal
+        order={payOrder}
+        company={payOrder ? companyOf(payOrder) : undefined}
+        onClose={() => setPayOrderId(null)}
+      />
     </div>
   )
 }

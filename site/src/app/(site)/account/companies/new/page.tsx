@@ -17,7 +17,7 @@ import { SITE } from '@/lib/site'
  */
 export default function NewCompanyPage() {
   const router = useRouter()
-  const { companies } = useAccount()
+  const { companies, registeredTaxIds } = useAccount()
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<EgrEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -78,8 +78,8 @@ export default function NewCompanyPage() {
   }, [nameQ, exact])
 
   const demoList = useMemo(
-    () => availableDemoCompanies(companies.map((m) => m.taxId)),
-    [companies],
+    () => availableDemoCompanies(registeredTaxIds),
+    [registeredTaxIds],
   )
 
   const pickItem = async (e: EgrEntry) => {

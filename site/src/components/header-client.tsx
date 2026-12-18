@@ -9,6 +9,7 @@ import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index
 import { logout, useSession } from '@/lib/client/db'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
+import { CATALOG_STATE_EVENT, openCatalogOverlay } from './CatalogOverlay'
 import { Icon } from './Icon'
 import { openSearchOverlay } from './SearchOverlay'
 
@@ -264,7 +265,7 @@ export function SearchBox() {
           onClick={() => {
             setQ('')
             setActive(-1)
-            setOpen(true)
+            setOpen(typeof window !== 'undefined' ? window.innerWidth > 760 : false)
           }}
         >
           <Icon name="close" size={14} />
@@ -341,4 +342,39 @@ export function SearchBox() {
     </form>
   )
 }
+
+/**
+ * Единая верхняя панель на телефоне (поиск + кнопка «Каталог»):
+ * закреплена на всех страницах (как шапка на ПК), скрыта на экранах >= 761px.
+ */
+export function MobileTopBar() {
+  const [catOpen, setCatOpen] = useState(false)
+
+  useEffect(() => {
+    const h = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
+    window.addEventListener(CATALOG_STATE_EVENT, h)
+    return () => window.removeEventListener(CATALOG_STATE_EVENT, h)
+  }, [])
+
+  return (
+    <div className="ux-mobile-top-bar">
+      <SearchBox />
+      <button
+        type="button"
+        className={`ux-home-cat-trigger${catOpen ? ' open' : ''}`}
+        aria-expanded={catOpen}
+        aria-label={catOpen ? 'Закрыть каталог' : 'Открыть каталог'}
+        onClick={openCatalogOverlay}
+      >
+        <span className="ux-burger" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>Каталог</span>
+      </button>
+    </div>
+  )
+}
+
 

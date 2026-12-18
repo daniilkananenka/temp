@@ -4,9 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cardFromIndex, type CardItem } from '@/lib/card'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { openCatalogOverlay } from '../CatalogOverlay'
 import { FooterBody } from '../Footer'
-import { SearchBox } from '../header-client'
 import { Icon } from '../Icon'
 import { InfiniteSentinel } from '../InfiniteSentinel'
 import { ProductCard } from '../ProductCard'
@@ -23,32 +21,32 @@ type QuickCatTile = {
 
 const HOME_QUICK_CATS: QuickCatTile[] = [
   {
+    id: 'strawberry',
+    title: 'Всё для клубники',
+    href: '/collection?c=vsyo-dlya-klubniki',
+    img: '/img/promo/02046ded313e.webp?v=2',
+    scale: 1.18,
+  },
+  {
+    id: 'blueberry',
+    title: 'Всё для голубики',
+    href: '/collection?c=vsyo-dlya-golubiki',
+    img: '/img/p/2dcd0e779359-a560.webp',
+    scale: 1.04,
+  },
+  {
     id: 'pots',
     title: 'Горшки',
     href: '/catalog/gorshki-i-kontejnery',
-    img: '1c7775c76277',
+    img: '/img/p/1c7775c76277-a560.webp',
     scale: 1.08,
   },
   {
     id: 'cassettes',
     title: 'Кассеты',
     href: '/catalog/kassety-i-poddony',
-    img: 'b19ec2a430fa',
+    img: '/img/p/b19ec2a430fa-a560.webp',
     scale: 1.14,
-  },
-  {
-    id: 'miniparniki',
-    title: 'Минипарники',
-    href: '/catalog/miniparniki-formovannye',
-    img: '41c8286bb72d',
-    scale: 1.12,
-  },
-  {
-    id: 'kashpo',
-    title: 'Кашпо',
-    href: '/catalog/kashpo-i-vazony',
-    img: '2523db44aa2b',
-    scale: 1.2,
   },
 ]
 
@@ -280,7 +278,7 @@ function QuickCategoryTiles() {
           <span className="ux-hcat-art" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`/img/p/${tile.img}-a560.webp`}
+              src={tile.img}
               alt=""
               width={240}
               height={240}
@@ -335,16 +333,6 @@ export function HomeView({
 
   return (
     <div className="ux-app-page ux-home-page">
-      <div className="ux-home-top">
-        <SearchBox />
-        <button type="button" className="ux-home-cat-trigger" onClick={openCatalogOverlay}>
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
-            <path d="M3 5h13M3 10h9.5M3 15h6" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
-          </svg>
-          <span>Каталог</span>
-        </button>
-      </div>
-
       <PromoBanners />
 
       <div className="wrap ux-home-wrap">

@@ -9,10 +9,12 @@ import { openCheckoutOverlay } from '@/components/CheckoutOverlay'
 import { CartStepper } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
+import { ColorBadge } from '@/components/ui'
 import { useContractDiscount } from '@/lib/client/auth'
 import { lineKey, normalizeCart, pruneCart, setPendingCheckoutKeys, setQty, useCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { colorName, useColors } from '@/lib/client/cms'
+import { BASE_COLOR } from '@/lib/cms-content'
+import { findColorOpt, useColors } from '@/lib/client/cms'
 import { useSession } from '@/lib/client/db'
 import { useHydrated } from '@/lib/client/store'
 import { formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
@@ -47,7 +49,8 @@ export default function CartPage() {
       .filter((x) => x.it)
       .map(({ l, it }) => {
         const key = lineKey(l)
-        const color = colorName(colors, l.c)
+        const colorOpt = l.c && l.c !== BASE_COLOR ? findColorOpt(colors, l.c) : null
+        const color = colorOpt?.name ?? null
         const base = color ? withMarkup(it!.p, colors.markup) : it!.p
         const upVol = unitPrice(base, l.q, it!.st)
         const upFinal = contract ? roundMoney(upVol * (1 - contract.pct / 100)) : upVol
@@ -61,7 +64,7 @@ export default function CartPage() {
           key,
           l,
           it: it!,
-          color,
+          colorOpt,
           up: upFinal,
           old: showOld,
           total: roundMoney(upFinal * l.q),
@@ -148,7 +151,7 @@ export default function CartPage() {
               </div>
 
               <div className="ux-cart-list">
-                {rows.map(({ key, l, it, color, old, total, specs, checked }) => {
+                {rows.map(({ key, l, it, colorOpt, old, total, specs, checked }) => {
                   const oldTotal = old > 0 ? roundMoney(old * l.q) : 0
 
                   return (
@@ -195,10 +198,10 @@ export default function CartPage() {
                         <Link className="ux-cart-title" href={`/product/${it.s}`} prefetch={false}>
                           {it.n}
                         </Link>
-                        {color && <div className="ux-cart-color">Цвет: {color}</div>}
 
-                        {specs.length > 0 && (
+                        {(colorOpt || specs.length > 0) && (
                           <div className="ux-prow-specs">
+                            {colorOpt && <ColorBadge name={colorOpt.name} hex={colorOpt.hex} />}
                             {specs.map((part, i) => (
                               <span key={i} className="ux-prow-spec-pill">
                                 {part}

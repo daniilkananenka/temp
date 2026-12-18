@@ -7,7 +7,7 @@ import { addToCart } from '@/lib/client/cart'
 import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
-import { ProductImage } from './ui'
+import { ProductImage, useClosingPresence } from './ui'
 
 type Defaults = {
   floorShare: number
@@ -321,6 +321,7 @@ export function Calculator(props: Props) {
 
   const [picker, setPicker] = useState<PickerConfig | null>(null)
   const [infoLine, setInfoLine] = useState<PricedLine | null>(null)
+  const { shown: shownInfo, closing: infoClosing } = useClosingPresence(infoLine, 160)
 
   const pot = allPots.find((p) => p.id === potId)
   const cassette = props.cassettes.find((c) => c.id === casId)
@@ -805,9 +806,10 @@ export function Calculator(props: Props) {
       {picker && <CalcPickerOverlay config={picker} onClose={() => setPicker(null)} />}
 
       {/* Шторка «Как рассчитано?» (Figma 59:1356, комм. 2050726576) */}
-      {infoLine && (
+      {shownInfo && (
         <div
           className="ux-sheet-backdrop"
+          data-closing={infoClosing || undefined}
           role="dialog"
           aria-modal="true"
           aria-label="Как рассчитано"
@@ -819,7 +821,7 @@ export function Calculator(props: Props) {
             <div className="ux-sheet-head">
               <div>
                 <h2 className="ux-sheet-title">Как рассчитано?</h2>
-                <div className="ux-calc-how-sub">{infoLine.group}</div>
+                <div className="ux-calc-how-sub">{shownInfo.group}</div>
               </div>
               <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={() => setInfoLine(null)}>
                 <Icon name="close" size={16} />
@@ -827,7 +829,7 @@ export function Calculator(props: Props) {
             </div>
 
             <div className="ux-calc-how-list">
-              {infoLine.fullBreakdown.map((row, idx) => (
+              {shownInfo.fullBreakdown.map((row, idx) => (
                 <div key={`${row.label}-${idx}`} className={`ux-calc-how-row${row.accent ? ' accent' : ''}`}>
                   <span className="ux-calc-how-k">{row.label}</span>
                   <b className="ux-calc-how-v">{row.value}</b>

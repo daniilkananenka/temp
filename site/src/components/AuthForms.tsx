@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/lib/client/auth'
-import { checkCode, CODE, loginDemo, parseContact, sendCode, signUp, type Contact } from '@/lib/client/db'
+import { checkCode, CODE, parseContact, sendCode, signUp, type Contact } from '@/lib/client/db'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
@@ -43,18 +43,13 @@ function AuthPageFlow() {
   const router = useRouter()
   const params = useSearchParams()
   const next = safeNext(params.get('next'))
-  const wantDemo = params.get('demo') === '1'
   const { ready, user } = useAuth()
-
-  useEffect(() => {
-    if (wantDemo) loginDemo()
-  }, [wantDemo])
 
   useEffect(() => {
     if (ready && user) router.replace(next ?? '/account')
   }, [ready, user, next, router])
 
-  if (wantDemo || (ready && user)) {
+  if (ready && user) {
     return (
       <div className="ux-flow-screen">
         <div className="ux-auth-card center">
@@ -69,7 +64,7 @@ function AuthPageFlow() {
     <div className="ux-flow-screen ux-auth-page">
       <div className="ux-auth-card">
         <AuthCore
-          backHref={next === '/checkout' ? '/cart' : '/'}
+          backHref={next === '/checkout' ? '/cart' : undefined}
           onDone={() => router.replace(next ?? '/account')}
         />
       </div>
@@ -180,9 +175,6 @@ export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => vo
         initialPhone={step.phone}
         backHref={backHref}
         onSend={send}
-        onDemo={() => {
-          loginDemo()
-        }}
       />
     )
   }
@@ -207,12 +199,10 @@ function ContactStep({
   initialPhone,
   backHref,
   onSend,
-  onDemo,
 }: {
   initialPhone: string
   backHref?: string
   onSend: (c: Contact) => void
-  onDemo: () => void
 }) {
   const [phone, setPhone] = useState(initialPhone)
   const [agreed, setAgreed] = useState(true)
@@ -279,11 +269,6 @@ function ContactStep({
           Получить код
         </button>
       </form>
-      <div className="ux-auth-demo">
-        <button type="button" className="ux-soft-pill-btn" onClick={onDemo}>
-          Демо-кабинет
-        </button>
-      </div>
     </div>
   )
 }

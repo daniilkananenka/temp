@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { AddAddressOverlay } from '@/components/AddAddressOverlay'
 import { Icon } from '@/components/Icon'
 import { CompanySkeleton } from '@/components/Skeletons'
+import { useClosingPresence } from '@/components/ui'
 import { useAccount, useAuth } from '@/lib/client/auth'
 import { addAddress, inviteMember, leaveCompany, removeAddress, removeMember, transferOwnership } from '@/lib/client/db'
 import { toast } from '@/components/Toaster'
@@ -38,6 +39,9 @@ function CompanyDetail() {
   const [orgMenuOpen, setOrgMenuOpen] = useState(false)
   const [activeMember, setActiveMember] = useState<Member | null>(null)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const { shown: shownOrgMenu, closing: orgMenuClosing } = useClosingPresence(orgMenuOpen, 160)
+  const { shown: shownMember, closing: memberClosing } = useClosingPresence(activeMember, 160)
+  const { shown: shownInvite, closing: inviteClosing } = useClosingPresence(inviteOpen, 160)
   const [invitePhone, setInvitePhone] = useState('')
   const [inviteErr, setInviteErr] = useState('')
   const orgMenuRef = useRef<HTMLDivElement>(null)
@@ -236,8 +240,8 @@ function CompanyDetail() {
       </div>
 
       {/* Мобильная шторка «Покинуть организацию» (Figma 47:1003) */}
-      {orgMenuOpen && (
-        <div className="ux-sheet-backdrop mobile-only" onClick={() => setOrgMenuOpen(false)}>
+      {shownOrgMenu && (
+        <div className="ux-sheet-backdrop mobile-only" data-closing={orgMenuClosing || undefined} onClick={() => setOrgMenuOpen(false)}>
           <div className="ux-bottom-sheet" role="menu" onClick={(e) => e.stopPropagation()}>
             <div className="ux-sheet-actions">
               <button type="button" className="ux-sheet-action danger" onClick={handleLeave}>
@@ -250,11 +254,11 @@ function CompanyDetail() {
       )}
 
       {/* Шторка участника «Сделать владельцем / Удалить» (Figma 47:933, стрелка 47:1033) */}
-      {activeMember && (
-        <div className="ux-sheet-backdrop" onClick={() => setActiveMember(null)}>
-          <div className="ux-bottom-sheet" role="dialog" aria-modal="true" aria-label={memberName(activeMember)} onClick={(e) => e.stopPropagation()}>
+      {shownMember && (
+        <div className="ux-sheet-backdrop" data-closing={memberClosing || undefined} onClick={() => setActiveMember(null)}>
+          <div className="ux-bottom-sheet" role="dialog" aria-modal="true" aria-label={memberName(shownMember)} onClick={(e) => e.stopPropagation()}>
             <div className="ux-sheet-head">
-              <h2>{memberName(activeMember)}</h2>
+              <h2>{memberName(shownMember)}</h2>
               <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={() => setActiveMember(null)}>
                 <Icon name="close" size={18} />
               </button>
@@ -264,7 +268,7 @@ function CompanyDetail() {
                 type="button"
                 className="ux-sheet-action"
                 onClick={() => {
-                  const err = transferOwnership(company.id, activeMember.phone)
+                  const err = transferOwnership(company.id, shownMember.phone)
                   setActiveMember(null)
                   toast(err ?? 'Права владельца переданы')
                 }}
@@ -276,7 +280,7 @@ function CompanyDetail() {
                 type="button"
                 className="ux-sheet-action danger"
                 onClick={() => {
-                  removeMember(company.id, activeMember.phone)
+                  removeMember(company.id, shownMember.phone)
                   setActiveMember(null)
                   toast('Участник удалён')
                 }}
@@ -290,8 +294,8 @@ function CompanyDetail() {
       )}
 
       {/* Шторка приглашения нового участника */}
-      {inviteOpen && (
-        <div className="ux-sheet-backdrop" onClick={() => setInviteOpen(false)}>
+      {shownInvite && (
+        <div className="ux-sheet-backdrop" data-closing={inviteClosing || undefined} onClick={() => setInviteOpen(false)}>
           <form className="ux-bottom-sheet" onSubmit={handleInvite} onClick={(e) => e.stopPropagation()}>
             <div className="ux-sheet-head">
               <h2>Добавить участника</h2>

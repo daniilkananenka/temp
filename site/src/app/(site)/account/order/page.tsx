@@ -6,9 +6,11 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/Icon'
 import { OrderPayModal } from '@/components/account/OrderPayModal'
 import { OrderDetailSkeleton } from '@/components/Skeletons'
+import { ColorBadge, useClosingPresence } from '@/components/ui'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
+import { findColorOpt, useColors } from '@/lib/client/cms'
 import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
 import { toast } from '@/components/Toaster'
 import { companyTitle, remainingOf } from '@/lib/model'
@@ -38,12 +40,14 @@ function OrderDetail() {
   const openPayInit = params.get('pay') === '1'
   const { orders, companyOf } = useAccount()
   const idx = useCatalogIndex()
+  const colors = useColors()
 
   const o = orders.find((x) => x.id === id)
   const company = o ? companyOf(o) : undefined
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [payOpen, setPayOpen] = useState(openPayInit)
+  const { shown: shownMenu, closing: menuClosing } = useClosingPresence(menuOpen, 160)
   const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -202,6 +206,7 @@ function OrderDetail() {
                 const oldPrice = it ? Math.max(it.op ?? it.p, it.p) : 0
                 const lineTotal = roundMoney(l.price * l.qty)
                 const oldLineTotal = oldPrice > l.price ? roundMoney(oldPrice * l.qty) : 0
+                const colorOpt = l.color ? findColorOpt(colors, l.color) : null
                 const specs = [
                   it?.dm ?? null,
                   it?.vl ?? null,
@@ -228,10 +233,10 @@ function OrderDetail() {
                       </span>
                       <span className="ux-order-line-title">
                         {l.name}
-                        {l.color ? ` · ${l.color}` : ''}
                       </span>
-                      {specs.length > 0 && (
+                      {(l.color || specs.length > 0) && (
                         <span className="ux-prow-specs">
+                          {l.color && <ColorBadge name={colorOpt?.name ?? l.color} hex={colorOpt?.hex} />}
                           {specs.map((sp, j) => (
                             <span key={j}>{sp}</span>
                           ))}
@@ -304,8 +309,8 @@ function OrderDetail() {
       </div>
 
       {/* Мобильная шторка меню «•••» (Figma 43:627) */}
-      {menuOpen && (
-        <div className="ux-sheet-backdrop mobile-only" onClick={() => setMenuOpen(false)}>
+      {shownMenu && (
+        <div className="ux-sheet-backdrop mobile-only" data-closing={menuClosing || undefined} onClick={() => setMenuOpen(false)}>
           <div className="ux-bottom-sheet" role="menu" onClick={(e) => e.stopPropagation()}>
             <div className="ux-sheet-actions">
               <Link
@@ -329,9 +334,7 @@ function OrderDetail() {
       )}
 
       {/* Шторка «Инструкция по оплате» (Figma 43:681, стрелка 44:737) */}
-      {payOpen && canPay && (
-        <OrderPayModal order={o} company={company} onClose={() => setPayOpen(false)} />
-      )}
+      <OrderPayModal order={payOpen && canPay ? o : null} company={company} onClose={() => setPayOpen(false)} />
     </div>
   )
 }

@@ -75,7 +75,6 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
           <MenuCollections onPick={() => setOpen(false)} />
           <div className="cmenu-foot">
             <div className="cmenu-tools">
-              <Link href="/calculator" prefetch={false} onClick={() => setOpen(false)}>Калькулятор</Link>
               <Link href="/info/delivery" prefetch={false} onClick={() => setOpen(false)}>Доставка</Link>
               <Link href="/news" prefetch={false} onClick={() => setOpen(false)}>Акции и новости</Link>
               <Link href="/contacts" prefetch={false} onClick={() => setOpen(false)}>Контакты</Link>

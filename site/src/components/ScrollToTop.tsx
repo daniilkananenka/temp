@@ -14,6 +14,21 @@ const saved = new Map<string, number>()
 const key = () => window.location.pathname + window.location.search
 const st = { key: '', path: '', y: 0, frozen: false, popped: false, listening: false }
 
+const getScroller = () => {
+  const m = document.getElementById('main')
+  return m && getComputedStyle(m).overflowY === 'auto' ? m : null
+}
+const readY = () => getScroller()?.scrollTop ?? window.scrollY
+const writeY = (y: number) => {
+  const m = getScroller()
+  if (m) m.scrollTo({ top: y, left: 0, behavior: 'instant' })
+  else window.scrollTo({ top: y, left: 0, behavior: 'instant' })
+}
+const maxScroll = () => {
+  const m = getScroller()
+  return m ? m.scrollHeight - m.clientHeight : document.documentElement.scrollHeight - window.innerHeight
+}
+
 function listen() {
   if (st.listening) return
   st.listening = true
@@ -21,12 +36,13 @@ function listen() {
   st.key = key()
   st.path = window.location.pathname
   // Прокрутка текущей страницы — только пока адрес тот же: при уходе браузер «обнуляет» прокрутку
-  window.addEventListener(
+  document.addEventListener(
     'scroll',
-    () => {
-      if (!st.frozen && key() === st.key) st.y = window.scrollY
+    (e) => {
+      if (e.target !== document && e.target !== document.getElementById('main')) return
+      if (!st.frozen && key() === st.key) st.y = readY()
     },
-    { passive: true },
+    { passive: true, capture: true },
   )
   window.addEventListener('popstate', () => {
     saved.set(st.key, st.y)
@@ -39,8 +55,9 @@ function listen() {
     (e) => {
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
       if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey || a.origin !== window.location.origin) return
-      saved.set(st.key, window.scrollY)
-      st.y = window.scrollY
+      const cur = readY()
+      saved.set(st.key, cur)
+      st.y = cur
       st.frozen = true
     },
     true,
@@ -51,8 +68,8 @@ function listen() {
 function restore(y: number) {
   let tries = 0
   const step = () => {
-    if (document.documentElement.scrollHeight - window.innerHeight >= y || tries++ > 30) {
-      window.scrollTo({ top: y, behavior: 'instant' })
+    if (maxScroll() >= y || tries++ > 30) {
+      writeY(y)
       st.y = y
       st.frozen = false
     } else requestAnimationFrame(() => setTimeout(step, 40))
@@ -80,11 +97,11 @@ export function ScrollToTop() {
       }
       st.frozen = false
       if (samePage || window.location.hash) {
-        st.y = window.scrollY
+        st.y = readY()
         return
       }
       st.y = 0
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      writeY(0)
     }, 0)
     return () => window.clearTimeout(t)
   }, [path, params])

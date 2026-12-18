@@ -5,7 +5,6 @@ import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import { cardFromIndex, type CardItem } from '@/lib/card'
 import { SEARCH_EVENT, searchIndex, useCatalogIndex } from '@/lib/client/catalog-index'
-import { SearchBox } from './header-client'
 import { Icon } from './Icon'
 import { InfiniteSentinel } from './InfiniteSentinel'
 import { ProductCard } from './ProductCard'
@@ -39,12 +38,6 @@ export function SearchResults({ sections }: { sections?: Sections }) {
 
   return (
     <div className="ux-app-page">
-      <div className="ux-mobile-search-bar">
-        <div className="ux-mobile-search-grow">
-          <SearchBox />
-        </div>
-      </div>
-
       <div className="wrap ux-search-page">
         {!q ? (
           <div className="ux-sheet-card ux-empty-block">

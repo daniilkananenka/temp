@@ -41,11 +41,6 @@ export function CollectionSkeleton() {
 export function SearchSkeleton() {
   return (
     <div className="ux-app-page" aria-busy="true" aria-label="Загрузка поиска">
-      <div className="ux-mobile-search-bar">
-        <div className="ux-mobile-search-grow">
-          <div className="ux-sk" style={{ width: '100%', height: 42, borderRadius: 12 }} />
-        </div>
-      </div>
       <div className="wrap ux-search-page">
         <div className="ux-sheet-card ux-cat-products-sheet">
           <div className="ux-sk ux-sk-line" style={{ width: 180, height: 26, marginBottom: 16 }} />
@@ -240,9 +235,6 @@ export function AuthSkeleton() {
     <div className="ux-flow-screen ux-auth-page" aria-busy="true" aria-label="Загрузка входа">
       <div className="ux-auth-card">
         <div className="ux-auth-step">
-          <div className="ux-flow-topbar">
-            <span className="ux-sk ux-sk-circle" />
-          </div>
           <div className="ux-auth-heading-group" style={{ alignItems: 'center' }}>
             <div className="ux-sk ux-sk-line" style={{ width: 220, height: 26 }} />
             <div className="ux-sk ux-sk-line" style={{ width: 180, height: 14, marginTop: 2 }} />

@@ -2,16 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
 import { useCartCount } from '@/lib/client/cart'
 import { useSession } from '@/lib/client/db'
-import { CATALOG_STATE_EVENT, openCatalogOverlay } from './CatalogOverlay'
+import { closeCatalogOverlay } from './CatalogOverlay'
 
 /**
- * Нижняя панель навигации в стиле WB — только чистые иконки (без подписей):
- * Домик (Главная) → Список с поиском (Каталог) → Корзина → Калькулятор → Профиль.
+ * Нижняя панель навигации на телефоне — только иконки:
+ * Домик (Главная) → Корзина → Калькулятор → Профиль.
  */
-function TabIcon({ kind }: { kind: 'home' | 'catalog' | 'cart' | 'calc' | 'profile' }) {
+function TabIcon({ kind }: { kind: 'home' | 'cart' | 'calc' | 'profile' }) {
   switch (kind) {
     case 'home':
       return (
@@ -20,19 +19,6 @@ function TabIcon({ kind }: { kind: 'home' | 'catalog' | 'cart' | 'calc' | 'profi
             fill="currentColor"
             d="M11.17 2.58a1.35 1.35 0 0 1 1.66 0l8.2 6.45c.46.36.72.91.72 1.49v8.73A2.25 2.25 0 0 1 19.5 21.5h-4.25a1 1 0 0 1-1-1v-5.25a1.25 1.25 0 0 0-1.25-1.25h-2a1.25 1.25 0 0 0-1.25 1.25v5.25a1 1 0 0 1-1 1H4.5a2.25 2.25 0 0 1-2.25-2.25v-8.73c0-.58.26-1.13.72-1.49l8.2-6.45Z"
           />
-        </svg>
-      )
-    case 'catalog':
-      return (
-        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true">
-          <path
-            d="M3.5 6.5h6.5M3.5 12h6.5M3.5 17.5h12"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <circle cx="15.8" cy="10.2" r="4.3" stroke="currentColor" strokeWidth="2.3" />
-          <path d="M19.1 13.5 21.5 16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
       )
     case 'cart':
@@ -74,52 +60,26 @@ export function TabBar() {
   const path = usePathname()
   const count = useCartCount()
   const user = useSession()
-  const [catOpen, setCatOpen] = useState(false)
 
-  useEffect(() => {
-    const h = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
-    window.addEventListener(CATALOG_STATE_EVENT, h)
-    return () => window.removeEventListener(CATALOG_STATE_EVENT, h)
-  }, [])
-
-  const onCatalog =
-    catOpen ||
-    path.startsWith('/catalog') ||
-    path.startsWith('/product') ||
-    path.startsWith('/collection') ||
-    path.startsWith('/search')
-
-  const onHome = !catOpen && path === '/'
-  const onCart = !catOpen && (path === '/cart' || path === '/checkout')
-  const onCalc = !catOpen && path.startsWith('/calculator')
-  const onProfile = !catOpen && (user ? path.startsWith('/account') : path === '/login' || path === '/register')
+  const onHome = path === '/'
+  const onCart = path === '/cart' || path === '/checkout'
+  const onCalc = path.startsWith('/calculator')
+  const onProfile = user ? path.startsWith('/account') : path === '/login' || path === '/register'
 
   return (
     <nav className="tabbar ux-wb-tabbar" aria-label="Быстрая навигация">
-      <Link href="/" aria-label="Главная" aria-current={onHome ? 'page' : undefined} prefetch={false}>
+      <Link href="/" aria-label="Главная" aria-current={onHome ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="home" />
         </span>
       </Link>
-      <button
-        type="button"
-        className="ux-tabbar-btn"
-        aria-label="Каталог"
-        aria-expanded={catOpen}
-        aria-current={onCatalog ? 'page' : undefined}
-        onClick={openCatalogOverlay}
-      >
-        <span className="ux-tab-ic-wrap">
-          <TabIcon kind="catalog" />
-        </span>
-      </button>
-      <Link href="/cart" aria-label="Корзина" aria-current={onCart ? 'page' : undefined} prefetch={false}>
+      <Link href="/cart" aria-label="Корзина" aria-current={onCart ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="cart" />
           {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
         </span>
       </Link>
-      <Link href="/calculator" aria-label="Калькулятор" aria-current={onCalc ? 'page' : undefined} prefetch={false}>
+      <Link href="/calculator" aria-label="Калькулятор" aria-current={onCalc ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="calc" />
         </span>
@@ -129,6 +89,7 @@ export function TabBar() {
         aria-label={user ? 'Профиль' : 'Войти'}
         aria-current={onProfile ? 'page' : undefined}
         prefetch={false}
+        onClick={closeCatalogOverlay}
       >
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="profile" />

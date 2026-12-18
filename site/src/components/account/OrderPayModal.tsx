@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
+import { useClosingPresence } from '@/components/ui'
 import { simulatePayment } from '@/lib/client/db'
 import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
 import { remainingOf, type Company, type Order } from '@/lib/model'
@@ -32,40 +33,47 @@ async function copyPlainText(value: string): Promise<boolean> {
 }
 
 /**
- * Модальная шторка «Инструкция по оплате»: используется и в списке заказов, и на странице заказа.
+ * Модальная шторка «Инструкция по оплате»: используется и в списке заказов, на экране профиля и на странице заказа.
  */
 export function OrderPayModal({
   order,
   company,
   onClose,
 }: {
-  order: Order
+  order: Order | null
   company?: Company
   onClose: () => void
 }) {
-  const rem = remainingOf(order)
+  const { shown, closing } = useClosingPresence(order ? { order, company } : null, 160)
 
   useEffect(() => {
+    if (!order) return
     const esc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', esc)
     return () => document.removeEventListener('keydown', esc)
-  }, [onClose])
+  }, [order, onClose])
+
+  if (!shown) return null
+
+  const cur = shown.order
+  const curCompany = shown.company
+  const rem = remainingOf(cur)
 
   const copyOrderNumber = async () => {
-    const ok = await copyPlainText(order.number)
-    toast(ok ? 'Номер заказа скопирован' : order.number)
+    const ok = await copyPlainText(cur.number)
+    toast(ok ? 'Номер заказа скопирован' : cur.number)
   }
 
   const handleDownloadInvoice = () => {
-    downloadInvoicePdf(order, company)
+    downloadInvoicePdf(cur, curCompany)
     onClose()
     toast('Счёт скачан')
   }
 
   return (
-    <div className="ux-sheet-backdrop" onClick={onClose}>
+    <div className="ux-sheet-backdrop" data-closing={closing || undefined} onClick={onClose}>
       <div
         className="ux-bottom-sheet"
         role="dialog"
@@ -80,7 +88,7 @@ export function OrderPayModal({
           </button>
         </div>
 
-        {order.payMethod === 'erip' ? (
+        {cur.payMethod === 'erip' ? (
           <div className="ux-pay-guide">
             <p>Оплатите заказ в интернет-банке или мобильном приложении через систему ЕРИП:</p>
             <div className="ux-pay-step-box">
@@ -90,7 +98,7 @@ export function OrderPayModal({
             <div className="ux-pay-kv-row">
               <div>
                 <span className="ux-confirm-label">Номер заказа</span>
-                <b>{order.number}</b>
+                <b>{cur.number}</b>
               </div>
               <button type="button" className="ux-tint-pill" onClick={() => void copyOrderNumber()}>
                 Скопировать
@@ -106,7 +114,7 @@ export function OrderPayModal({
               type="button"
               className="ux-primary-cta"
               onClick={() => {
-                simulatePayment(order.id)
+                simulatePayment(cur.id)
                 onClose()
                 toast('Оплата прошла, заказ передан в сборку')
               }}
@@ -117,8 +125,8 @@ export function OrderPayModal({
         ) : (
           <div className="ux-pay-guide">
             <p>
-              {order.invoice
-                ? `Счёт № ${order.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
+              {cur.invoice
+                ? `Счёт № ${cur.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
                 : 'Менеджер проверяет наличие и скоро выставит счёт. Как только счёт появится, вы сможете скачать его здесь.'}
             </p>
             <div className="ux-pay-step-box">
@@ -132,17 +140,17 @@ export function OrderPayModal({
                 <b>{formatMoney(rem)}</b>
               </div>
             </div>
-            {order.invoice && (
+            {cur.invoice && (
               <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
                 Скачать счёт
               </button>
             )}
-            {order.status === 'invoiced' && (
+            {cur.status === 'invoiced' && (
               <button
                 type="button"
                 className="ux-tint-cta"
                 onClick={() => {
-                  simulatePayment(order.id)
+                  simulatePayment(cur.id)
                   onClose()
                   toast('Оплата поступила, заказ передан в сборку')
                 }}

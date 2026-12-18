@@ -1,8 +1,78 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { formatMoney, unitPrice } from '@/lib/pricing'
 import { KindIcon } from './Icon'
+
+/**
+ * Удерживает содержимое модалки/шторки смонтированным на время анимации закрытия (`data-closing="true"`).
+ */
+export function useClosingPresence<T>(value: T | null | false | undefined, duration = 160): {
+  shown: T | null
+  closing: boolean
+} {
+  const active = Boolean(value)
+  const [cached, setCached] = useState<T | null>(() => (value ? value : null))
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (value) {
+      setCached(value)
+      setClosing(false)
+      return
+    }
+    if (!cached) return
+    setClosing(true)
+    const id = setTimeout(() => {
+      setCached(null)
+      setClosing(false)
+    }, duration)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, duration])
+
+  return {
+    shown: value ? value : cached,
+    closing: !active && closing,
+  }
+}
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace('#', '')
+  if (clean.length !== 6) return 0
+  const n = Number.parseInt(clean, 16)
+  if (!Number.isFinite(n)) return 0
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+}
+
+/** Чип выбранного цвета товара: мягкий тинт фона и текст в цвет. */
+export function ColorBadge({ name, hex }: { name: string; hex?: string }) {
+  let style: CSSProperties | undefined
+  if (hex) {
+    const lum = hexLuminance(hex)
+    if (lum > 0.85) {
+      style = { background: '#f5f6f8', color: '#4b5563', boxShadow: 'inset 0 0 0 1px #e2e6ee' }
+    } else if (lum > 0.62) {
+      style = {
+        background: `color-mix(in srgb, ${hex} 18%, #ffffff)`,
+        color: `color-mix(in srgb, ${hex} 48%, #422b00)`,
+      }
+    } else {
+      style = {
+        background: `color-mix(in srgb, ${hex} 13%, #ffffff)`,
+        color: `color-mix(in srgb, ${hex} 84%, #0f172a)`,
+      }
+    }
+  }
+  return (
+    <span className="ux-color-pill" style={style}>
+      {name}
+    </span>
+  )
+}
 
 export function Price({ price, qty, unit, className = 'price' }: { price: number; qty?: number; unit?: string; className?: string }) {
   return (

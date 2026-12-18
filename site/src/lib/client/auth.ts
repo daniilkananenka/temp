@@ -66,7 +66,8 @@ export function useAccount() {
     const hasUser = (phone: string) => s.users.some((u) => samePhone(u.phone, phone))
     /** Как показать участника: имя из его аккаунта, иначе сохранённое (из запроса доступа), иначе «Участник» */
     const memberName = (m: { phone: string; name: string }) => s.users.find((u) => samePhone(u.phone, m.phone))?.name || m.name || 'Участник'
-    return { now, me, companies, orders, requests, finance, companyOf, placedBy, userName, hasUser, memberName }
+    const registeredTaxIds = s.companies.map((c) => c.taxId)
+    return { now, me, companies, registeredTaxIds, orders, requests, finance, companyOf, placedBy, userName, hasUser, memberName }
   }, [s, uid])
 }
 

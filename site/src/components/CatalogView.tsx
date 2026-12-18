@@ -9,7 +9,7 @@ import { Icon } from './Icon'
 import { InfiniteSentinel } from './InfiniteSentinel'
 import { ProductCard } from './ProductCard'
 import { ProductRows } from './ProductRows'
-import { openSearchOverlay } from './SearchOverlay'
+import { useClosingPresence } from './ui'
 
 const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
@@ -32,102 +32,6 @@ const splitParam = (raw: string | null) =>
     .filter(Boolean)
 
 export type SubcatLink = { slug: string; title: string; count?: number }
-
-/**
- * Экран подкатегорий:
- * - на телефоне: чистый список подразделов с переходом (по UX);
- * - на ПК (>= 761px): сразу открываем товары раздела с чипами подразделов сверху, без лишнего промежуточного экрана.
- */
-export function CatalogCategoryBranch({
-  slug,
-  title,
-  totalCount,
-  subs,
-  items,
-}: {
-  slug: string
-  title: string
-  totalCount: number
-  subs: SubcatLink[]
-  items: CardItem[]
-}) {
-  const params = useSearchParams()
-  const showAll = params.get('all') === '1'
-
-  if (showAll) {
-    return (
-      <CatalogView
-        items={items}
-        title={title}
-        backHref={`/catalog/${slug}`}
-        subs={subs}
-        parentSlug={slug}
-        parentTitle={title}
-        parentCount={totalCount}
-        activeSubSlug={null}
-      />
-    )
-  }
-
-  return (
-    <>
-      <div className="ux-subcat-shell ux-branch-mobile">
-        <div className="ux-appbar">
-          <div className="wrap ux-appbar-in">
-            <Link className="ux-circle-btn" href="/catalog" aria-label="Назад в каталог">
-              <Icon name="back" size={19} />
-            </Link>
-            <h1 className="ux-appbar-title">{title}</h1>
-            <button
-              type="button"
-              className="ux-circle-btn"
-              aria-label="Поиск"
-              onClick={() => openSearchOverlay('')}
-            >
-              <Icon name="search" size={18} />
-            </button>
-          </div>
-        </div>
-
-        <div className="wrap ux-subcat-screen ux-sheet-stack">
-          <ul className="ux-sheet-card ux-subcat-list">
-            {subs.map((c) => (
-              <li key={c.slug}>
-                <Link className="ux-subcat-row" href={`/catalog/${c.slug}`} prefetch={false}>
-                  <span className="ux-subcat-name">{c.title}</span>
-                  <span className="ux-subcat-right">
-                    <Icon name="chev" size={16} className="ux-cat-row-chev" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link className="ux-subcat-row ux-subcat-all" href={`/catalog/${slug}?all=1`} prefetch={false}>
-                <span className="ux-subcat-name">Все товары раздела</span>
-                <span className="ux-subcat-right">
-                  <Icon name="chev" size={16} className="ux-cat-row-chev" />
-                </span>
-              </Link>
-            </li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="ux-branch-desktop">
-        <CatalogView
-          items={items}
-          title={title}
-          backHref="/catalog"
-          subs={subs}
-          parentSlug={slug}
-          parentTitle={title}
-          parentCount={totalCount}
-          activeSubSlug={null}
-        />
-      </div>
-    </>
-  )
-}
 
 /**
  * Страница товаров категории:
@@ -180,6 +84,8 @@ export function CatalogView({
   const [limit, setLimit] = useState(PAGE)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [quickSheet, setQuickSheet] = useState<QuickSheet>(null)
+  const { shown: shownFilters, closing: filtersClosing } = useClosingPresence(filtersOpen, 160)
+  const { shown: shownQuick, closing: quickClosing } = useClosingPresence(quickSheet, 160)
   const [sortOpen, setSortOpen] = useState(false)
   const [view, setViewState] = useState<View>('cards')
   const sortRef = useRef<HTMLDivElement>(null)
@@ -357,7 +263,8 @@ export function CatalogView({
 
   const shapes = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.shape).filter(Boolean))) as string[], [scopedItems])
   const materials = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.material).filter(Boolean))).sort() as string[], [scopedItems])
-  const hasFilters = attributes && (hasSubs || shapes.length > 1 || materials.length > 1 || hasVolume)
+  const hasDrawerFilters = Boolean(attributes && (shapes.length > 1 || materials.length > 1 || hasVolume))
+  const hasFilters = Boolean(attributes && (hasSubs || hasDrawerFilters))
 
   const sortOptions = useMemo(
     () => [
@@ -449,14 +356,6 @@ export function CatalogView({
               <div className="ux-cat-title-wrap">
                 <h1 className="ux-appbar-title left">{q ? q : title}</h1>
               </div>
-              <button
-                type="button"
-                className="ux-circle-btn ux-mobile-search-btn"
-                aria-label="Поиск"
-                onClick={() => openSearchOverlay(q)}
-              >
-                <Icon name="search" size={18} />
-              </button>
             </div>
           </div>
         )}
@@ -473,6 +372,21 @@ export function CatalogView({
             >
               <Icon name={view === 'cards' ? 'grid' : 'menu'} size={19} />
             </button>
+
+            {hasSubs && subs && (
+              <button
+                type="button"
+                className={`ux-sort-trigger ux-mobile-sub-trigger${subSlug ? ' active' : ''}${quickSheet === 'sub' ? ' open' : ''}`}
+                aria-expanded={quickSheet === 'sub'}
+                onClick={() => {
+                  setSortOpen(false)
+                  setQuickSheet(quickSheet === 'sub' ? null : 'sub')
+                }}
+              >
+                <span>{subTitle}</span>
+                <Icon name="chevDown" size={14} />
+              </button>
+            )}
 
             <div className="ux-sort-anchor" ref={sortRef}>
               <button
@@ -508,25 +422,21 @@ export function CatalogView({
               )}
             </div>
 
-            {hasFilters ? (
-              <button
-                type="button"
-                className={`ux-tool-icon ux-filter-trigger${active > 0 ? ' has-active' : ''}`}
-                onClick={() => {
-                  setQuickSheet(null)
-                  setSortOpen(false)
-                  setFiltersOpen(true)
-                }}
-                aria-label="Открыть фильтры"
-                aria-expanded={filtersOpen}
-              >
-                <Icon name="sliders" size={18} />
-                <span className="ux-filter-label">Фильтры</span>
-                {active > 0 && <span className="ux-filter-dot">{active}</span>}
-              </button>
-            ) : (
-              <span className="ux-tool-spacer ux-filter-spacer" aria-hidden="true" />
-            )}
+            <button
+              type="button"
+              className={`ux-tool-icon ux-filter-trigger${active > 0 ? ' has-active' : ''}${hasDrawerFilters ? '' : ' ux-mobile-only-inline'}`}
+              onClick={() => {
+                setQuickSheet(null)
+                setSortOpen(false)
+                setFiltersOpen(true)
+              }}
+              aria-label="Открыть фильтры"
+              aria-expanded={filtersOpen}
+            >
+              <Icon name="sliders" size={18} />
+              <span className="ux-filter-label">Фильтры</span>
+              {active > 0 && <span className="ux-filter-dot">{active}</span>}
+            </button>
           </div>
 
           {/* Быстрые чипы фильтров: на телефоне открывают нижнюю шторку, на ПК — поповер прямо под чипом */}
@@ -726,33 +636,37 @@ export function CatalogView({
         )}
 
         {/* Компактная нижняя шторка быстрого фильтра — только на телефоне (на ПК — поповер прямо под чипом) */}
-        {quickSheet && (
-          <div className="ux-sheet-backdrop mobile-only" onClick={() => setQuickSheet(null)}>
+        {shownQuick && (
+          <div
+            className="ux-sheet-backdrop mobile-only"
+            data-closing={quickClosing || undefined}
+            onClick={() => setQuickSheet(null)}
+          >
             <div
               className="ux-bottom-sheet"
               role="dialog"
               aria-modal="true"
-              aria-label={quickSheet === 'sub' ? title : quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём' : 'Материал'}
+              aria-label={shownQuick === 'sub' ? title : shownQuick === 'shape' ? 'Форма' : shownQuick === 'volume' ? 'Объём' : 'Материал'}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="ux-sheet-head">
-                <h2>{quickSheet === 'sub' ? title : quickSheet === 'shape' ? 'Форма' : quickSheet === 'volume' ? 'Объём, литров' : 'Материал'}</h2>
+                <h2>{shownQuick === 'sub' ? title : shownQuick === 'shape' ? 'Форма' : shownQuick === 'volume' ? 'Объём, литров' : 'Материал'}</h2>
                 <div className="ux-drawer-head-right">
-                  {((quickSheet === 'shape' && shapesPicked.length > 0) ||
-                    (quickSheet === 'volume' && hasVolActive) ||
-                    (quickSheet === 'material' && materialsPicked.length > 0)) && (
+                  {((shownQuick === 'shape' && shapesPicked.length > 0) ||
+                    (shownQuick === 'volume' && hasVolActive) ||
+                    (shownQuick === 'material' && materialsPicked.length > 0)) && (
                     <button
                       type="button"
                       className="ux-soft-pill-btn"
                       onClick={() => {
-                        if (quickSheet === 'shape') {
+                        if (shownQuick === 'shape') {
                           setShapesPicked([])
                           setParam('shape', '')
-                        } else if (quickSheet === 'volume') {
+                        } else if (shownQuick === 'volume') {
                           setVmin('')
                           setVmax('')
                           setParams({ vmin: '', vmax: '' })
-                        } else if (quickSheet === 'material') {
+                        } else if (shownQuick === 'material') {
                           setMaterialsPicked([])
                           setParam('material', '')
                         }
@@ -772,7 +686,7 @@ export function CatalogView({
                 </div>
               </div>
 
-              {quickSheet === 'sub' && subs && (
+              {shownQuick === 'sub' && subs && (
                 <div className="ux-sheet-actions">
                   <button
                     type="button"
@@ -796,7 +710,7 @@ export function CatalogView({
                 </div>
               )}
 
-              {quickSheet === 'shape' && (
+              {shownQuick === 'shape' && (
                 <div className="ux-filter-pills">
                   {shapes.map((s) => {
                     const on = shapesPicked.includes(s)
@@ -815,7 +729,7 @@ export function CatalogView({
                 </div>
               )}
 
-              {quickSheet === 'volume' && (
+              {shownQuick === 'volume' && (
                 <div className="ux-filter-range">
                   <label className="ux-range-field">
                     <span>От</span>
@@ -840,7 +754,7 @@ export function CatalogView({
                 </div>
               )}
 
-              {quickSheet === 'material' && (
+              {shownQuick === 'material' && (
                 <div className="ux-filter-pills">
                   {materials.map((m) => {
                     const on = materialsPicked.includes(m)
@@ -859,7 +773,7 @@ export function CatalogView({
                 </div>
               )}
 
-              {quickSheet !== 'sub' && (
+              {shownQuick !== 'sub' && (
                 <button type="button" className="ux-primary-cta" style={{ marginTop: 18 }} onClick={() => setQuickSheet(null)}>
                   Показать
                 </button>
@@ -868,9 +782,9 @@ export function CatalogView({
           </div>
         )}
 
-        {/* Полные фильтры: на телефоне полноэкранный лист, на ПК — боковое меню */}
-        {hasFilters && filtersOpen && (
-          <div className="ux-drawer-backdrop" onClick={() => setFiltersOpen(false)}>
+        {/* Полные фильтры: на телефоне полноэкранный лист (включая сортировку), на ПК — боковое меню */}
+        {shownFilters && (
+          <div className="ux-drawer-backdrop" data-closing={filtersClosing || undefined} onClick={() => setFiltersOpen(false)}>
             <div
               className="ux-drawer"
               role="dialog"
@@ -898,35 +812,25 @@ export function CatalogView({
               </div>
 
               <div className="ux-drawer-body">
-                {hasSubs && subs && (
-                  <section className="ux-filter-section">
-                    <h3>{title}</h3>
-                    <div className="ux-filter-pills">
-                      <button
-                        type="button"
-                        className={`ux-fpill${!subSlug ? ' on' : ''}`}
-                        aria-pressed={!subSlug}
-                        onClick={() => pickSub('')}
-                      >
-                        Все товары
-                      </button>
-                      {subs.map((s) => {
-                        const on = subSlug === s.slug
-                        return (
-                          <button
-                            key={s.slug}
-                            type="button"
-                            className={`ux-fpill${on ? ' on' : ''}`}
-                            aria-pressed={on}
-                            onClick={() => pickSub(s.slug)}
-                          >
-                            {s.title}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </section>
-                )}
+                <section className="ux-filter-section ux-drawer-sort-mobile">
+                  <h3>Сортировка</h3>
+                  <div className="ux-filter-pills">
+                    {sortOptions.map((opt) => {
+                      const on = effectiveSort === opt.value
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`ux-fpill${on ? ' on' : ''}`}
+                          aria-pressed={on}
+                          onClick={() => pickSort(opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
 
                 {shapes.length > 1 && (
                   <section className="ux-filter-section">

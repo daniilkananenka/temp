@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import type { CardItem } from '@/lib/card'
 import { BASE_COLOR } from '@/lib/cms-content'
 import { useContractDiscount } from '@/lib/client/auth'
-import { useCart, useCartCount } from '@/lib/client/cart'
+import { useCart } from '@/lib/client/cart'
 import { useColorsFor } from '@/lib/client/cms'
 import { formatMoney, fmtQty, packOf, roundMoney, tierDiscount, TIERS, unitPrice, withMarkup } from '@/lib/pricing'
 import { CartActionButton } from './cart-controls'
@@ -51,13 +51,18 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
   const palette = useColorsFor(p.slug, p.colored)
   const [color, setColor] = useState(BASE_COLOR)
   const cart = useCart()
-  const cartCount = useCartCount()
   const contract = useContractDiscount()
 
   useEffect(() => {
     try {
       const from = sessionStorage.getItem('amina:pdp-from')
-      if (from && from.startsWith('/catalog/')) {
+      if (
+        from &&
+        (from === '/' ||
+          from.startsWith('/catalog/') ||
+          from.startsWith('/search') ||
+          from.startsWith('/collection'))
+      ) {
         setReturnHref(from)
         setCanHistoryBack(window.history.length > 1)
       }
@@ -146,14 +151,10 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
             {/* Студийный постер товара */}
             <div className="ux-pdp-media-col">
               <div className="ux-pdp-hero">
-                {/* На телефоне — плавающая навигация прямо поверх фото (как в WB/Ozon) */}
+                {/* На телефоне — кнопка «Назад» поверх фото (корзина всегда доступна в нижней панели) */}
                 <div className="ux-pdp-float-nav">
                   <Link className="ux-glass-btn" href={returnHref} aria-label={`Назад в ${p.catTitle}`} prefetch={false} onClick={handleBackClick}>
                     <Icon name="back" size={20} />
-                  </Link>
-                  <Link className="ux-glass-btn" href="/cart" aria-label="Корзина" prefetch={false}>
-                    <Icon name="cart" size={20} />
-                    {cartCount > 0 && <span className="ux-glass-badge">{cartCount}</span>}
                   </Link>
                 </div>
 

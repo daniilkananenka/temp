@@ -2,11 +2,12 @@
 
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { Icon } from '@/components/Icon'
 import type { Picked } from '@/components/MapPicker'
 import { toast } from '@/components/Toaster'
+import { ColorBadge } from '@/components/ui'
 import { setActiveBuyer, useAccount, useActiveBuyer, useAuth } from '@/lib/client/auth'
 import { getPendingCheckoutKeys, lineKey, removeCartLines, setPendingCheckoutKeys, useCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
@@ -66,13 +67,15 @@ const PAYMENT_COPY: Record<PayMethod, { title: string; sub: string; icon: string
 export function CheckoutFlow({
   onClose,
   redirectIfUnauth = false,
+  closing = false,
 }: {
   onClose: () => void
   redirectIfUnauth?: boolean
+  closing?: boolean
 }) {
   const router = useRouter()
   const { ready, user } = useAuth()
-  const { companies } = useAccount()
+  const { companies, registeredTaxIds } = useAccount()
   const activeBuyer = useActiveBuyer()
   const cart = useCart()
   const idx = useCatalogIndex()
@@ -145,7 +148,7 @@ export function CheckoutFlow({
         if (!item) return null
         const color = l.c ? colors.colors.find((x) => x.id === l.c) : undefined
         const check = item.sk === 'order' || (!!color && (!item.pq || l.q < item.pq))
-        return { item, qty: l.q, color: color?.name, markup: color ? colors.markup : 0, check }
+        return { item, qty: l.q, color: color?.name, colorHex: color?.hex, markup: color ? colors.markup : 0, check }
       })
       .filter((x): x is NonNullable<typeof x> => !!x)
   }, [idx, activeCartLines, colors])
@@ -241,7 +244,7 @@ export function CheckoutFlow({
 
   if (!ready || !user || !idx) {
     return (
-      <div className="ux-checkout-overlay" role="dialog" aria-modal="true" aria-label="Оформление заказа">
+      <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
         <div className="ux-flow-screen">
           <div className="wrap ux-checkout-wrap">
             <div className="ux-checkout-nav end">
@@ -256,7 +259,7 @@ export function CheckoutFlow({
 
   if (lines.length === 0 && !submitted) {
     return (
-      <div className="ux-checkout-overlay" role="dialog" aria-modal="true" aria-label="Оформление заказа">
+      <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
         <div className="ux-flow-screen">
           <div className="wrap ux-checkout-wrap">
             <div className="ux-checkout-nav end">
@@ -310,7 +313,7 @@ export function CheckoutFlow({
   }
 
   return (
-    <div className="ux-checkout-overlay" role="dialog" aria-modal="true" aria-label="Оформление заказа">
+    <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
       <div className="ux-flow-screen">
         <div className="ux-progress-bar" aria-hidden="true">
           <div className="ux-progress-fill" style={{ width: `${STEP_PROGRESS[step]}%` }} />
@@ -407,7 +410,7 @@ export function CheckoutFlow({
                   </button>
                 ))}
 
-                <button type="button" className="ux-option-card add" onClick={() => setStep('new-org')}>
+                <button type="button" className="ux-option-card" onClick={() => setStep('new-org')}>
                   <span className="ux-option-ic" aria-hidden="true">
                     <Icon name="plus" size={20} />
                   </span>
@@ -426,6 +429,7 @@ export function CheckoutFlow({
           <div className="wrap ux-checkout-wrap">
             <NewOrgStep
               mine={companies}
+              registeredTaxIds={registeredTaxIds}
               onBack={() => setStep('org')}
               onClose={onClose}
               onPickExisting={(id) => {
@@ -670,10 +674,10 @@ export function CheckoutFlow({
                               </span>
                               <span className="ux-order-line-title">
                                 {l.item.n}
-                                {l.color ? ` · ${l.color}` : ''}
                               </span>
-                              {specs.length > 0 && (
+                              {(l.color || specs.length > 0) && (
                                 <span className="ux-prow-specs">
+                                  {l.color && <ColorBadge name={l.color} hex={l.colorHex} />}
                                   {specs.map((sp, i) => (
                                     <span key={i}>{sp}</span>
                                   ))}
@@ -719,30 +723,52 @@ export function CheckoutFlow({
 
 export function CheckoutOverlayHost() {
   const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pathname = usePathname()
 
   useEffect(() => {
+    clearTimeout(closeTimer.current)
     setOpen(false)
+    setClosing(false)
   }, [pathname])
 
   useEffect(() => {
-    const onOpen = () => setOpen(true)
+    const onOpen = () => {
+      clearTimeout(closeTimer.current)
+      setClosing(false)
+      setOpen(true)
+    }
     window.addEventListener(CHECKOUT_OVERLAY_EVENT, onOpen)
     return () => window.removeEventListener(CHECKOUT_OVERLAY_EVENT, onOpen)
   }, [])
 
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
+
+  const closeSmooth = useCallback(() => {
+    if (!open || closing) return
+    clearTimeout(closeTimer.current)
+    setClosing(true)
+    closeTimer.current = setTimeout(() => {
+      setOpen(false)
+      setClosing(false)
+    }, 135)
+  }, [open, closing])
+
   if (!open) return null
-  return <CheckoutFlow onClose={() => setOpen(false)} />
+  return <CheckoutFlow closing={closing} onClose={closeSmooth} />
 }
 
 function NewOrgStep({
   mine,
+  registeredTaxIds,
   onBack,
   onClose,
   onPickExisting,
   onAdded,
 }: {
   mine: Company[]
+  registeredTaxIds: string[]
   onBack: () => void
   onClose: () => void
   onPickExisting: (id: string) => void
@@ -808,8 +834,8 @@ function NewOrgStep({
   }, [nameQ, exact])
 
   const demoList = useMemo(
-    () => availableDemoCompanies(mine.map((m) => m.taxId)),
-    [mine],
+    () => availableDemoCompanies(registeredTaxIds),
+    [registeredTaxIds],
   )
 
   const pickItem = async (e: EgrEntry) => {
