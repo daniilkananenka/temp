@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { Icon } from '@/components/Icon'
 import type { Picked } from '@/components/MapPicker'
@@ -24,7 +25,7 @@ import { SITE } from '@/lib/site'
 
 const FullscreenMapPicker = dynamic(
   () => import('@/components/FullscreenMapPicker').then((m) => m.FullscreenMapPicker),
-  { ssr: false, loading: () => <div className="ux-fsmap-loading" /> },
+  { ssr: false, loading: () => <div className="ux-fsmap-loading full" /> },
 )
 
 export const CHECKOUT_OVERLAY_EVENT = 'amina:open-checkout-overlay'
@@ -92,6 +93,11 @@ export function CheckoutFlow({
   const [pm, setPm] = useState<PayMethod>('erip')
   const [submitted, setSubmitted] = useState(false)
   const [frozenCart, setFrozenCart] = useState<typeof cart | null>(null)
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     if (step === 'summary') router.prefetch('/account/order')
@@ -242,8 +248,11 @@ export function CheckoutFlow({
     </button>
   )
 
+  const wrapPortal = (node: React.ReactElement) =>
+    mounted ? createPortal(node, document.body) : node
+
   if (!ready || !user || !idx) {
-    return (
+    return wrapPortal(
       <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
         <div className="ux-flow-screen">
           <div className="wrap ux-checkout-wrap">
@@ -253,12 +262,12 @@ export function CheckoutFlow({
             <div className="skeleton" style={{ height: 260, borderRadius: 20, marginTop: 14 }} />
           </div>
         </div>
-      </div>
+      </div>,
     )
   }
 
   if (lines.length === 0 && !submitted) {
-    return (
+    return wrapPortal(
       <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
         <div className="ux-flow-screen">
           <div className="wrap ux-checkout-wrap">
@@ -281,7 +290,7 @@ export function CheckoutFlow({
             </div>
           </div>
         </div>
-      </div>
+      </div>,
     )
   }
 
@@ -312,7 +321,7 @@ export function CheckoutFlow({
     router.replace(`/account/order?id=${encodeURIComponent(order.id)}`)
   }
 
-  return (
+  return wrapPortal(
     <div className="ux-checkout-overlay" data-closing={closing || undefined} role="dialog" aria-modal="true" aria-label="Оформление заказа">
       <div className="ux-flow-screen">
         <div className="ux-progress-bar" aria-hidden="true">
@@ -505,6 +514,7 @@ export function CheckoutFlow({
           (isPost ? (
             <FullscreenMapPicker
               mode="post"
+              fullScreen
               initialPost={postOffice}
               onBack={() => setStep('delivery')}
               onConfirm={(office) => {
@@ -515,6 +525,7 @@ export function CheckoutFlow({
           ) : (
             <FullscreenMapPicker
               mode="address"
+              fullScreen
               saved={savedAddresses}
               initialValue={picked}
               allowSave
@@ -717,7 +728,7 @@ export function CheckoutFlow({
           </>
         )}
       </div>
-    </div>
+    </div>,
   )
 }
 

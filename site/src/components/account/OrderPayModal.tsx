@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
 import { useClosingPresence } from '@/components/ui'
-import { simulatePayment } from '@/lib/client/db'
+import { ensureOrderInvoice, simulatePayment } from '@/lib/client/db'
 import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
 import { remainingOf, type Company, type Order } from '@/lib/model'
 import { formatMoney } from '@/lib/pricing'
@@ -67,7 +67,8 @@ export function OrderPayModal({
   }
 
   const handleDownloadInvoice = () => {
-    downloadInvoicePdf(cur, curCompany)
+    const readyOrder = cur.invoice ? cur : ensureOrderInvoice(cur.id) ?? cur
+    downloadInvoicePdf(readyOrder, curCompany)
     onClose()
     toast('Счёт скачан')
   }
@@ -127,7 +128,7 @@ export function OrderPayModal({
             <p>
               {cur.invoice
                 ? `Счёт № ${cur.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
-                : 'Менеджер проверяет наличие и скоро выставит счёт. Как только счёт появится, вы сможете скачать его здесь.'}
+                : 'Оплатите по реквизитам с указанием номера заказа в назначении платежа. Счёт сформируется при скачивании или подтверждении оплаты.'}
             </p>
             <div className="ux-pay-step-box">
               <span className="ux-confirm-label">Получатель и банк</span>
@@ -140,12 +141,10 @@ export function OrderPayModal({
                 <b>{formatMoney(rem)}</b>
               </div>
             </div>
-            {cur.invoice && (
-              <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
-                Скачать счёт
-              </button>
-            )}
-            {cur.status === 'invoiced' && (
+            <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
+              Скачать счёт
+            </button>
+            {(cur.status === 'review' || cur.status === 'invoiced') && rem > 0.005 && (
               <button
                 type="button"
                 className="ux-tint-cta"

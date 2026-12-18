@@ -9,6 +9,7 @@ import { OrderDetailSkeleton } from '@/components/Skeletons'
 import { ColorBadge, useClosingPresence } from '@/components/ui'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
+import { ensureOrderInvoice } from '@/lib/client/db'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { findColorOpt, useColors } from '@/lib/client/cms'
 import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
@@ -93,7 +94,7 @@ function OrderDetail() {
 
   const st = orderStatusLabel(o)
   const canPay = orderNeedsPayment(o)
-  const hasInvoiceDoc = Boolean(o.invoice && o.payMethod === 'invoice')
+  const hasInvoiceDoc = Boolean(o.payMethod === 'invoice' && o.status !== 'cancelled')
   const rem = remainingOf(o)
   const isPaid = rem <= 0.005
   const totalLabel = isPaid ? 'Оплачен' : o.status === 'cancelled' ? 'Итого' : 'К оплате'
@@ -106,7 +107,8 @@ function OrderDetail() {
   }
 
   const handleDownloadInvoice = () => {
-    downloadInvoicePdf(o, company)
+    const readyOrder = o.invoice ? o : ensureOrderInvoice(o.id) ?? o
+    downloadInvoicePdf(readyOrder, company)
     setMenuOpen(false)
     setPayOpen(false)
     toast('Счёт скачан')

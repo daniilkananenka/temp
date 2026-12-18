@@ -1799,7 +1799,6 @@ body:has(.ux-pdp-page) {
     overflow-y: auto;
     overflow-x: clip;
     overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
   }
@@ -2274,7 +2273,6 @@ body:has(.ux-pdp-page) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -5096,6 +5094,11 @@ body:has(.ux-pdp-page) {
   z-index: 90;
   background: #edf1f6;
 }
+.ux-fsmap.full,
+.ux-fsmap-loading.full {
+  bottom: 0;
+  z-index: 90;
+}
 .ux-fsmap-canvas {
   position: absolute;
   inset: 0;
@@ -7665,7 +7668,6 @@ body:has(.ux-search-page),
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
   padding: 16px 16px 28px;
   opacity: 0;
   transform: translate3d(0, -14px, 0);
@@ -7843,7 +7845,6 @@ body:has(.ux-search-page),
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    -webkit-overflow-scrolling: touch;
   }
   .ux-checkout-overlay .ux-checkout-step {
     min-height: 100%;

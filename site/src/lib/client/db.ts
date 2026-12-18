@@ -432,19 +432,64 @@ export function cancelOrder(id: string) {
   mutateOrder(id, (o) => ({ ...o, status: 'cancelled', next: undefined, events: [...o.events, { at: now, text: 'Заказ отменён', who: 'Вы' }] }))
 }
 
+/** Демо: сформировать счёт по заказу досрочно (например, если заказ ещё на проверке). */
+export function ensureOrderInvoice(id: string): Order | undefined {
+  const now = Date.now()
+  let result: Order | undefined
+  db.set((s) => {
+    const cur = s.orders.find((o) => o.id === id)
+    if (!cur) return s
+    if (cur.invoice) {
+      result = cur
+      return s
+    }
+    let invoiceSeq = s.seq.invoice
+    const invoice = { number: newInvoiceNumber(invoiceSeq++), issuedAt: now, dueAt: now + 3 * DAY, amount: cur.total }
+    const nextStatus = cur.status === 'review' ? ('invoiced' as const) : cur.status
+    const nextStep = cur.next?.step === 'confirm' ? undefined : cur.next
+    const updated: Order = {
+      ...cur,
+      status: nextStatus,
+      invoice,
+      next: nextStep,
+      events: [...cur.events, { at: now, text: `Счёт ${invoice.number} сформирован`, who: 'Сайт', tone: 'info' as const }],
+    }
+    result = updated
+    return {
+      ...s,
+      orders: s.orders.map((o) => (o.id === id ? updated : o)),
+      seq: { ...s.seq, invoice: invoiceSeq },
+    }
+  })
+  return result
+}
+
 /** Демо: имитация поступления оплаты от банка (в жизни её проводит бухгалтерия в ERP). */
 export function simulatePayment(id: string) {
   const now = Date.now()
-  mutateOrder(id, (o) => {
-    const amount = remainingOf(o)
-    if (amount <= 0) return o
-    const payments = [...o.payments, { at: now, amount, doc: `п/п № ${Math.floor(100 + Math.random() * 900)}` }]
-    const events = [...o.events, { at: now, text: `Поступила оплата ${formatMoney(amount)}`, who: 'Банк', tone: 'good' as const }]
-    if (o.status === 'invoiced') {
-      return { ...o, payments, status: 'assembling', events: [...events, { at: now + 1, text: 'Заказ передан на склад для сборки', who: 'Склад Гродно' }], next: { at: now + SIM.ship, step: 'ship' } }
-    }
-    if (o.status === 'shipped') return { ...o, payments, status: 'done', events: [...events, { at: now + 1, text: 'Заказ закрыт', tone: 'good' as const }] }
-    return { ...o, payments, events }
+  db.set((s) => {
+    let invoiceSeq = s.seq.invoice
+    const orders = s.orders.map((o) => {
+      if (o.id !== id) return o
+      const amount = remainingOf(o)
+      if (amount <= 0) return o
+      const invoice = o.invoice ?? { number: newInvoiceNumber(invoiceSeq++), issuedAt: now, dueAt: now + 3 * DAY, amount: o.total }
+      const payments = [...o.payments, { at: now, amount, doc: `п/п № ${Math.floor(100 + Math.random() * 900)}` }]
+      const events = [...o.events, { at: now, text: `Поступила оплата ${formatMoney(amount)}`, who: 'Банк', tone: 'good' as const }]
+      if (o.status === 'review' || o.status === 'invoiced') {
+        return {
+          ...o,
+          invoice,
+          payments,
+          status: 'assembling' as const,
+          events: [...events, { at: now + 1, text: 'Заказ передан на склад для сборки', who: 'Склад Гродно' }],
+          next: { at: now + SIM.ship, step: 'ship' as const },
+        }
+      }
+      if (o.status === 'shipped') return { ...o, invoice, payments, status: 'done' as const, events: [...events, { at: now + 1, text: 'Заказ закрыт', tone: 'good' as const }] }
+      return { ...o, invoice, payments, events }
+    })
+    return { ...s, orders, seq: { ...s.seq, invoice: invoiceSeq } }
   })
 }
 

@@ -3,6 +3,7 @@
 import 'leaflet/dist/leaflet.css'
 import type { CircleMarker, Map as LMap, Marker } from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { geocode, reverse, searchPlaces, type PlaceSuggestion, type Point } from '@/lib/client/geo'
 import { POST_OFFICES, type PostOffice } from '@/lib/europost'
 import type { Address } from '@/lib/model'
@@ -13,6 +14,7 @@ const BY_CENTER: [number, number] = [53.7, 27.9]
 
 type CommonProps = {
   onBack: () => void
+  fullScreen?: boolean
 }
 
 type AddressModeProps = CommonProps & {
@@ -289,8 +291,8 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
   const showDropdown =
     focused && (isPost ? postHits.length > 0 : savedHits.length > 0 || remoteHits.length > 0)
 
-  return (
-    <div className="ux-fsmap" role="dialog" aria-modal="true" aria-label="Адрес доставки">
+  const node = (
+    <div className={`ux-fsmap${props.fullScreen ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label="Адрес доставки">
       {/* Карта на весь экран */}
       <div ref={boxRef} className="ux-fsmap-canvas" />
 
@@ -472,4 +474,6 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
       )}
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(node, document.body) : node
 }
