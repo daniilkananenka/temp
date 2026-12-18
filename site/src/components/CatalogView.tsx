@@ -1013,7 +1013,7 @@ export function CatalogView({
         {list.length > 0 ? (
           <div className="ux-sheet-card ux-cat-products-sheet">
             {view === 'list' ? (
-              <ProductRows items={list.slice(0, limit)} />
+              <ProductRows items={list.slice(0, limit)} columnSource={list} />
             ) : (
               <div className={`grid cols-${cols} pgrid ux-pgrid`}>
                 {list.slice(0, limit).map((p, i) => (

@@ -13,6 +13,45 @@ import { ProductCard } from '../ProductCard'
 
 const PAGE = 24
 
+type QuickCatTile = {
+  id: string
+  title: string
+  href: string
+  img: string
+  scale?: number
+}
+
+const HOME_QUICK_CATS: QuickCatTile[] = [
+  {
+    id: 'pots',
+    title: 'Горшки',
+    href: '/catalog/gorshki-i-kontejnery',
+    img: '1c7775c76277',
+    scale: 1.08,
+  },
+  {
+    id: 'cassettes',
+    title: 'Кассеты',
+    href: '/catalog/kassety-i-poddony',
+    img: 'b19ec2a430fa',
+    scale: 1.14,
+  },
+  {
+    id: 'miniparniki',
+    title: 'Минипарники',
+    href: '/catalog/miniparniki-formovannye',
+    img: '41c8286bb72d',
+    scale: 1.12,
+  },
+  {
+    id: 'kashpo',
+    title: 'Кашпо',
+    href: '/catalog/kashpo-i-vazony',
+    img: '2523db44aa2b',
+    scale: 1.2,
+  },
+]
+
 type PromoCard = {
   id: string
   title: string
@@ -232,6 +271,30 @@ function PromoBanners() {
   )
 }
 
+function QuickCategoryTiles() {
+  return (
+    <section className="ux-home-cats" aria-label="Основные разделы">
+      {HOME_QUICK_CATS.map((tile) => (
+        <Link key={tile.id} href={tile.href} prefetch={false} className={`ux-hcat-card tone-${tile.id}`}>
+          <span className="ux-hcat-title">{tile.title}</span>
+          <span className="ux-hcat-art" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`/img/p/${tile.img}-a560.webp`}
+              alt=""
+              width={240}
+              height={240}
+              loading="eager"
+              decoding="async"
+              style={tile.scale ? ({ '--art-scale': tile.scale } as React.CSSProperties) : undefined}
+            />
+          </span>
+        </Link>
+      ))}
+    </section>
+  )
+}
+
 function HomeFooter() {
   return (
     <footer className="ux-home-footer" aria-label="Информация">
@@ -285,6 +348,8 @@ export function HomeView({
       <PromoBanners />
 
       <div className="wrap ux-home-wrap">
+        <QuickCategoryTiles />
+
         <section className="ux-home-feed" aria-label="Товары">
           <div className="ux-pgrid ux-home-pgrid">
             {visibleItems.map((p, i) => (

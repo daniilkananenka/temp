@@ -1,0 +1,158 @@
+'use client'
+
+import { useEffect } from 'react'
+import { Icon } from '@/components/Icon'
+import { toast } from '@/components/Toaster'
+import { simulatePayment } from '@/lib/client/db'
+import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
+import { remainingOf, type Company, type Order } from '@/lib/model'
+import { formatMoney } from '@/lib/pricing'
+import { SITE } from '@/lib/site'
+
+async function copyPlainText(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value)
+      return true
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = value
+    ta.setAttribute('readonly', '')
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    return ok
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Модальная шторка «Инструкция по оплате»: используется и в списке заказов, и на странице заказа.
+ */
+export function OrderPayModal({
+  order,
+  company,
+  onClose,
+}: {
+  order: Order
+  company?: Company
+  onClose: () => void
+}) {
+  const rem = remainingOf(order)
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [onClose])
+
+  const copyOrderNumber = async () => {
+    const ok = await copyPlainText(order.number)
+    toast(ok ? 'Номер заказа скопирован' : order.number)
+  }
+
+  const handleDownloadInvoice = () => {
+    downloadInvoicePdf(order, company)
+    onClose()
+    toast('Счёт скачан')
+  }
+
+  return (
+    <div className="ux-sheet-backdrop" onClick={onClose}>
+      <div
+        className="ux-bottom-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Инструкция по оплате"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="ux-sheet-head">
+          <h2>Инструкция по оплате</h2>
+          <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={onClose}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+
+        {order.payMethod === 'erip' ? (
+          <div className="ux-pay-guide">
+            <p>Оплатите заказ в интернет-банке или мобильном приложении через систему ЕРИП:</p>
+            <div className="ux-pay-step-box">
+              <span className="ux-confirm-label">Путь в дереве ЕРИП</span>
+              <b>Платежи → Интернет-магазины → A → Amina.by</b>
+            </div>
+            <div className="ux-pay-kv-row">
+              <div>
+                <span className="ux-confirm-label">Номер заказа</span>
+                <b>{order.number}</b>
+              </div>
+              <button type="button" className="ux-tint-pill" onClick={() => void copyOrderNumber()}>
+                Скопировать
+              </button>
+            </div>
+            <div className="ux-pay-kv-row">
+              <div>
+                <span className="ux-confirm-label">Сумма к оплате</span>
+                <b>{formatMoney(rem)}</b>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="ux-primary-cta"
+              onClick={() => {
+                simulatePayment(order.id)
+                onClose()
+                toast('Оплата прошла, заказ передан в сборку')
+              }}
+            >
+              Оплатить {formatMoney(rem)}
+            </button>
+          </div>
+        ) : (
+          <div className="ux-pay-guide">
+            <p>
+              {order.invoice
+                ? `Счёт № ${order.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
+                : 'Менеджер проверяет наличие и скоро выставит счёт. Как только счёт появится, вы сможете скачать его здесь.'}
+            </p>
+            <div className="ux-pay-step-box">
+              <span className="ux-confirm-label">Получатель и банк</span>
+              <b>{SITE.legalEntity}</b>
+              <span className="ux-confirm-sub">{SITE.bank}</span>
+            </div>
+            <div className="ux-pay-kv-row">
+              <div>
+                <span className="ux-confirm-label">Сумма к оплате</span>
+                <b>{formatMoney(rem)}</b>
+              </div>
+            </div>
+            {order.invoice && (
+              <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
+                Скачать счёт
+              </button>
+            )}
+            {order.status === 'invoiced' && (
+              <button
+                type="button"
+                className="ux-tint-cta"
+                onClick={() => {
+                  simulatePayment(order.id)
+                  onClose()
+                  toast('Оплата поступила, заказ передан в сборку')
+                }}
+              >
+                Подтвердить оплату
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

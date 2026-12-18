@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Fragment, type ReactNode } from 'react'
-import { useCollections, resetCMS, useEdited, usePosts } from '@/lib/client/cms'
+import { CMS_ENABLED, useCollections, resetCMS, useEdited, usePosts } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
 import { confirmDialog } from '../ConfirmDialog'
 import { Icon, LogoMark } from '../Icon'
@@ -40,7 +40,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <span className="adm-note">
-          <Icon name="info" size={14} /> Правки видны только в этом браузере, у остальных сайт прежний
+          <Icon name="info" size={14} />{' '}
+          {CMS_ENABLED ? 'Правки видны только в этом браузере, у остальных сайт прежний' : 'CMS временно отключена — сайт всегда показывает эталонные данные из кода'}
         </span>
         <a className="btn btn-ghost btn-sm" href="/" target="_blank" rel="noopener">
           Открыть сайт <Icon name="external" size={13} />

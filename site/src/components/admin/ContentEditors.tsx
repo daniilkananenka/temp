@@ -82,6 +82,7 @@ export function ContactsEditor() {
                   <Icon name="trash" size={14} />
                 </button>
               </div>
+              <input className="input" aria-label="Зачем обращаться" value={g.desc ?? ''} placeholder="Зачем обращаться (подпись под названием)" onChange={(e) => setGroup(g.id, { desc: e.target.value })} />
               {g.phones.map((p, i) => (
                 <div key={i} className="row">
                   <input className="input mono" aria-label="Телефон" value={p.number} placeholder="+375 29 000-00-00" onChange={(e) => setGroup(g.id, { phones: g.phones.map((x, k) => (k === i ? { ...x, number: e.target.value } : x)) })} />

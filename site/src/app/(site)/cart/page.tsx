@@ -15,7 +15,7 @@ import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { colorName, useColors } from '@/lib/client/cms'
 import { useSession } from '@/lib/client/db'
 import { useHydrated } from '@/lib/client/store'
-import { formatMoney, fmtQty, packOf, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
+import { formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
 
 /**
  * Корзина в нативном стиле мобильного маркетплейса (WB / Ozon):
@@ -53,11 +53,9 @@ export default function CartPage() {
         const upFinal = contract ? roundMoney(upVol * (1 - contract.pct / 100)) : upVol
         const oldBase = it!.op ? (color ? withMarkup(it!.op, colors.markup) : it!.op) : base
         const showOld = oldBase > upFinal ? oldBase : 0
-        const pack = packOf(it!.st)
         const specs = [
           it!.dm ?? null,
           it!.vl || null,
-          pack > 1 ? `${fmtQty(pack)} ${it!.u}. в ${it!.o === 1 ? 'коробке' : 'уп.'}` : null,
         ].filter(Boolean) as string[]
         return {
           key,
@@ -67,7 +65,6 @@ export default function CartPage() {
           up: upFinal,
           old: showOld,
           total: roundMoney(upFinal * l.q),
-          pack,
           specs,
           checked: !unchecked.has(key),
         }

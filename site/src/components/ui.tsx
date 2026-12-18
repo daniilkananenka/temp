@@ -66,9 +66,8 @@ export function ProductImage({
 
   if (broken) {
     return (
-      <div className="ph" role="img" aria-label={`${alt}: фото готовится`}>
+      <div className="ph" role="img" aria-label={alt ? `${alt}: нет фото` : 'Нет фото'}>
         <KindIcon kind={KIND_BY_CATEGORY[cat ?? ''] ?? 'pot'} />
-        <span>фото готовится</span>
       </div>
     )
   }

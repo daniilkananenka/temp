@@ -1,11 +1,8 @@
 import Link from 'next/link'
 import type { CardItem } from '@/lib/card'
-import { fmtQty, packOf, packWord } from '@/lib/pricing'
+import { packWord } from '@/lib/pricing'
 import { CardPrice, CartActionButton } from './cart-controls'
 import { ProductImage } from './ui'
-
-export const packLabel = (p: Pick<CardItem, 'step' | 'own' | 'unit'>) =>
-  packOf(p.step) > 1 ? `${fmtQty(p.step)} ${p.unit}. в ${p.own ? 'коробке' : 'уп.'}` : ''
 
 export const shortPackWord = (own: boolean) => packWord(own)
 

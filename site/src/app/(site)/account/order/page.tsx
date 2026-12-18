@@ -4,16 +4,16 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/Icon'
+import { OrderPayModal } from '@/components/account/OrderPayModal'
 import { OrderDetailSkeleton } from '@/components/Skeletons'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
-import { simulatePayment } from '@/lib/client/db'
 import { downloadInvoicePdf } from '@/lib/client/invoice-pdf'
 import { toast } from '@/components/Toaster'
 import { companyTitle, remainingOf } from '@/lib/model'
 import { fmtOrderDate, orderNeedsPayment, orderStatusLabel } from '@/lib/order-ui'
-import { fmtQty, formatMoney, packOf, roundMoney } from '@/lib/pricing'
+import { fmtQty, formatMoney, roundMoney } from '@/lib/pricing'
 import { SITE } from '@/lib/site'
 
 export default function OrderPage() {
@@ -63,15 +63,6 @@ function OrderDetail() {
     }
   }, [menuOpen])
 
-  useEffect(() => {
-    if (!payOpen) return
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPayOpen(false)
-    }
-    document.addEventListener('keydown', esc)
-    return () => document.removeEventListener('keydown', esc)
-  }, [payOpen])
-
   const savings = useMemo(() => {
     if (!o) return 0
     if (!idx) return o.discount
@@ -98,7 +89,6 @@ function OrderDetail() {
 
   const st = orderStatusLabel(o)
   const canPay = orderNeedsPayment(o)
-  const isFinished = o.status === 'done' || o.status === 'cancelled'
   const hasInvoiceDoc = Boolean(o.invoice && o.payMethod === 'invoice')
   const rem = remainingOf(o)
   const isPaid = rem <= 0.005
@@ -111,15 +101,6 @@ function OrderDetail() {
     router.push('/cart')
   }
 
-  const copyText = (value: string, label: string) => {
-    try {
-      void navigator.clipboard.writeText(value)
-      toast(`${label} скопирован`)
-    } catch {
-      toast(value)
-    }
-  }
-
   const handleDownloadInvoice = () => {
     downloadInvoicePdf(o, company)
     setMenuOpen(false)
@@ -128,7 +109,7 @@ function OrderDetail() {
   }
 
   return (
-    <div className={`ux-order-detail-shell${canPay || isFinished ? ' has-sticky-bar' : ''}`}>
+    <div className="ux-order-detail-shell has-sticky-bar">
       {/* Верхняя шапка со стыковкой статуса прямо к хедеру */}
       <div className="ux-order-top-shell">
         <div className="ux-appbar plain">
@@ -221,11 +202,9 @@ function OrderDetail() {
                 const oldPrice = it ? Math.max(it.op ?? it.p, it.p) : 0
                 const lineTotal = roundMoney(l.price * l.qty)
                 const oldLineTotal = oldPrice > l.price ? roundMoney(oldPrice * l.qty) : 0
-                const pack = it ? packOf(it.st) : 0
                 const specs = [
                   it?.dm ?? null,
                   it?.vl ?? null,
-                  pack > 1 && it ? `${fmtQty(pack)} ${it.u}. в ${it.o === 1 ? 'коробке' : 'уп.'}` : null,
                 ].filter(Boolean) as string[]
                 return (
                   <Link key={`${l.s}-${i}`} href={`/product/${l.s}`} className="ux-order-line-row linkable" prefetch={false}>
@@ -301,30 +280,28 @@ function OrderDetail() {
             <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>
               Оплатить
             </button>
-          ) : isFinished ? (
+          ) : (
             <button type="button" className="ux-primary-cta" onClick={repeatOrder}>
               Повторить заказ
             </button>
-          ) : null}
+          )}
         </aside>
       </div>
 
       {/* Нижняя кнопка на телефоне: Оплатить или Повторить заказ */}
-      {(canPay || isFinished) && (
-        <div className="ux-sticky-bar ux-order-mobile-only">
-          <div className="wrap ux-sticky-bar-in">
-            {canPay ? (
-              <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>
-                Оплатить
-              </button>
-            ) : (
-              <button type="button" className="ux-primary-cta" onClick={repeatOrder}>
-                Повторить заказ
-              </button>
-            )}
-          </div>
+      <div className="ux-sticky-bar ux-order-mobile-only">
+        <div className="wrap ux-sticky-bar-in">
+          {canPay ? (
+            <button type="button" className="ux-primary-cta" onClick={() => setPayOpen(true)}>
+              Оплатить
+            </button>
+          ) : (
+            <button type="button" className="ux-primary-cta" onClick={repeatOrder}>
+              Повторить заказ
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Мобильная шторка меню «•••» (Figma 43:627) */}
       {menuOpen && (
@@ -353,90 +330,7 @@ function OrderDetail() {
 
       {/* Шторка «Инструкция по оплате» (Figma 43:681, стрелка 44:737) */}
       {payOpen && canPay && (
-        <div className="ux-sheet-backdrop" onClick={() => setPayOpen(false)}>
-          <div className="ux-bottom-sheet" role="dialog" aria-modal="true" aria-label="Инструкция по оплате" onClick={(e) => e.stopPropagation()}>
-            <div className="ux-sheet-head">
-              <h2>Инструкция по оплате</h2>
-              <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={() => setPayOpen(false)}>
-                <Icon name="close" size={18} />
-              </button>
-            </div>
-
-            {o.payMethod === 'erip' ? (
-              <div className="ux-pay-guide">
-                <p>Оплатите заказ в интернет-банке или мобильном приложении через систему ЕРИП:</p>
-                <div className="ux-pay-step-box">
-                  <span className="ux-confirm-label">Путь в дереве ЕРИП</span>
-                  <b>Платежи → Интернет-магазины → A → Amina.by</b>
-                </div>
-                <div className="ux-pay-kv-row">
-                  <div>
-                    <span className="ux-confirm-label">Номер заказа</span>
-                    <b>{o.number}</b>
-                  </div>
-                  <button type="button" className="ux-tint-pill" onClick={() => copyText(o.number, 'Номер заказа')}>
-                    Скопировать
-                  </button>
-                </div>
-                <div className="ux-pay-kv-row">
-                  <div>
-                    <span className="ux-confirm-label">Сумма к оплате</span>
-                    <b>{formatMoney(rem)}</b>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="ux-primary-cta"
-                  onClick={() => {
-                    simulatePayment(o.id)
-                    setPayOpen(false)
-                    toast('Оплата прошла, заказ передан в сборку')
-                  }}
-                >
-                  Оплатить {formatMoney(rem)}
-                </button>
-              </div>
-            ) : (
-              <div className="ux-pay-guide">
-                <p>
-                  {o.invoice
-                    ? `Счёт № ${o.invoice.number} сформирован. Оплатите по реквизитам с указанием номера заказа в назначении платежа.`
-                    : 'Менеджер проверяет наличие и скоро выставит счёт. Как только счёт появится, вы сможете скачать его здесь.'}
-                </p>
-                <div className="ux-pay-step-box">
-                  <span className="ux-confirm-label">Получатель и банк</span>
-                  <b>{SITE.legalEntity}</b>
-                  <span className="ux-confirm-sub">{SITE.bank}</span>
-                </div>
-                <div className="ux-pay-kv-row">
-                  <div>
-                    <span className="ux-confirm-label">Сумма к оплате</span>
-                    <b>{formatMoney(rem)}</b>
-                  </div>
-                </div>
-                {/* Комм. 2050250709: кнопка «Скачать счёт» только если выставляется счёт */}
-                {o.invoice && (
-                  <button type="button" className="ux-primary-cta" onClick={handleDownloadInvoice}>
-                    Скачать счёт
-                  </button>
-                )}
-                {o.status === 'invoiced' && (
-                  <button
-                    type="button"
-                    className="ux-tint-cta"
-                    onClick={() => {
-                      simulatePayment(o.id)
-                      setPayOpen(false)
-                      toast('Оплата поступила, заказ передан в сборку')
-                    }}
-                  >
-                    Подтвердить оплату
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <OrderPayModal order={o} company={company} onClose={() => setPayOpen(false)} />
       )}
     </div>
   )

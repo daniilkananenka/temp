@@ -93,7 +93,7 @@ export const postHref = (p: Pick<Post, 'slug'>) => `/news/item?p=${p.slug}`
 // ---------- Контакты ----------
 
 export type ContactPhone = { number: string; note: string }
-export type ContactGroup = { id: string; title: string; phones: ContactPhone[]; emails: string[] }
+export type ContactGroup = { id: string; title: string; desc?: string; phones: ContactPhone[]; emails: string[] }
 export type SocialKind = 'telegram' | 'viber' | 'whatsapp' | 'max' | 'instagram' | 'youtube' | 'vk'
 export const SOCIAL_LABEL: Record<SocialKind, string> = { telegram: 'Telegram', viber: 'Viber', whatsapp: 'WhatsApp', max: 'Max', instagram: 'Instagram', youtube: 'YouTube', vk: 'ВКонтакте' }
 export const SOCIAL_KINDS = Object.keys(SOCIAL_LABEL) as SocialKind[]
@@ -115,12 +115,9 @@ export type Contacts = {
 export const DEFAULT_CONTACTS: Contacts = {
   mainPhone: '+375 29 286-80-60',
   groups: [
-    { id: 'g-sales', title: 'Отдел продаж', phones: [{ number: '+375 29 286-86-81', note: 'Наталия' }, { number: '+375 29 286-80-60', note: '' }, { number: '+375 33 310-03-96', note: 'Анастасия, Viber' }], emails: ['zakaz@amina.by', 'sale01@amina.by', 'sale02@amina.by'] },
-    { id: 'g-log', title: 'Логистика и доставка', phones: [{ number: '+375 29 236-86-81', note: '' }], emails: [] },
-    { id: 'g-buh', title: 'Бухгалтерия', phones: [{ number: '+375 29 272-77-38', note: '' }], emails: ['buh@amina.by'] },
-    { id: 'g-mkt', title: 'Маркетинг', phones: [], emails: ['pr@amina.by'] },
-    { id: 'g-supply', title: 'Снабжение', phones: [{ number: '+375 29 276-68-64', note: '' }], emails: ['supply@amina.by'] },
-    { id: 'g-hr', title: 'Отдел кадров', phones: [{ number: '+375 29 755-86-27', note: '' }], emails: ['hr@amina.by'] },
+    { id: 'g-sales', title: 'Отдел продаж', desc: 'Для уточнения информации о товарах и заказах', phones: [{ number: '+375 29 286-86-81', note: 'Наталия' }], emails: ['zakaz@amina.by'] },
+    { id: 'g-log', title: 'Логистика', desc: 'По вопросам отгрузки и доставки товаров', phones: [{ number: '+375 29 236-86-81', note: '' }], emails: [] },
+    { id: 'g-buh', title: 'Бухгалтерия', desc: 'По вопросам счетов и оплаты', phones: [{ number: '+375 29 272-77-38', note: '' }], emails: ['buh@amina.by'] },
   ],
   address: 'г. Гродно, ул. Горького, 91 (4-я северная проходная)',
   hours: 'Пн–Пт 8:30–17:00, Сб–Вс выходной',
@@ -355,7 +352,8 @@ export function parseContacts(v: unknown): Contacts | null {
         if (!isObj(g) || typeof g.id !== 'string' || !g.id) return []
         const phones = Array.isArray(g.phones) ? g.phones.flatMap((p) => (isObj(p) && str(p.number, 40).trim() ? [{ number: str(p.number, 40), note: str(p.note, 60) }] : [])).slice(0, 10) : []
         const emails = Array.isArray(g.emails) ? g.emails.filter((e): e is string => typeof e === 'string' && e.includes('@')).map((e) => e.slice(0, 80)).slice(0, 10) : []
-        return [{ id: g.id.slice(0, 40), title: str(g.title, 60), phones, emails }]
+        const desc = str(g.desc, 160).trim()
+        return [{ id: g.id.slice(0, 40), title: str(g.title, 60), ...(desc ? { desc } : {}), phones, emails }]
       }).slice(0, 20)
     : []
   const socials = Array.isArray(v.socials)

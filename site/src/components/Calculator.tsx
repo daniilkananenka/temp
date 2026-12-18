@@ -71,12 +71,6 @@ function itemSpecs(item: CalcItem): string[] {
   else if (item.packL) parts.push(`${String(item.packL).replace('.', ',')} л`)
   else if (item.packKg) parts.push(`${String(item.packKg).replace('.', ',')} кг`)
 
-  const boxStep = item.step || item.minOrder
-  if (boxStep > 1) {
-    parts.push(`${boxStep.toLocaleString('ru-RU')} ${item.unit}. в коробке`)
-  } else if (item.packQty && item.packQty > 1) {
-    parts.push(`${item.packQty.toLocaleString('ru-RU')} шт. в уп.`)
-  }
   return parts.slice(0, 3)
 }
 

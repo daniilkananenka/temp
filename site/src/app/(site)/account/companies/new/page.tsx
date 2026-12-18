@@ -8,11 +8,9 @@ import { setActiveBuyer, useAccount } from '@/lib/client/auth'
 import { addCompany, findCompanyByTaxId } from '@/lib/client/db'
 import { egrAddress, egrByName, egrByTaxId, type EgrEntry } from '@/lib/client/egr'
 import { toast } from '@/components/Toaster'
-import { findInRegistry } from '@/lib/registry'
+import { availableDemoCompanies, findInRegistry } from '@/lib/registry'
 import { companyTitle } from '@/lib/model'
 import { SITE } from '@/lib/site'
-
-const DEMO_PICKS = ['193476520', '592847310', '291834567']
 
 /**
  * Добавление новой организации из Настроек профиля (единый UX с шагом оформления 32:101).
@@ -80,10 +78,7 @@ export default function NewCompanyPage() {
   }, [nameQ, exact])
 
   const demoList = useMemo(
-    () =>
-      DEMO_PICKS.map((id) => findInRegistry(id)).filter(
-        (r): r is NonNullable<typeof r> => !!r && !r.state && !r.onSite && !companies.some((m) => m.taxId === r.taxId),
-      ),
+    () => availableDemoCompanies(companies.map((m) => m.taxId)),
     [companies],
   )
 
@@ -163,30 +158,35 @@ export default function NewCompanyPage() {
             ))}
           </div>
         ) : !t && demoList.length > 0 ? (
-          <div className="ux-buyer-list">
-            {demoList.map((r) => (
-              <button
-                key={r.taxId}
-                type="button"
-                className="ux-option-card"
-                disabled={busyTaxId === r.taxId}
-                onClick={() => void pickItem({ ...r, active: true })}
-              >
-                <span className="ux-option-ic" aria-hidden="true">
-                  <Icon name="building" size={20} />
-                </span>
-                <span className="ux-option-body">
-                  <b>{companyTitle(r)}</b>
-                  <span>
-                    {SITE.taxIdLabel} {r.taxId}
+          <div className="ux-demo-picks-wrap">
+            <p className="ux-demo-picks-label">Демо-варианты для быстрого выбора</p>
+            <div className="ux-buyer-list">
+              {demoList.map((r) => (
+                <button
+                  key={r.taxId}
+                  type="button"
+                  className="ux-option-card"
+                  disabled={busyTaxId === r.taxId}
+                  onClick={() => void pickItem({ ...r, active: true })}
+                >
+                  <span className="ux-option-ic" aria-hidden="true">
+                    <Icon name="building" size={20} />
                   </span>
-                </span>
-                <Icon name="chev" size={17} className="ux-cat-row-chev" />
-              </button>
-            ))}
+                  <span className="ux-option-body">
+                    <b>{companyTitle(r)}</b>
+                    <span>
+                      {SITE.taxIdLabel} {r.taxId}
+                    </span>
+                  </span>
+                  <Icon name="chev" size={17} className="ux-cat-row-chev" />
+                </button>
+              ))}
+            </div>
           </div>
         ) : !t ? (
           <p className="tiny muted">Все готовые демо-организации уже добавлены — введите УНП или название выше.</p>
+        ) : !loading && !error ? (
+          <p className="tiny muted">Ничего не найдено — проверьте УНП или название.</p>
         ) : null}
       </div>
     </div>

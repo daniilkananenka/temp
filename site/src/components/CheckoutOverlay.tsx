@@ -17,8 +17,8 @@ import { kmFromWarehouse } from '@/lib/client/geo'
 import { quoteTariff } from '@/lib/cms-content'
 import type { PostOffice } from '@/lib/europost'
 import { companyTitle, type Company, type PayMethod } from '@/lib/model'
-import { fmtQty, formatMoney, packOf, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
-import { findInRegistry } from '@/lib/registry'
+import { fmtQty, formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
+import { availableDemoCompanies, findInRegistry } from '@/lib/registry'
 import { SITE } from '@/lib/site'
 
 const FullscreenMapPicker = dynamic(
@@ -58,8 +58,6 @@ const PAYMENT_COPY: Record<PayMethod, { title: string; sub: string; icon: string
   cod: { title: 'Наложенный платёж', sub: 'наличными или картой', icon: 'wallet' },
   invoice: { title: 'По счёту', sub: 'безналичный расчёт', icon: 'doc' },
 }
-
-const DEMO_PICKS = ['193476520', '592847310', '291834567']
 
 /**
  * Пошаговое оформление заказа поверх всего сайта (оверлей):
@@ -646,11 +644,9 @@ export function CheckoutFlow({
                         const showOld = oldBase > upFinal ? oldBase : 0
                         const lineTotal = roundMoney(upFinal * l.qty)
                         const oldLineTotal = showOld > 0 ? roundMoney(showOld * l.qty) : 0
-                        const pack = packOf(l.item.st)
                         const specs = [
                           l.item.dm ?? null,
                           l.item.vl ?? null,
-                          pack > 1 ? `${fmtQty(pack)} ${l.item.u}. в ${l.item.o === 1 ? 'коробке' : 'уп.'}` : null,
                         ].filter(Boolean) as string[]
                         return (
                           <div key={l.item.s + (l.color ?? '')} className="ux-order-line-row">
@@ -812,10 +808,7 @@ function NewOrgStep({
   }, [nameQ, exact])
 
   const demoList = useMemo(
-    () =>
-      DEMO_PICKS.map((id) => findInRegistry(id)).filter(
-        (r): r is NonNullable<typeof r> => !!r && !r.state && !r.onSite && !mine.some((m) => m.taxId === r.taxId),
-      ),
+    () => availableDemoCompanies(mine.map((m) => m.taxId)),
     [mine],
   )
 
@@ -886,28 +879,35 @@ function NewOrgStep({
           ))}
         </div>
       ) : !t && demoList.length > 0 ? (
-        <div className="ux-buyer-list">
-          {demoList.map((r) => (
-            <button
-              key={r.taxId}
-              type="button"
-              className="ux-option-card"
-              disabled={busyTaxId === r.taxId}
-              onClick={() => void pickItem({ ...r, active: true })}
-            >
-              <span className="ux-option-ic" aria-hidden="true">
-                <Icon name="building" size={20} />
-              </span>
-              <span className="ux-option-body">
-                <b>{companyTitle(r)}</b>
-                <span>
-                  {SITE.taxIdLabel} {r.taxId}
+        <div className="ux-demo-picks-wrap">
+          <p className="ux-demo-picks-label">Демо-варианты для быстрого выбора</p>
+          <div className="ux-buyer-list">
+            {demoList.map((r) => (
+              <button
+                key={r.taxId}
+                type="button"
+                className="ux-option-card"
+                disabled={busyTaxId === r.taxId}
+                onClick={() => void pickItem({ ...r, active: true })}
+              >
+                <span className="ux-option-ic" aria-hidden="true">
+                  <Icon name="building" size={20} />
                 </span>
-              </span>
-              <Icon name="chev" size={17} className="ux-cat-row-chev" />
-            </button>
-          ))}
+                <span className="ux-option-body">
+                  <b>{companyTitle(r)}</b>
+                  <span>
+                    {SITE.taxIdLabel} {r.taxId}
+                  </span>
+                </span>
+                <Icon name="chev" size={17} className="ux-cat-row-chev" />
+              </button>
+            ))}
+          </div>
         </div>
+      ) : !t ? (
+        <p className="tiny muted">Все готовые демо-организации уже добавлены — введите УНП или название выше.</p>
+      ) : !loading && !error ? (
+        <p className="tiny muted">Ничего не найдено — проверьте УНП или название.</p>
       ) : null}
     </div>
   )

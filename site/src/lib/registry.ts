@@ -30,6 +30,12 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/[«»"
 
 export const findInRegistry = (taxId: string) => REGISTRY.find((e) => e.taxId === taxId.trim()) ?? null
 
+/** Свободные активные организации для быстрого выбора в демо (без ликвидированных и уже добавленных) */
+export function availableDemoCompanies(ownedTaxIds: string[], limit = 5): RegistryEntry[] {
+  const owned = new Set(ownedTaxIds)
+  return REGISTRY.filter((r) => !r.state && !r.onSite && !owned.has(r.taxId)).slice(0, limit)
+}
+
 /** Поиск по части названия, без учёта кавычек, регистра и «ё» */
 export function searchRegistry(q: string, extra: RegistryEntry[] = [], limit = 6): RegistryEntry[] {
   const n = norm(q)

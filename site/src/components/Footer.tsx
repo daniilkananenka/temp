@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { SOCIAL_LABEL, telHref, type Social } from '@/lib/cms-content'
 import { useContacts } from '@/lib/client/cms'
 import { Icon } from './Icon'
@@ -79,6 +80,9 @@ export function FooterBody() {
 }
 
 export function Footer() {
+  const pathname = usePathname()
+  if (pathname?.startsWith('/account')) return null
+
   return (
     <footer className="site-footer" aria-label="Информация">
       <div className="wrap ux-footer-wrap">

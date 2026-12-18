@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { Icon } from '@/components/Icon'
+import { OrderPayModal } from '@/components/account/OrderPayModal'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { toast } from '@/components/Toaster'
-import { paidOf, type Order } from '@/lib/model'
+import { type Order } from '@/lib/model'
 import { fmtOrderDate, orderNeedsPayment, orderStatusLabel } from '@/lib/order-ui'
 import { fmtQty, formatMoney } from '@/lib/pricing'
 
@@ -24,9 +25,14 @@ type Tab = 'active' | 'done'
  */
 export default function OrdersPage() {
   const router = useRouter()
-  const { orders } = useAccount()
+  const { orders, companyOf } = useAccount()
   const idx = useCatalogIndex()
   const [tab, setTab] = useState<Tab>('active')
+  const [payOrderId, setPayOrderId] = useState<string | null>(null)
+  const payOrder = useMemo(
+    () => (payOrderId ? orders.find((x) => x.id === payOrderId && orderNeedsPayment(x)) ?? null : null),
+    [orders, payOrderId],
+  )
 
   const activeList = useMemo(() => orders.filter((o) => !['done', 'cancelled'].includes(o.status)), [orders])
   const doneList = useMemo(() => orders.filter((o) => ['done', 'cancelled'].includes(o.status)), [orders])
@@ -94,8 +100,6 @@ export default function OrdersPage() {
             {list.map((o) => {
               const st = orderStatusLabel(o)
               const canPay = orderNeedsPayment(o)
-              const isFinished = o.status === 'done' || o.status === 'cancelled'
-              const hasBtn = canPay || isFinished
 
               return (
                 <article key={o.id} className="ux-order-card">
@@ -127,23 +131,22 @@ export default function OrdersPage() {
                     })}
                   </Link>
 
-                  {/* Комм. 2050279455: если кнопки нет — цена справа */}
-                  <div className={`ux-order-card-foot${!hasBtn ? ' price-right' : ''}`}>
+                  <div className="ux-order-card-foot">
                     <b className="ux-order-card-price">{formatMoney(o.total)}</b>
 
                     {canPay ? (
-                      <Link
-                        href={`/account/order?id=${encodeURIComponent(o.id)}&pay=1`}
+                      <button
+                        type="button"
                         className="ux-order-action primary"
-                        prefetch={false}
+                        onClick={() => setPayOrderId(o.id)}
                       >
                         Оплатить
-                      </Link>
-                    ) : isFinished ? (
-                      <button type="button" className="ux-order-action tint" onClick={() => repeatOrder(o)}>
-                        Повторить
                       </button>
-                    ) : null}
+                    ) : (
+                      <button type="button" className="ux-order-action tint" onClick={() => repeatOrder(o)}>
+                        Повторить заказ
+                      </button>
+                    )}
                   </div>
                 </article>
               )
@@ -151,6 +154,14 @@ export default function OrdersPage() {
           </div>
         )}
       </div>
+
+      {payOrder && (
+        <OrderPayModal
+          order={payOrder}
+          company={companyOf(payOrder)}
+          onClose={() => setPayOrderId(null)}
+        />
+      )}
     </div>
   )
 }

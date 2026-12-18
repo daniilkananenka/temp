@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { date, dateTime } from '@/components/account/bits'
 import { Icon } from '@/components/Icon'
+import { AccountSectionSkeleton } from '@/components/Skeletons'
 import { useAccount } from '@/lib/client/auth'
 import { fileSize, loadFile } from '@/lib/client/files'
 import { REQ_KIND, REQ_STATUS, type ReqFile } from '@/lib/model'
@@ -12,7 +13,7 @@ import { fmtQty } from '@/lib/pricing'
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="skeleton" style={{ height: 400 }} />}>
+    <Suspense fallback={<AccountSectionSkeleton />}>
       <RequestView />
     </Suspense>
   )

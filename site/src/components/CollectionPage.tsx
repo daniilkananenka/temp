@@ -107,7 +107,7 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
           )
         ) : (
           <div className="ux-sheet-card ux-cat-products-sheet">
-            <ProductGridSkeleton count={6} />
+            <ProductGridSkeleton count={10} />
           </div>
         )}
       </div>

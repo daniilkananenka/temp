@@ -23,7 +23,10 @@ export function ContactsPage() {
       <div className="wrap ux-micro-wrap ux-sheet-stack">
         {groups.map((g) => (
           <section key={g.id} className="ux-sheet-card ux-contact-sec">
-            <h2 className="ux-contact-sec-title">{g.title}</h2>
+            <div className="ux-contact-sec-head">
+              <h2 className="ux-contact-sec-title">{g.title}</h2>
+              {g.desc && <p className="ux-contact-sec-desc">{g.desc}</p>}
+            </div>
             <div className="ux-contact-list">
               {g.phones.map((p) => (
                 <a key={p.number} className="ux-contact-row" href={telHref(p.number)}>

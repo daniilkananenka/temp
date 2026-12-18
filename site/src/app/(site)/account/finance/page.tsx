@@ -6,6 +6,7 @@ import React, { Suspense, useState } from 'react'
 import { date, Empty, money, PayBadge } from '@/components/account/bits'
 import { toast } from '@/components/Toaster'
 import { Icon } from '@/components/Icon'
+import { AccountSectionSkeleton } from '@/components/Skeletons'
 import { useAccount } from '@/lib/client/auth'
 import { simulatePayment } from '@/lib/client/db'
 import { companyTitle, DAY, overdueOrdersOf, paidOf, remainingOf } from '@/lib/model'
@@ -13,7 +14,7 @@ import { SITE } from '@/lib/site'
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="skeleton" style={{ height: 400 }} />}>
+    <Suspense fallback={<AccountSectionSkeleton />}>
       <Finance />
     </Suspense>
   )

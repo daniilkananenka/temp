@@ -58,8 +58,9 @@ export function SearchResults({ sections }: { sections?: Sections }) {
             </div>
           </div>
         ) : !idx ? (
-          <div className="ux-sheet-card">
-            <ProductGridSkeleton count={6} />
+          <div className="ux-sheet-card ux-cat-products-sheet">
+            <div className="ux-sk ux-sk-line" style={{ width: 180, height: 26, marginBottom: 16 }} />
+            <ProductGridSkeleton count={10} />
           </div>
         ) : list.length > 0 ? (
           <div className="ux-sheet-card ux-cat-products-sheet">

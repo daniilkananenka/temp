@@ -108,7 +108,6 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
   const filteredSpecs = p.specs.filter(([l]) => l !== 'Штрих-код GTIN')
   const keySpecs: [string, string][] = [
     ...filteredSpecs.filter(([l]) => l !== 'На паллете, шт.'),
-    ...(pack > 1 ? [[`В ${p.own ? 'коробке' : 'упаковке'}`, `${fmtQty(pack)} ${p.unit}.`] as [string, string]] : []),
     ...(p.sku ? [['Артикул', p.sku] as [string, string]] : []),
   ].slice(0, 4)
 
@@ -126,14 +125,6 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
           <dd>{v}</dd>
         </div>
       ))}
-      {pack > 1 && (
-        <div className="ux-spec-row">
-          <dt>В {p.own ? 'коробке' : 'упаковке'}</dt>
-          <dd>
-            {fmtQty(pack)} {p.unit}
-          </dd>
-        </div>
-      )}
       <div className="ux-spec-row">
         <dt>Единица продажи</dt>
         <dd>{p.unit}</dd>

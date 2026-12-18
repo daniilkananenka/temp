@@ -18,6 +18,7 @@ export function CartStepper({
   className = '',
   ariaLabel = 'Количество в корзине',
   preventZero = false,
+  onAnimationEnd,
 }: {
   qty: number
   minOrder: number
@@ -27,6 +28,7 @@ export function CartStepper({
   className?: string
   ariaLabel?: string
   preventZero?: boolean
+  onAnimationEnd?: () => void
 }) {
   const pack = packOf(step)
   const inc = pack > 1 ? pack : Math.max(1, minOrder)
@@ -84,7 +86,12 @@ export function CartStepper({
   }
 
   return (
-    <div className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`} role="group" aria-label={ariaLabel}>
+    <div
+      className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`}
+      role="group"
+      aria-label={ariaLabel}
+      onAnimationEnd={onAnimationEnd}
+    >
       <button
         type="button"
         className="ux-step-btn"
@@ -154,6 +161,7 @@ export function CartActionButton({
   className?: string
 }) {
   const cart = useCart()
+  const [morph, setMorph] = useState<'to-stepper' | 'to-btn' | null>(null)
   const normColor = color && color !== BASE_COLOR ? color : undefined
   const line = cart.find((x) => x.s === s && (x.c ?? undefined) === normColor)
   const qty = line?.q ?? 0
@@ -165,8 +173,14 @@ export function CartActionButton({
         minOrder={minOrder}
         step={step}
         size={size}
-        className={className}
-        onChange={(next) => setQty(s, next, normColor)}
+        className={`${className}${morph === 'to-stepper' ? ' ux-morph-stepper' : ''}`}
+        onChange={(next) => {
+          if (next <= 0) setMorph('to-btn')
+          setQty(s, next, normColor)
+        }}
+        onAnimationEnd={() => {
+          if (morph === 'to-stepper') setMorph(null)
+        }}
       />
     )
   }
@@ -174,9 +188,15 @@ export function CartActionButton({
   return (
     <button
       type="button"
-      className={`ux-cart-btn ${size === 'lg' ? 'lg' : 'sm'} ${className}`}
+      className={`ux-cart-btn ${size === 'lg' ? 'lg' : 'sm'} ${className}${morph === 'to-btn' ? ' ux-morph-btn' : ''}`}
+      aria-label="В корзину"
+      title="В корзину"
+      onAnimationEnd={() => {
+        if (morph === 'to-btn') setMorph(null)
+      }}
       onClick={() => {
         const initial = normalizeQty(minOrder, minOrder, step)
+        setMorph('to-stepper')
         addToCart([{ s, q: initial, c: normColor }])
       }}
     >

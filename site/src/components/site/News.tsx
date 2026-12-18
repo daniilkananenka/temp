@@ -20,10 +20,11 @@ export const postDate = (d: string) => d.split('-').reverse().join('.')
 const VIEW_KEY = 'amina-news-view'
 const BLOCKED_LINKS = ['/info/payment', '/info/how-to-order', '/info/custom', '/admin']
 
-function NewsCover({ p, ratio, eager }: { p: Post; ratio: '16x9' | '1x1'; eager?: boolean }) {
+function NewsCover({ p, ratio, eager }: { p: Post; ratio: '16x9' | 'square' | '1x1'; eager?: boolean }) {
+  const ratioClass = ratio === '1x1' ? 'sq' : ratio === 'square' ? 'square' : 'wide'
   return (
     <span
-      className={`ux-news-cover ${ratio === '1x1' ? 'sq' : 'wide'}${p.cover?.kind === 'image' ? ' full' : ''}`}
+      className={`ux-news-cover ${ratioClass}${p.cover?.kind === 'image' ? ' full' : ''}`}
       style={accentStyle({ accent: p.kind === 'promo' ? 'clay' : 'green' })}
     >
       {p.cover ? (
@@ -52,14 +53,43 @@ function NewsCover({ p, ratio, eager }: { p: Post; ratio: '16x9' | '1x1'; eager?
   )
 }
 
-/** Карточка записи в формате 16:9 (Figma 60:1395; также используется для превью в CMS) */
+function ArticleCover({ p }: { p: Post }) {
+  if (!p.cover) return null
+  const hasPhotoBackdrop = p.cover.kind === 'image' || p.cover.kind === 'photo'
+  const coll = {
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    lead: '',
+    text: '',
+    accent: (p.kind === 'promo' ? 'clay' : 'green') as 'clay' | 'green',
+    cover: p.cover,
+    items: [],
+    status: 'live' as const,
+    home: false,
+    updatedAt: 0,
+  }
+  return (
+    <span className="ux-news-cover hero" style={accentStyle({ accent: coll.accent })}>
+      {hasPhotoBackdrop && (
+        <span className="ux-news-cover-bg" aria-hidden="true">
+          <CollectionCover c={coll} eager />
+        </span>
+      )}
+      <span className="ux-news-cover-fg">
+        <CollectionCover c={coll} eager />
+      </span>
+    </span>
+  )
+}
+
+/** Карточка записи в формате 1:1 (также используется для превью в CMS) */
 export function PostCard({ p }: { p: Post }) {
   return (
     <Link className="ux-news-card" href={postHref(p)} prefetch={false}>
-      <NewsCover p={p} ratio="16x9" />
+      <NewsCover p={p} ratio="square" />
       <span className="ux-news-card-body">
         <span className="ux-news-card-title">{p.title}</span>
-        {p.lead && <span className="ux-news-card-lead">{p.lead}</span>}
         <span className="ux-news-card-date">{postDate(p.date)}</span>
       </span>
     </Link>
@@ -92,7 +122,7 @@ export function NewsList() {
 function NewsListInner() {
   const all = useLivePosts()
   const loading = usePostsState() === null
-  const [view, setView] = useState<'cards' | 'list'>('cards')
+  const [view, setView] = useState<'cards' | 'list'>('list')
 
   useEffect(() => {
     try {
@@ -134,19 +164,33 @@ function NewsListInner() {
 
       <div className="wrap ux-micro-wrap ux-news-wrap ux-sheet-stack">
         {loading ? (
-          <div className="ux-news-cards-grid" aria-busy="true">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="ux-sheet-card ux-news-card-sheet">
-                <div className="ux-sk ux-sk-news-wide" />
-                <div className="ux-news-card-body">
-                  <div className="ux-sk ux-sk-line" style={{ width: '88%', height: 17 }} />
-                  <div className="ux-sk ux-sk-line" style={{ width: '64%', height: 17, marginTop: 2 }} />
-                  <div className="ux-sk ux-sk-line" style={{ width: '96%', height: 13, marginTop: 6 }} />
-                  <div className="ux-sk ux-sk-line" style={{ width: 76, height: 12, alignSelf: 'flex-end', marginTop: 8 }} />
+          view === 'cards' ? (
+            <div className="ux-news-cards-grid" aria-busy="true">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="ux-sheet-card ux-news-card-sheet">
+                  <div className="ux-sk ux-sk-news-square" />
+                  <div className="ux-news-card-body">
+                    <div className="ux-sk ux-sk-line" style={{ width: '90%', height: 16 }} />
+                    <div className="ux-sk ux-sk-line" style={{ width: '68%', height: 16, marginTop: 2 }} />
+                    <div className="ux-sk ux-sk-line" style={{ width: 72, height: 12, alignSelf: 'flex-end', marginTop: 8 }} />
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="ux-sheet-card ux-news-list-sheet" aria-busy="true">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="ux-news-row">
+                  <div className="ux-news-row-body">
+                    <div className="ux-sk ux-sk-line" style={{ width: '74%', height: 16 }} />
+                    <div className="ux-sk ux-sk-line" style={{ width: '92%', height: 13, marginTop: 4 }} />
+                    <div className="ux-sk ux-sk-line" style={{ width: 70, height: 12, marginTop: 6 }} />
+                  </div>
+                  <div className="ux-sk ux-news-cover sq" />
+                </div>
+              ))}
+            </div>
+          )
         ) : !all.length ? (
           <div className="ux-sheet-card ux-news-empty-sheet">
             <span className="ux-empty-ic">
@@ -246,7 +290,7 @@ function NewsItemInner() {
         ) : (
           <>
             <article className="ux-sheet-card ux-news-article-sheet">
-              {p.cover && <NewsCover p={p} ratio="16x9" eager />}
+              {p.cover && <ArticleCover p={p} />}
               <div className="ux-news-article-body">
                 <div className="ux-news-article-date">{postDate(p.date)}</div>
                 <h2 className="ux-news-article-title">{p.title}</h2>

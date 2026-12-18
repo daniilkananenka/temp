@@ -24,10 +24,23 @@ import { loadFile, saveFiles } from './files'
 import { createStore } from './store'
 
 /**
+ * Временный рубильник CMS: когда false, витрина гарантированно берёт только эталонные
+ * данные из кода и /data/news.json — любые правки из localStorage/IndexedDB игнорируются.
+ */
+export const CMS_ENABLED = false
+
+const EMPTY_CMS = emptyCMS()
+const rawCmsStore = CMS_ENABLED ? createStore('amina-cms', emptyCMS, sanitizeCMS) : null
+
+/**
  * Правки CMS в браузере. Как и кабинет, демо работает без сервера: маркетолог меняет подборки
  * и баннеры у себя, у других посетителей сайт остаётся прежним. В рабочей версии — база CMS на сервере.
  */
-export const cmsStore = createStore('amina-cms', emptyCMS, sanitizeCMS)
+export const cmsStore = rawCmsStore ?? {
+  get: () => EMPTY_CMS,
+  set: (_next: CMS | ((prev: CMS) => CMS)) => {},
+  use: <T,>(sel: (s: CMS) => T): T => sel(EMPTY_CMS),
+}
 
 export const useCollections = () => cmsStore.use((s) => s.collections ?? DEFAULT_COLLECTIONS)
 export const useEdited = () => cmsStore.use((s) => Object.entries(s).some(([k, v]) => k !== 'v' && v !== null))
@@ -137,14 +150,15 @@ export async function saveImage(file: File) {
   return meta.id
 }
 
-/** Адрес картинки из браузера; null — ещё грузится или в этом браузере её нет. */
+/** Адрес картинки из браузера; null — ещё грузится, в этом браузере её нет или CMS отключена. */
 export function useFileUrl(id: string | null | undefined) {
+  const effectiveId = CMS_ENABLED ? id : null
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
-    if (!id) return
+    if (!effectiveId) return
     let alive = true
     let made: string | null = null
-    loadFile(id).then((blob) => {
+    loadFile(effectiveId).then((blob) => {
       if (!alive || !blob) return
       made = URL.createObjectURL(blob)
       setUrl(made)
@@ -154,6 +168,6 @@ export function useFileUrl(id: string | null | undefined) {
       if (made) URL.revokeObjectURL(made)
       setUrl(null)
     }
-  }, [id])
-  return id ? url : null
+  }, [effectiveId])
+  return effectiveId ? url : null
 }
