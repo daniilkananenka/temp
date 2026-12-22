@@ -3,6 +3,7 @@ import { childrenOf, topCategories } from '@/lib/catalog'
 import { CatalogMenu, type MenuSection } from './CatalogMenu'
 import { AccountLink, CalculatorLink, CartLink, SearchBox } from './header-client'
 import { LogoMark } from './Icon'
+import { DesktopTopBar } from './nav-variants'
 
 const sections: MenuSection[] = topCategories.map((t) => ({
   slug: t.slug,
@@ -13,6 +14,7 @@ const sections: MenuSection[] = topCategories.map((t) => ({
 export function Header() {
   return (
     <header className="site-header">
+      <DesktopTopBar />
       <div className="wrap header-main">
         <Link className="logo" href="/" aria-label="На главную Amina">
           <LogoMark size={36} />

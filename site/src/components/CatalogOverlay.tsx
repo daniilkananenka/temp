@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { MenuCollections, accentStyle, COLLECTION_ICON, collectionHref } from './collections'
 import { useLiveCollections } from '@/lib/client/cms'
 import { Icon } from './Icon'
+import { ALL_INFO_LINKS } from './nav-variants'
 
 export type MenuSection = {
   slug: string
@@ -104,10 +105,12 @@ export function CatalogOverlayHost({ sections }: { sections: MenuSection[] }) {
     window.addEventListener(CATALOG_OVERLAY_EVENT, onToggle)
     window.addEventListener(CATALOG_CLOSE_EVENT, onClose)
     window.addEventListener('amina:open-search-overlay', onClose)
+    window.addEventListener('amina:open-info-more-overlay', onClose)
     return () => {
       window.removeEventListener(CATALOG_OVERLAY_EVENT, onToggle)
       window.removeEventListener(CATALOG_CLOSE_EVENT, onClose)
       window.removeEventListener('amina:open-search-overlay', onClose)
+      window.removeEventListener('amina:open-info-more-overlay', onClose)
     }
   }, [])
 
@@ -235,9 +238,9 @@ export function CatalogOverlayHost({ sections }: { sections: MenuSection[] }) {
                 </section>
               )}
 
-              <section className="ux-co-sec" aria-label="Сервисы и информация">
+              <section className="ux-co-sec ux-co-sec-info" aria-label="Сервисы и информация">
                 <div className="ux-co-sec-label">Информация</div>
-                <div className="ux-co-tools">
+                <div className="ux-co-tools ux-co-tools-v1">
                   {TOOL_LINKS.map((item) => (
                     <Link
                       key={item.href}
@@ -250,6 +253,33 @@ export function CatalogOverlayHost({ sections }: { sections: MenuSection[] }) {
                       <Icon name="chev" size={15} className="ux-hf-chev" />
                     </Link>
                   ))}
+                </div>
+                <div className="ux-co-tools ux-co-tools-v2">
+                  {ALL_INFO_LINKS.map((item) =>
+                    item.disabled ? (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="ux-hf-link is-disabled"
+                        disabled
+                        aria-disabled="true"
+                      >
+                        <span>{item.label}</span>
+                        <span className="nav-soon-badge">Скоро</span>
+                      </button>
+                    ) : (
+                      <Link
+                        key={item.href}
+                        href={item.href!}
+                        className="ux-hf-link"
+                        prefetch={false}
+                        onClick={() => onLinkClick(item.href!)}
+                      >
+                        <span>{item.label}</span>
+                        <Icon name="chev" size={15} className="ux-hf-chev" />
+                      </Link>
+                    ),
+                  )}
                 </div>
               </section>
             </div>

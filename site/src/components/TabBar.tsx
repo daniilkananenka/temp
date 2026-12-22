@@ -68,25 +68,29 @@ export function TabBar() {
 
   return (
     <nav className="tabbar ux-wb-tabbar" aria-label="Быстрая навигация">
-      <Link href="/" aria-label="Главная" aria-current={onHome ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
+      <Link href="/" className="ux-tab-item ux-tab-home" aria-label="Главная" aria-current={onHome ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="home" />
         </span>
+        <span className="ux-tab-lbl">Главная</span>
       </Link>
-      <Link href="/cart" aria-label="Корзина" aria-current={onCart ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
+      <Link href="/cart" className="ux-tab-item ux-tab-cart" aria-label="Корзина" aria-current={onCart ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="cart" />
           {count > 0 && <span className="badge">{count > 99 ? '99+' : count}</span>}
         </span>
+        <span className="ux-tab-lbl">Корзина</span>
       </Link>
-      <Link href="/calculator" aria-label="Калькулятор" aria-current={onCalc ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
+      <Link href="/calculator" className="ux-tab-item ux-tab-calc" aria-label="Калькулятор" aria-current={onCalc ? 'page' : undefined} prefetch={false} onClick={closeCatalogOverlay}>
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="calc" />
         </span>
+        <span className="ux-tab-lbl">Калькулятор</span>
       </Link>
       <Link
         href={user ? '/account' : '/login'}
-        aria-label={user ? 'Профиль' : 'Войти'}
+        className="ux-tab-item ux-tab-profile"
+        aria-label={user ? 'Аккаунт' : 'Войти'}
         aria-current={onProfile ? 'page' : undefined}
         prefetch={false}
         onClick={closeCatalogOverlay}
@@ -94,6 +98,7 @@ export function TabBar() {
         <span className="ux-tab-ic-wrap">
           <TabIcon kind="profile" />
         </span>
+        <span className="ux-tab-lbl">Аккаунт</span>
       </Link>
     </nav>
   )

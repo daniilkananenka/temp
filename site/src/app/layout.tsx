@@ -4,6 +4,7 @@ import React from 'react'
 import { AuthModalHost } from '@/components/AuthForms'
 import { DialogHost } from '@/components/ConfirmDialog'
 import { DisclosureHelper } from '@/components/DisclosureHelper'
+import { NavVariantScript } from '@/components/nav-variants'
 import { SearchOverlayHost } from '@/components/SearchOverlay'
 import { Toaster } from '@/components/Toaster'
 import './globals.css'
@@ -30,6 +31,9 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={sans.variable} suppressHydrationWarning>
+      <head>
+        <NavVariantScript />
+      </head>
       <body>
         {children}
         <AuthModalHost />

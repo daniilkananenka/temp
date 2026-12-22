@@ -7963,7 +7963,7 @@ body:has(.ux-search-page),
   /* Выпадающая панель каталога на ПК */
   .cmenu-backdrop {
     position: fixed;
-    top: 72px;
+    top: var(--hdr, 72px);
     left: 0;
     right: 0;
     bottom: 0;
@@ -9169,5 +9169,516 @@ body:has(.ux-search-page),
   .ux-new-org-step {
     min-height: 0;
     padding-bottom: 0;
+  }
+}
+
+/* =====================================================================
+   ВАРИАНТЫ НАВИГАЦИИ (1 — текущая, 2 — единая свёртка, 3 — с разделением)
+   ===================================================================== */
+
+.nav-topbar,
+.ux-mob-header-wrap,
+.ux-mob-util-bar,
+.ux-info-overlay,
+.ux-tab-lbl,
+.ux-co-tools-v2 {
+  display: none;
+}
+
+.nav-soon-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f3f6;
+  color: #8b95a5;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  flex: none;
+}
+
+.ux-hf-link.is-disabled {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: #9ca3af;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+.ux-hf-link.is-disabled:hover {
+  background: transparent;
+  color: #9ca3af;
+}
+
+/* ---------- Десктоп: тонкий второй хедер для моделей 2 и 3 ---------- */
+@media (min-width: 761px) {
+  html[data-nav='2'],
+  html[data-nav='3'] {
+    --hdr: 111px;
+  }
+  html[data-nav='2'] .nav-topbar,
+  html[data-nav='3'] .nav-topbar {
+    display: block;
+    height: 38px;
+    background: #f7faf8;
+    border-bottom: 1px solid #e9eeeb;
+  }
+  html[data-nav='2'] .cmenu-foot,
+  html[data-nav='3'] .cmenu-foot {
+    display: none;
+  }
+  html[data-nav='2'] .cmenu-grid,
+  html[data-nav='3'] .cmenu-grid {
+    max-height: calc(100vh - var(--hdr, 110px) - 24px);
+  }
+  .nav-topbar-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 100%;
+  }
+  .nav-topbar-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .nav-topbar-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #4b5563;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.14s, color 0.14s;
+  }
+  .nav-topbar-link:hover,
+  .nav-topbar-link.active,
+  .nav-topbar-more-btn.open {
+    background: #e9f2ec;
+    color: var(--green-700);
+  }
+  .nav-topbar-more {
+    position: relative;
+  }
+  .nav-topbar-chev {
+    transition: transform 0.18s ease;
+  }
+  .nav-topbar-more-btn.open .nav-topbar-chev {
+    transform: rotate(180deg);
+  }
+  .nav-topbar-pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    min-width: 232px;
+    padding: 6px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid #e6ebf0;
+    box-shadow: 0 20px 44px -16px rgb(15 23 42 / 24%);
+    z-index: 95;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: ux-fade-in 0.14s ease;
+  }
+  .nav-topbar-pop-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 11px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  .nav-topbar-pop-item:hover:not(:disabled) {
+    background: var(--green-050);
+    color: var(--green-700);
+  }
+  .nav-topbar-pop-chev {
+    color: #9ca3af;
+    flex: none;
+  }
+  .nav-topbar-pop-item.is-disabled {
+    color: #9ca3af;
+    cursor: not-allowed;
+  }
+  .nav-topbar-pop-item.is-disabled:hover {
+    background: transparent;
+  }
+  .nav-topbar-phone {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex: none;
+    transition: background-color 0.14s, color 0.14s;
+  }
+  .nav-topbar-phone svg {
+    color: var(--green);
+  }
+  .nav-topbar-phone:hover {
+    background: #e9f2ec;
+    color: var(--green-700);
+  }
+}
+
+@media (min-width: 761px) {
+  .ux-mob-header-wrap,
+  .ux-info-overlay {
+    display: none !important;
+  }
+}
+
+/* ---------- Телефон: модели 1, 2, 3 ---------- */
+@media (max-width: 760px) {
+  .ux-mob-header-wrap {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    z-index: 65;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: #ffffff;
+    flex: none;
+  }
+  .ux-mob-header-wrap > .ux-mobile-top-bar {
+    position: relative;
+    top: auto;
+    z-index: auto;
+    height: 60px;
+    padding: 8px 12px 9px;
+  }
+
+  /* Модель 2: один хедер — поиск слева, кнопка-гамбургер справа */
+  html[data-nav='2'] .ux-cat-trigger-lbl {
+    display: none;
+  }
+  html[data-nav='2'] .ux-home-cat-trigger {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1.5px solid #dde3ec;
+    background: #f5f7fa;
+    color: var(--ink);
+    box-shadow: none;
+  }
+  html[data-nav='2'] .ux-home-cat-trigger .ux-burger {
+    width: 18px;
+    height: 12px;
+  }
+  html[data-nav='2'] .ux-home-cat-trigger .ux-burger i {
+    width: 18px !important;
+  }
+  html[data-nav='2'] .ux-home-cat-trigger.open {
+    background: var(--green);
+    border-color: var(--green);
+    color: #ffffff;
+  }
+  html[data-nav='2'] .ux-co-tools-v1 {
+    display: none;
+  }
+  html[data-nav='2'] .ux-co-tools-v2 {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Модель 3: два хедера + отдельный оверлей «Ещё» + 3 кнопки внизу */
+  html[data-nav='3'] {
+    --ux-mob-hdr: 98px;
+    --hdr: calc(var(--ux-mob-hdr) + env(safe-area-inset-top, 0px));
+    --tabbar: 60px;
+  }
+  @supports (-webkit-touch-callout: none) {
+    html[data-nav='3'] {
+      --tabbar: calc(60px + max(16px, env(safe-area-inset-bottom, 0px)));
+    }
+  }
+  html[data-nav='3'] .ux-mob-util-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    background: #f7faf8;
+    border-bottom: 1px solid #e9eeeb;
+  }
+  html[data-nav='3'] .ux-mob-header-wrap > .ux-mobile-top-bar {
+    height: 58px;
+    padding: 7px 12px 8px;
+  }
+  .ux-mob-util-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 14.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    white-space: nowrap;
+    flex: none;
+  }
+  .ux-mob-util-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ux-mob-util-phone {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 5px;
+    border-radius: 8px;
+    color: #374151;
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .ux-mob-util-phone svg {
+    color: var(--green);
+    flex: none;
+  }
+  .ux-mob-util-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 27px;
+    padding: 0 9px;
+    border: 1px solid #d7e0dc;
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    flex: none;
+    transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+  }
+  .ux-mob-util-more.open {
+    background: var(--green-050);
+    border-color: var(--green);
+    color: var(--green-700);
+  }
+  @media (max-width: 355px) {
+    .ux-mob-util-phone {
+      font-size: 11px;
+      gap: 3px;
+      padding: 4px 2px;
+    }
+    .ux-mob-util-logo {
+      font-size: 13px;
+      gap: 5px;
+    }
+    .ux-mob-util-more {
+      padding: 0 7px;
+      font-size: 11.5px;
+    }
+  }
+
+  /* В модели 3 инфо-разделы перенесены в кнопку «Ещё» */
+  html[data-nav='3'] .ux-co-sec-info {
+    display: none;
+  }
+
+  /* В модели 3 нижнее меню — ровно 3 кнопки: Калькулятор, Корзина, Аккаунт */
+  html[data-nav='3'] .tabbar.ux-wb-tabbar {
+    grid-template-columns: repeat(3, 1fr) !important;
+    height: var(--tabbar);
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-home {
+    display: none !important;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-calc {
+    order: 1;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-cart {
+    order: 2;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-profile {
+    order: 3;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 4px 2px;
+    color: #8c96a6;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-item[aria-current='page'] {
+    color: var(--green);
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-ic-wrap {
+    width: 28px;
+    height: 25px;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-ic-wrap svg {
+    width: 23px;
+    height: 23px;
+  }
+  html[data-nav='3'] .tabbar.ux-wb-tabbar .ux-tab-lbl {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Оверлей «Ещё» на телефоне (Модель 3) */
+  .ux-info-overlay {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    z-index: 82;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s linear 0.2s;
+  }
+  .ux-info-overlay[data-open='true'] {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+  .ux-info-overlay-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(15 23 42 / 36%);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .ux-info-overlay[data-open='true'] .ux-info-overlay-backdrop {
+    opacity: 1;
+  }
+  .ux-info-overlay-sheet {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    max-height: 88dvh;
+    background: #ffffff;
+    border-radius: 0 0 22px 22px;
+    padding-top: env(safe-area-inset-top, 0px);
+    box-shadow: 0 24px 54px -18px rgb(15 23 42 / 28%);
+    transform: translate3d(0, -100%, 0);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+  }
+  .ux-info-overlay[data-open='true'] .ux-info-overlay-sheet {
+    transform: translate3d(0, 0, 0);
+  }
+  .ux-info-overlay-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid #eef0f4;
+    flex: none;
+  }
+  .ux-info-overlay-title {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .ux-info-overlay-body {
+    padding: 8px 16px 18px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ux-info-overlay-body .ux-hf-link {
+    border-bottom: 0;
+  }
+  .ux-info-divider {
+    height: 1px;
+    margin: 10px 0;
+    background: #eef0f4;
+  }
+  .ux-info-overlay-foot {
+    margin-top: 14px;
+    padding-top: 0;
+  }
+  .ux-info-overlay-phone {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #f2f8f4;
+    color: var(--ink);
+  }
+  .ux-info-phone-ic {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: #ffffff;
+    color: var(--green);
+    display: grid;
+    place-items: center;
+    flex: none;
+    box-shadow: 0 2px 8px -3px rgb(0 0 0 / 10%);
+  }
+  .ux-info-phone-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ux-info-phone-meta b {
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .ux-info-phone-meta span {
+    font-size: 12.5px;
+    color: #5b6676;
+    font-weight: 500;
+  }
+
+  /* Совместимость с app-shell для мобильного Firefox (Gecko) */
+  @supports (-moz-appearance: none) {
+    .ux-mob-header-wrap {
+      position: relative;
+      top: auto;
+    }
   }
 }

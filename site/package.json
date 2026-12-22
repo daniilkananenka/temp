@@ -17,6 +17,7 @@
     "deploy:dev": "node scripts/deploy.mjs dev",
     "deploy:prod": "node scripts/deploy.mjs prod",
     "deploy:v2": "node scripts/deploy.mjs v2",
+    "deploy:v2-dev": "node scripts/deploy.mjs v2-dev",
     "test:only": "playwright test"
   },
   "dependencies": {

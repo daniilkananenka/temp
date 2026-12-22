@@ -5,6 +5,7 @@ import { CheckoutOverlayHost } from './CheckoutOverlay'
 import { Footer } from './Footer'
 import { Header } from './Header'
 import { MobileTopBar } from './header-client'
+import { MobileInfoOverlayHost, NavVariantProvider } from './nav-variants'
 import { TabBar } from './TabBar'
 
 const sections: MenuSection[] = topCategories.map((t) => ({
@@ -16,7 +17,7 @@ const sections: MenuSection[] = topCategories.map((t) => ({
 /** Шапка (на ПК), верхняя панель (на телефоне), подвал (на ПК), нижняя панель (на телефоне) и глобальные оверлеи. */
 export function SiteChrome({ children }: { children: ReactNode }) {
   return (
-    <>
+    <NavVariantProvider>
       <a className="skip" href="#main">
         К содержимому
       </a>
@@ -26,7 +27,8 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       <Footer />
       <TabBar />
       <CatalogOverlayHost sections={sections} />
+      <MobileInfoOverlayHost />
       <CheckoutOverlayHost />
-    </>
+    </NavVariantProvider>
   )
 }

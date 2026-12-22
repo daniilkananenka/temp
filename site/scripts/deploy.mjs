@@ -10,11 +10,16 @@
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 
-const SITES = { prod: 'amina-demo', dev: 'amina-demo-development', v2: 'amina-demo-v2' }
+const SITES = {
+  prod: 'amina-demo',
+  dev: 'amina-demo-development',
+  v2: 'amina-demo-v2',
+  'v2-dev': 'amina-demo-v2-development',
+}
 const env = process.argv[2]
 const site = SITES[env]
 if (!site) {
-  console.error('Куда выкладывать: node scripts/deploy.mjs dev | prod | v2')
+  console.error('Куда выкладывать: node scripts/deploy.mjs dev | prod | v2 | v2-dev')
   process.exit(1)
 }
 

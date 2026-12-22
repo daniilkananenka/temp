@@ -6,11 +6,14 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { IndexItem } from '@/lib/catalog'
 import { useCartCount } from '@/lib/client/cart'
 import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index'
+import { useContacts } from '@/lib/client/cms'
 import { logout, useSession } from '@/lib/client/db'
+import { telHref } from '@/lib/cms-content'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
 import { CATALOG_STATE_EVENT, openCatalogOverlay } from './CatalogOverlay'
-import { Icon } from './Icon'
+import { Icon, LogoMark } from './Icon'
+import { closeInfoMoreOverlay, INFO_MORE_STATE_EVENT, toggleInfoMoreOverlay } from './nav-variants'
 import { openSearchOverlay } from './SearchOverlay'
 
 export function CartLink() {
@@ -344,35 +347,68 @@ export function SearchBox() {
 }
 
 /**
- * Единая верхняя панель на телефоне (поиск + кнопка «Каталог»):
- * закреплена на всех страницах (как шапка на ПК), скрыта на экранах >= 761px.
+ * Единая верхняя панель на телефоне (поиск + кнопка «Каталог» / гамбургер),
+ * плюс тонкий первый хедер (логотип AMINA + телефон + «Ещё») для модели 3.
+ * Скрыта на экранах >= 761px.
  */
 export function MobileTopBar() {
   const [catOpen, setCatOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const c = useContacts()
 
   useEffect(() => {
-    const h = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
-    window.addEventListener(CATALOG_STATE_EVENT, h)
-    return () => window.removeEventListener(CATALOG_STATE_EVENT, h)
+    const hCat = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
+    const hInfo = (e: Event) => setInfoOpen(Boolean((e as CustomEvent<boolean>).detail))
+    window.addEventListener(CATALOG_STATE_EVENT, hCat)
+    window.addEventListener(INFO_MORE_STATE_EVENT, hInfo)
+    return () => {
+      window.removeEventListener(CATALOG_STATE_EVENT, hCat)
+      window.removeEventListener(INFO_MORE_STATE_EVENT, hInfo)
+    }
   }, [])
 
   return (
-    <div className="ux-mobile-top-bar">
-      <SearchBox />
-      <button
-        type="button"
-        className={`ux-home-cat-trigger${catOpen ? ' open' : ''}`}
-        aria-expanded={catOpen}
-        aria-label={catOpen ? 'Закрыть каталог' : 'Открыть каталог'}
-        onClick={openCatalogOverlay}
-      >
-        <span className="ux-burger" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span>Каталог</span>
-      </button>
+    <div className="ux-mob-header-wrap">
+      <div className="ux-mob-util-bar" aria-label="Бренд, телефон и разделы">
+        <Link href="/" className="ux-mob-util-logo" aria-label="На главную Amina" onClick={closeInfoMoreOverlay}>
+          <LogoMark size={24} />
+          <span>AMINA</span>
+        </Link>
+        <div className="ux-mob-util-right">
+          <a href={telHref(c.mainPhone)} className="ux-mob-util-phone" aria-label={`Позвонить: ${c.mainPhone}`}>
+            <Icon name="phone" size={13} />
+            <span>{c.mainPhone}</span>
+          </a>
+          <button
+            type="button"
+            className={`ux-mob-util-more${infoOpen ? ' open' : ''}`}
+            aria-expanded={infoOpen}
+            aria-label={infoOpen ? 'Закрыть дополнительные разделы' : 'Ещё разделы'}
+            onClick={toggleInfoMoreOverlay}
+          >
+            <span>Ещё</span>
+            <Icon name={infoOpen ? 'close' : 'chevDown'} size={13} />
+          </button>
+        </div>
+      </div>
+
+      <div className="ux-mobile-top-bar">
+        <SearchBox />
+        <button
+          type="button"
+          className={`ux-home-cat-trigger${catOpen ? ' open' : ''}`}
+          aria-expanded={catOpen}
+          aria-label={catOpen ? 'Закрыть меню' : 'Открыть каталог и меню'}
+          onClick={openCatalogOverlay}
+        >
+          <span className="ux-burger" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span className="ux-cat-trigger-lbl">Каталог</span>
+        </button>
+      </div>
     </div>
   )
 }
