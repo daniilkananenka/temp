@@ -6804,6 +6804,8 @@ body:has(.ux-search-page),
 }
 .ux-wb-card.theme-newyear {
   background: linear-gradient(128deg, var(--banner-newyear-1) 0%, var(--banner-newyear-2) 100%);
+  --banner-ink: var(--banner-newyear-ink, #ffffff);
+  --banner-sub: var(--banner-newyear-sub, rgb(255 255 255 / 88%));
 }
 .ux-wb-card.theme-newyear::before {
   content: '';
@@ -6817,6 +6819,8 @@ body:has(.ux-search-page),
 
 .ux-wb-card.theme-strawberry {
   background: linear-gradient(128deg, var(--banner-strawberry-1) 0%, var(--banner-strawberry-2) 100%);
+  --banner-ink: var(--banner-strawberry-ink, #ffffff);
+  --banner-sub: var(--banner-strawberry-sub, rgb(255 255 255 / 88%));
 }
 .ux-wb-card.theme-strawberry::before {
   content: '';
@@ -6830,6 +6834,8 @@ body:has(.ux-search-page),
 
 .ux-wb-card.theme-pots {
   background: linear-gradient(128deg, var(--banner-pots-1) 0%, var(--banner-pots-2) 100%);
+  --banner-ink: var(--banner-pots-ink, #ffffff);
+  --banner-sub: var(--banner-pots-sub, rgb(255 255 255 / 88%));
 }
 .ux-wb-card.theme-pots::before {
   content: '';
@@ -6862,14 +6868,14 @@ body:has(.ux-search-page),
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.025em;
-  color: #ffffff;
+  color: var(--banner-ink, #ffffff);
   white-space: pre-line;
 }
 .ux-wb-sub {
   font-size: 12px;
   font-weight: 500;
   line-height: 1.25;
-  color: rgb(255 255 255 / 88%);
+  color: var(--banner-sub, rgb(255 255 255 / 88%));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -7053,15 +7059,19 @@ body:has(.ux-search-page),
 }
 .ux-hcat-card.tone-strawberry {
   background: linear-gradient(132deg, var(--tile-strawberry-1) 0%, var(--tile-strawberry-2) 100%);
+  --tile-ink: var(--tile-strawberry-ink, #ffffff);
 }
 .ux-hcat-card.tone-blueberry {
   background: linear-gradient(132deg, var(--tile-blueberry-1) 0%, var(--tile-blueberry-2) 100%);
+  --tile-ink: var(--tile-blueberry-ink, #ffffff);
 }
 .ux-hcat-card.tone-pots {
   background: linear-gradient(132deg, var(--tile-pots-1) 0%, var(--tile-pots-2) 100%);
+  --tile-ink: var(--tile-pots-ink, #ffffff);
 }
 .ux-hcat-card.tone-cassettes {
   background: linear-gradient(132deg, var(--tile-cassettes-1) 0%, var(--tile-cassettes-2) 100%);
+  --tile-ink: var(--tile-cassettes-ink, #ffffff);
 }
 .ux-hcat-title {
   position: relative;
@@ -7072,7 +7082,7 @@ body:has(.ux-search-page),
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--tile-ink, #ffffff);
 }
 .ux-hcat-art {
   position: absolute;
@@ -10218,6 +10228,49 @@ body:has(.ux-search-page),
 .pal-slider-row input[type='range'] {
   width: 100%;
   accent-color: var(--green);
+}
+.pal-mood-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.pal-mood-btn {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid #dfe3da;
+  border-radius: 8px;
+  background: #f6f7f3;
+  color: #3a443c;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s;
+}
+.pal-mood-btn:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+.pal-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.pal-swatch-chip {
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgb(0 0 0 / 12%);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.pal-swatch-chip:hover {
+  transform: scale(1.1);
+}
+.pal-swatch-hint {
+  font-size: 11px;
+  line-height: 1.3;
+  color: #6b756d;
 }
 .pal-foot {
   display: grid;
