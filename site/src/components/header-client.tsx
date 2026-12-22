@@ -11,10 +11,117 @@ import { logout, useSession } from '@/lib/client/db'
 import { telHref } from '@/lib/cms-content'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
-import { CATALOG_STATE_EVENT, openCatalogOverlay } from './CatalogOverlay'
-import { Icon, LogoMark } from './Icon'
-import { closeInfoMoreOverlay, INFO_MORE_STATE_EVENT, toggleInfoMoreOverlay } from './nav-variants'
-import { openSearchOverlay } from './SearchOverlay'
+import { Icon } from './Icon'
+import {
+  MOBILE_MENU_STATE_EVENT,
+  NAV_INFO_LINKS,
+  pluralProducts,
+  suggestPopularTerms,
+  toggleMobileMenu,
+} from './nav-data'
+
+/**
+ * Верхняя линия над навбаром на компьютере:
+ * слева — Доставка, Оплата, Контакты, Блог;
+ * справа — «Связаться с менеджером» (выпадашка: чат на сайте или звонок).
+ */
+export function DesktopTopBar() {
+  const c = useContacts()
+  const path = usePathname()
+  const [contactOpen, setContactOpen] = useState(false)
+  const contactRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setContactOpen(false)
+  }, [path])
+
+  useEffect(() => {
+    if (!contactOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (!contactRef.current?.contains(e.target as Node)) setContactOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContactOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [contactOpen])
+
+  return (
+    <div className="nav-topbar" aria-label="Дополнительная навигация">
+      <div className="wrap nav-topbar-in">
+        <nav className="nav-topbar-links" aria-label="Информация для покупателей">
+          {NAV_INFO_LINKS.map((item) => {
+            const active = path?.startsWith(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-topbar-link${active ? ' active' : ''}`}
+                prefetch={false}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div className="nav-contact-wrap" ref={contactRef}>
+          <button
+            type="button"
+            className={`nav-contact-btn${contactOpen ? ' open' : ''}`}
+            aria-haspopup="menu"
+            aria-expanded={contactOpen}
+            onClick={() => setContactOpen((v) => !v)}
+          >
+            <Icon name="chat" size={13} />
+            <span>Связаться с менеджером</span>
+            <Icon name="chevDown" size={13} className="nav-topbar-chev" />
+          </button>
+
+          {contactOpen && (
+            <div className="nav-contact-pop" role="menu" aria-label="Способы связи с менеджером">
+              <Link
+                href="/account/chat"
+                role="menuitem"
+                className="nav-contact-item"
+                prefetch={false}
+                onClick={() => setContactOpen(false)}
+              >
+                <span className="nav-contact-ic" aria-hidden="true">
+                  <Icon name="chat" size={15} />
+                </span>
+                <span className="nav-contact-meta">
+                  <b>Чат на сайте</b>
+                  <span>Написать менеджеру</span>
+                </span>
+              </Link>
+
+              <a
+                href={telHref(c.mainPhone)}
+                role="menuitem"
+                className="nav-contact-item"
+                onClick={() => setContactOpen(false)}
+              >
+                <span className="nav-contact-ic" aria-hidden="true">
+                  <Icon name="phone" size={15} />
+                </span>
+                <span className="nav-contact-meta">
+                  <b>Позвонить</b>
+                  <span className="nav-contact-num">{c.mainPhone}</span>
+                </span>
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export function CartLink() {
   const count = useCartCount()
@@ -44,15 +151,12 @@ export function CalculatorLink() {
   )
 }
 
-/**
- * Поповер меню профиля на компьютере в новом дизайне (без переключения организаций):
- * Профиль + телефон, Заказы, Чат, Настройки, Выйти.
- */
+/** Поповер меню кабинета на компьютере */
 export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   const user = useSession()
   const router = useRouter()
   if (!user) return null
-  const displayName = user.name || 'Профиль'
+  const displayName = user.name || 'Кабинет'
   return (
     <>
       <div className="ux-pp-head">
@@ -99,7 +203,7 @@ export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Профиль в шапке: без входа — «Войти», после входа — кнопка «Профиль» с новым поповером */
+/** Кабинет в шапке: без входа открывает авторизацию, после входа — меню кабинета */
 export function AccountLink() {
   const user = useSession()
   const path = usePathname()
@@ -117,17 +221,11 @@ export function AccountLink() {
 
   if (!user) {
     return (
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={() => {
-          openAuthDialog()
-        }}
-      >
+      <button type="button" className="icon-btn" onClick={() => openAuthDialog()}>
         <span className="icon-btn-ic">
           <Icon name="user" size={21} />
         </span>
-        <span className="lbl">Войти</span>
+        <span className="lbl">Кабинет</span>
       </button>
     )
   }
@@ -140,13 +238,13 @@ export function AccountLink() {
         className={`icon-btn acc-btn${on ? ' active' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Меню профиля"
+        aria-label="Меню кабинета"
         onClick={() => setOpen((x) => !x)}
       >
         <span className="icon-btn-ic">
           <Icon name="user" size={21} />
         </span>
-        <span className="lbl">Профиль</span>
+        <span className="lbl">Кабинет</span>
       </button>
       {open && (
         <div className="ux-profile-pop" role="menu">
@@ -157,11 +255,9 @@ export function AccountLink() {
   )
 }
 
-const POPULAR_TERMS = ['горшок литой', 'горшок мягкий', 'кассета', 'агроткань', 'субстрат', 'осмокот', 'кашпо']
-
 /**
- * Поиск с подсказками: чистые характеристики и цена в актуальном дизайне (как в мобильном оверлее).
- * Индекс каталога грузится при первом фокусе, поэтому не утяжеляет страницу.
+ * Поиск с подсказками на компьютере; на телефоне нажатие ведёт на страницу /catalog
+ * с фокусом в строке поиска.
  */
 export function SearchBox() {
   const router = useRouter()
@@ -172,10 +268,11 @@ export function SearchBox() {
   const [active, setActive] = useState(-1)
   const box = useRef<HTMLFormElement>(null)
   const trimmed = q.trim()
-  const results = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, 8) : []), [idx, trimmed])
-  const totalCount = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, Infinity).length : 0), [idx, trimmed])
+  const allMatches = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, Infinity) : []), [idx, trimmed])
+  const results = useMemo(() => allMatches.slice(0, 6), [allMatches])
+  const totalCount = allMatches.length
+  const suggestedTerms = useMemo(() => suggestPopularTerms(trimmed, idx, allMatches, 7), [trimmed, idx, allMatches])
 
-  // На странице выдачи в строке стоит текущий запрос — видно, что ищем, и его легко поправить
   useEffect(() => {
     const h = (e: Event) => setQ((e as CustomEvent<string>).detail)
     window.addEventListener(SEARCH_EVENT, h)
@@ -202,6 +299,10 @@ export function SearchBox() {
       role="search"
       onSubmit={(e) => {
         e.preventDefault()
+        if (typeof window !== 'undefined' && window.innerWidth <= 760) {
+          router.push('/catalog?focus=search')
+          return
+        }
         if (active >= 0 && results[active]) {
           go(`/product/${results[active].s}`)
           return
@@ -231,13 +332,13 @@ export function SearchBox() {
         onPointerDown={(e) => {
           if (typeof window !== 'undefined' && window.innerWidth <= 760) {
             e.preventDefault()
-            openSearchOverlay(q)
+            router.push('/catalog?focus=search')
           }
         }}
         onFocus={(e) => {
           if (typeof window !== 'undefined' && window.innerWidth <= 760) {
             e.currentTarget.blur()
-            openSearchOverlay(q)
+            router.push('/catalog?focus=search')
             return
           }
           setOpen(true)
@@ -276,68 +377,77 @@ export function SearchBox() {
       )}
       {open && (
         <div className="suggest" id={`${id}-list`} role="listbox">
-          {!trimmed ? (
-            <div className="sg-popular">
-              <div className="sg-pop-h">Часто ищут</div>
-              <div className="ux-filter-pills">
-                {POPULAR_TERMS.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    className="ux-fpill"
-                    onClick={() => go(`/search?q=${encodeURIComponent(term)}`)}
-                  >
-                    {term}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : !idx ? (
-            <div className="sg-empty">Загрузка каталога…</div>
-          ) : results.length > 0 ? (
-            <>
-              <ul className="sg-list">
-                {results.map((r, i) => {
-                  const specs = [r.vl, r.dm].filter(Boolean) as string[]
-                  return (
-                    <li key={r.s} role="option" aria-selected={i === active}>
-                      <Link href={`/product/${r.s}`} onClick={() => setOpen(false)} prefetch={false}>
-                        <span className="sg-img">
-                          {r.i ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={`/img/p/${r.i}-240.webp`} alt="" width={46} height={46} loading="lazy" />
-                          ) : (
-                            <Icon name="box" size={18} />
-                          )}
-                        </span>
-                        <span className="sg-name">
-                          <b>{r.n}</b>
-                          {specs.length > 0 && (
-                            <span className="ux-so-specs">
-                              {specs.map((sp) => (
-                                <span key={sp}>{sp}</span>
-                              ))}
-                            </span>
-                          )}
-                        </span>
-                        <span className="sg-price">{formatMoney(r.p)}</span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-              <div className="sg-all">
-                <button type="submit" className="ux-tint-cta">
-                  Показать все результаты ({totalCount})
+          <div className={`sg-popular${trimmed ? ' sg-popular-sep' : ''}`}>
+            <div className="sg-pop-h">Часто ищут</div>
+            <div className="ux-filter-pills">
+              {suggestedTerms.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  className="ux-fpill"
+                  onClick={() => {
+                    setQ(term)
+                    setActive(-1)
+                    go(`/search?q=${encodeURIComponent(term)}`)
+                  }}
+                >
+                  {term}
                 </button>
-              </div>
-            </>
-          ) : (
-            <div className="sg-empty-box">
-              <span className="sg-empty-ic" aria-hidden="true">
-                <Icon name="search" size={22} />
-              </span>
-              <span>Ничего не нашлось</span>
+              ))}
+            </div>
+          </div>
+
+          {trimmed && (
+            <div className="sg-products-sec">
+              <div className="sg-pop-h sg-products-h">Товары</div>
+              {!idx ? (
+                <div className="sg-empty">Загрузка каталога…</div>
+              ) : results.length > 0 ? (
+                <>
+                  <ul className="sg-list">
+                    {results.map((r, i) => {
+                      const specs = [r.vl, r.dm].filter(Boolean) as string[]
+                      return (
+                        <li key={r.s} role="option" aria-selected={i === active}>
+                          <Link href={`/product/${r.s}`} onClick={() => setOpen(false)} prefetch={false}>
+                            <span className="sg-img">
+                              {r.i ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={`/img/p/${r.i}-240.webp`} alt="" width={46} height={46} loading="lazy" />
+                              ) : (
+                                <Icon name="box" size={18} />
+                              )}
+                            </span>
+                            <span className="sg-name">
+                              <b>{r.n}</b>
+                              {specs.length > 0 && (
+                                <span className="ux-so-specs">
+                                  {specs.map((sp) => (
+                                    <span key={sp}>{sp}</span>
+                                  ))}
+                                </span>
+                              )}
+                            </span>
+                            <span className="sg-price">{formatMoney(r.p)}</span>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                  <div className="sg-all">
+                    <button type="submit" className="ux-tint-cta">
+                      Показать все {totalCount} {pluralProducts(totalCount)}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="sg-empty-box">
+                  <span className="sg-empty-ic" aria-hidden="true">
+                    <Icon name="search" size={22} />
+                  </span>
+                  <span>Ничего не нашлось</span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -347,70 +457,39 @@ export function SearchBox() {
 }
 
 /**
- * Единая верхняя панель на телефоне (поиск + кнопка «Каталог» / гамбургер),
- * плюс тонкий первый хедер (логотип AMINA + телефон + «Ещё») для модели 3.
- * Скрыта на экранах >= 761px.
+ * Верхний навбар на телефоне: поисковая строка + кнопка-гамбургер.
+ * На странице /catalog скрывается, так как там отрисовывается аналогичная живая строка.
  */
 export function MobileTopBar() {
-  const [catOpen, setCatOpen] = useState(false)
-  const [infoOpen, setInfoOpen] = useState(false)
-  const c = useContacts()
+  const pathname = usePathname()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
-    const hCat = (e: Event) => setCatOpen(Boolean((e as CustomEvent<boolean>).detail))
-    const hInfo = (e: Event) => setInfoOpen(Boolean((e as CustomEvent<boolean>).detail))
-    window.addEventListener(CATALOG_STATE_EVENT, hCat)
-    window.addEventListener(INFO_MORE_STATE_EVENT, hInfo)
-    return () => {
-      window.removeEventListener(CATALOG_STATE_EVENT, hCat)
-      window.removeEventListener(INFO_MORE_STATE_EVENT, hInfo)
-    }
+    const h = (e: Event) => setMenuOpen(Boolean((e as CustomEvent<boolean>).detail))
+    window.addEventListener(MOBILE_MENU_STATE_EVENT, h)
+    return () => window.removeEventListener(MOBILE_MENU_STATE_EVENT, h)
   }, [])
+
+  if (pathname === '/catalog') return null
 
   return (
     <div className="ux-mob-header-wrap">
-      <div className="ux-mob-util-bar" aria-label="Бренд, телефон и разделы">
-        <Link href="/" className="ux-mob-util-logo" aria-label="На главную Amina" onClick={closeInfoMoreOverlay}>
-          <LogoMark size={24} />
-          <span>AMINA</span>
-        </Link>
-        <div className="ux-mob-util-right">
-          <a href={telHref(c.mainPhone)} className="ux-mob-util-phone" aria-label={`Позвонить: ${c.mainPhone}`}>
-            <Icon name="phone" size={13} />
-            <span>{c.mainPhone}</span>
-          </a>
-          <button
-            type="button"
-            className={`ux-mob-util-more${infoOpen ? ' open' : ''}`}
-            aria-expanded={infoOpen}
-            aria-label={infoOpen ? 'Закрыть дополнительные разделы' : 'Ещё разделы'}
-            onClick={toggleInfoMoreOverlay}
-          >
-            <span>Ещё</span>
-            <Icon name={infoOpen ? 'close' : 'chevDown'} size={13} />
-          </button>
-        </div>
-      </div>
-
       <div className="ux-mobile-top-bar">
         <SearchBox />
         <button
           type="button"
-          className={`ux-home-cat-trigger${catOpen ? ' open' : ''}`}
-          aria-expanded={catOpen}
-          aria-label={catOpen ? 'Закрыть меню' : 'Открыть каталог и меню'}
-          onClick={openCatalogOverlay}
+          className={`ux-home-cat-trigger ux-burger-btn${menuOpen ? ' open' : ''}`}
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+          onClick={toggleMobileMenu}
         >
           <span className="ux-burger" aria-hidden="true">
             <i />
             <i />
             <i />
           </span>
-          <span className="ux-cat-trigger-lbl">Каталог</span>
         </button>
       </div>
     </div>
   )
 }
-
-
