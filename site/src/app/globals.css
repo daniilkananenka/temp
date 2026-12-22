@@ -47,14 +47,14 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
+html { -webkit-text-size-adjust: 100%; }
 /* Отступ прокрутки под закреплённую шапку (якоря, scrollIntoView, фокус) — только у содержимого страницы.
    Не scroll-padding у html: тогда и поле поиска в самой шапке считалось бы закрытым шапкой,
    и браузер на каждый набранный символ прокручивал бы страницу вверх. */
 main * { scroll-margin-top: calc(var(--hdr) + 14px); }
 /* Короткая страница: подвал прижат к низу экрана (100svh не скачет при скрытии адресной строки на мобильных) */
 body:has(> #main) { display: flex; flex-direction: column; min-height: 100svh; }
-body > #main { flex: 1 0 auto; }
+body > #main { flex: 1 0 auto; overflow-x: clip; }
 body {
   margin: 0;
   background: var(--paper);
@@ -62,7 +62,6 @@ body {
   font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.55;
-  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   padding-bottom: var(--tabbar);
@@ -1783,24 +1782,10 @@ body:has(.ux-pdp-page) {
   flex-direction: column;
 }
 @media (max-width: 760px) {
-  html:has(> body > #main),
-  body:has(> #main) {
-    height: 100%;
-    min-height: 0;
-    overflow: hidden;
-    padding-bottom: 0;
-  }
-  main * {
-    scroll-margin-top: 16px;
-  }
   body:has(> #main) > #main {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: clip;
-    overscroll-behavior-y: contain;
     display: flex;
     flex-direction: column;
+    min-height: 0;
   }
   .ux-app-page,
   .ux-subcat-shell,
@@ -2620,7 +2605,7 @@ body:has(.ux-pdp-page) {
   }
   .ux-cat-view .ux-cat-controls {
     position: sticky;
-    top: 0;
+    top: calc(var(--ux-mob-hdr, 60px) - 2px + env(safe-area-inset-top, 0px));
     z-index: 38;
     background: #ffffff;
     border-radius: 0 0 16px 16px;
@@ -6522,9 +6507,10 @@ body:has(.ux-pdp-page) {
     padding-bottom: 0;
     background: #ffffff;
     border-top: 1px solid #eef0f4;
-    position: static;
-    flex: none;
-    width: 100%;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
   }
   .tabbar.ux-wb-tabbar a,
   .tabbar.ux-wb-tabbar button {
@@ -6601,10 +6587,11 @@ body:has(.ux-search-page),
     display: flex;
     align-items: center;
     gap: 8px;
-    position: relative;
+    position: sticky;
+    top: 0;
     z-index: 65;
-    height: var(--ux-mob-hdr, 60px);
-    padding: 8px 12px 9px;
+    height: calc(var(--ux-mob-hdr, 60px) + env(safe-area-inset-top, 0px));
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 9px;
     background: #ffffff;
     border-bottom: 1px solid #eef0f4;
     flex: none;
@@ -7818,11 +7805,11 @@ body:has(.ux-search-page),
     min-height: 0;
     width: 100%;
   }
-  /* Фиксируем шапки «Чат с менеджером» и «Заказы» под верхней панелью при скролле #main */
+  /* Фиксируем шапки «Чат с менеджером» и «Заказы» под верхней панелью при скролле */
   .ux-chat-shell > .ux-appbar,
   .ux-orders-shell > .ux-cat-top-sheet {
     position: sticky;
-    top: 0;
+    top: calc(var(--ux-mob-hdr, 60px) - 2px + env(safe-area-inset-top, 0px));
     z-index: 38;
     box-shadow: 0 4px 14px -10px rgb(15 23 42 / 14%);
   }
@@ -7867,6 +7854,52 @@ body:has(.ux-search-page),
   }
   .ux-cart-actions .ux-buy-one-btn {
     display: none;
+  }
+  /* На iPhone (iOS WebKit) при свёрнутой панели Safari нижний Home Indicator перекрывает нижние ~14px,
+     поэтому поднимаем иконки TabBar чуть выше только на iOS, не затрагивая Android Chrome/Firefox */
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --tabbar: calc(54px + max(16px, env(safe-area-inset-bottom, 0px)));
+    }
+    .tabbar.ux-wb-tabbar {
+      height: var(--tabbar);
+      padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    }
+  }
+  /* В мобильном Firefox (Gecko) фиксируем app-shell со скроллом #main, чтобы TabBar не дёргался
+     от динамической адресной строки; в Safari iOS и Chrome скроллится window (панель Safari сворачивается при скролле) */
+  @supports (-moz-appearance: none) {
+    html:has(> body > #main),
+    body:has(> #main) {
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+      padding-bottom: 0;
+    }
+    main * {
+      scroll-margin-top: 16px;
+    }
+    body:has(> #main) > #main {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: clip;
+      overscroll-behavior-y: contain;
+    }
+    .ux-mobile-top-bar {
+      position: relative;
+      top: auto;
+    }
+    .tabbar.ux-wb-tabbar {
+      position: static;
+      flex: none;
+      width: 100%;
+    }
+    .ux-cat-view .ux-cat-controls,
+    .ux-chat-shell > .ux-appbar,
+    .ux-orders-shell > .ux-cat-top-sheet {
+      top: 0;
+    }
   }
 }
 

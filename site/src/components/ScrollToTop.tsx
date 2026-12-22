@@ -101,7 +101,7 @@ export function ScrollToTop() {
         return
       }
       st.y = 0
-      writeY(0)
+      if (readY() !== 0) writeY(0)
     }, 0)
     return () => window.clearTimeout(t)
   }, [path, params])
