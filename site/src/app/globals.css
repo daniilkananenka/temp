@@ -1785,14 +1785,23 @@ body:has(.h-about) .site-footer { margin-top: 0; }
    коралловый для скидок (#f91155), постоянный TabBar на всех экранах.
    ===================================================================== */
 
+html:has(.ux-app-page),
+html:has(.ux-flow-screen),
 body:has(.ux-app-page),
 body:has(.ux-flow-screen) {
   background: var(--surface-2);
   --ux-hdr-h: 58px;
 }
+html:has(.ux-pdp-page),
 body:has(.ux-pdp-page) {
   background: var(--surface);
   --ux-hdr-h: 58px;
+}
+@media (max-width: 760px) {
+  html:has(.ux-catroot-page),
+  body:has(.ux-catroot-page) {
+    background: var(--surface);
+  }
 }
 
 .ux-app-page,
@@ -3268,8 +3277,9 @@ body:has(.ux-pdp-page) {
   padding: 10px 16px 14px;
   box-shadow: 0 -10px 40px -10px rgb(15 23 42 / 22%);
   animation: ux-sheet-up 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  max-height: calc(100dvh - var(--tabbar) - 48px);
+  max-height: calc(100dvh - var(--tabbar) - env(safe-area-inset-top, 0px) - 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ux-sheet-backdrop[data-closing='true'] .ux-bottom-sheet {
   animation: ux-sheet-down 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -3385,6 +3395,7 @@ body:has(.ux-pdp-page) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -4243,6 +4254,7 @@ body:has(.ux-pdp-page) {
   z-index: 85;
   background: var(--surface);
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   animation: ux-co-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -5077,7 +5089,7 @@ body:has(.ux-pdp-page) {
   background: var(--surface);
 }
 .ux-chat-shell.is-overlay .ux-appbar {
-  padding: 14px 16px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   flex: none;
@@ -5107,7 +5119,7 @@ body:has(.ux-pdp-page) {
   position: static;
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 12px 14px;
+  padding: 12px max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
   flex: none;
 }
 .ux-chat-shell.is-overlay .ux-chat-composer-in {
@@ -5432,7 +5444,7 @@ body:has(.ux-pdp-page) {
   margin-inline: auto;
   background: var(--surface);
   border-radius: 22px 22px 0 0;
-  padding: 10px 16px 16px;
+  padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -8183,15 +8195,16 @@ body:has(.ux-search-page),
   .ux-cart-actions .ux-buy-one-btn {
     display: none;
   }
-  /* На iPhone (iOS WebKit) при свёрнутой панели Safari нижний Home Indicator перекрывает нижние ~14px,
-     поэтому поднимаем иконки TabBar чуть выше только на iOS, не затрагивая Android Chrome/Firefox */
+  /* На iPhone (iOS WebKit) учитываем реальный safe-area-inset-bottom при viewport-fit=cover
+     по пропорциям нативного UITabBar (49px + отступ под Home Indicator / нижнюю панель),
+     не затрагивая Android Chrome/Firefox */
   @supports (-webkit-touch-callout: none) {
     :root {
-      --tabbar: calc(54px + max(16px, env(safe-area-inset-bottom, 0px)));
+      --tabbar: calc(49px + max(10px, env(safe-area-inset-bottom, 0px)));
     }
     .tabbar.ux-wb-tabbar {
       height: var(--tabbar);
-      padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+      padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
     }
   }
 }
@@ -8280,7 +8293,7 @@ body:has(.ux-search-page),
   .cmenu-grid {
     padding: 22px 16px 20px;
     gap: 20px 28px;
-    max-height: calc(100vh - 96px);
+    max-height: calc(100dvh - 96px);
   }
   .cmenu-col a {
     display: flex;
@@ -9892,6 +9905,8 @@ body:has(.ux-search-page),
     display: block;
     position: fixed;
     inset: 0;
+    height: 100dvh;
+    max-height: 100dvh;
     z-index: 95;
     visibility: hidden;
     pointer-events: none;
@@ -9922,7 +9937,8 @@ body:has(.ux-search-page),
     display: flex;
     flex-direction: column;
     padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px));
     box-shadow: -16px 0 44px -18px rgb(15 23 42 / 26%);
     transform: translate3d(100%, 0, 0);
     transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
@@ -10684,6 +10700,7 @@ body:has(.ux-search-page),
    ===================================================================== */
 
 /* Убираем серую полосу над подвалом и под главной страницей */
+html:has(.hm-page),
 body:has(.hm-page) {
   background: var(--paper);
 }

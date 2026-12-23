@@ -252,6 +252,11 @@ function applyColorsToRoot(c: PaletteColors) {
   for (const [k, v] of Object.entries(vars)) {
     root.setProperty(k, v)
   }
+
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) {
+    meta.setAttribute('content', c.surface)
+  }
 }
 
 function isPaletteId(v: string | null | undefined): v is PaletteId {
