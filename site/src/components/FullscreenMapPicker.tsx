@@ -4,9 +4,10 @@ import 'leaflet/dist/leaflet.css'
 import type { CircleMarker, Map as LMap, Marker } from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { geocode, reverse, searchPlaces, type PlaceSuggestion, type Point } from '@/lib/client/geo'
+import { approxKmFromWarehouse, geocode, kmFromWarehouse, reverse, searchPlaces, type PlaceSuggestion, type Point } from '@/lib/client/geo'
 import { POST_OFFICES, type PostOffice } from '@/lib/europost'
 import type { Address } from '@/lib/model'
+import { formatMoney } from '@/lib/pricing'
 import { Icon } from './Icon'
 import type { Picked } from './MapPicker'
 
@@ -15,6 +16,12 @@ const BY_CENTER: [number, number] = [53.7, 27.9]
 type CommonProps = {
   onBack: () => void
   fullScreen?: boolean
+  /** Примерный центр карты при открытии (например, по IP), если точка ещё не выбрана */
+  initialCenter?: Point | null
+  /** Расчёт точной стоимости доставки по расстоянию (км от склада) для кнопки «Выбрать» */
+  estimatePrice?: (km: number | null) => number | null
+  /** Зависит ли стоимость от расстояния (если да — дожидаемся OSRM-расчёта) */
+  needsKm?: boolean
 }
 
 type AddressModeProps = CommonProps & {
@@ -52,6 +59,8 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
   const [postOffice, setPostOffice] = useState<PostOffice | null>(isPost ? (props.initialPost ?? null) : null)
   const [saveChecked, setSaveChecked] = useState(true)
   const [remoteHits, setRemoteHits] = useState<PlaceSuggestion[]>([])
+  const [exactKm, setExactKm] = useState<number | null>(null)
+  const [kmLoading, setKmLoading] = useState(false)
 
   const boxRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<LMap | null>(null)
@@ -59,6 +68,47 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
   const postDotsRef = useRef(new Map<string, CircleMarker>())
   const LRef = useRef<typeof import('leaflet') | null>(null)
   const searchWrapRef = useRef<HTMLDivElement>(null)
+
+  const activePoint: Point | null = isPost
+    ? postOffice
+      ? { lat: postOffice.lat, lon: postOffice.lon }
+      : null
+    : picked?.point ?? null
+
+  const activePointKey = activePoint ? `${activePoint.lat.toFixed(5)},${activePoint.lon.toFixed(5)}` : ''
+
+  useEffect(() => {
+    if (!props.estimatePrice || !props.needsKm || !activePoint) {
+      setExactKm(null)
+      setKmLoading(false)
+      return
+    }
+    let alive = true
+    setKmLoading(true)
+    void kmFromWarehouse(activePoint)
+      .then((d) => {
+        if (alive) setExactKm(d)
+      })
+      .finally(() => {
+        if (alive) setKmLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePointKey, props.needsKm, Boolean(props.estimatePrice)])
+
+  const ctaPriceText = useMemo(() => {
+    if (!props.estimatePrice || !activePoint) return null
+    const km = props.needsKm
+      ? exactKm ?? approxKmFromWarehouse(activePoint)
+      : exactKm
+    const cost = props.estimatePrice(km)
+    if (cost == null) return null
+    if (cost === 0) return 'Бесплатно'
+    return `${props.needsKm && kmLoading && exactKm == null ? '≈ ' : ''}${formatMoney(cost)}`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.estimatePrice, props.needsKm, activePointKey, exactKm, kmLoading])
 
   const alreadySaved = useMemo(() => {
     if (!picked) return false
@@ -100,6 +150,14 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
       clearTimeout(timer)
     }
   }, [isPost, q])
+
+  useEffect(() => {
+    const prevOverflow = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.documentElement.style.overflow = prevOverflow
+    }
+  }, [])
 
   // Закрываем выпадашку подсказок по клику вне поиска
   useEffect(() => {
@@ -209,14 +267,19 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
     void import('leaflet').then((l) => {
       if (!alive || !boxRef.current) return
       LRef.current = l
+      const hasExplicit = (isPost && Boolean(postOffice)) || (!isPost && Boolean(picked))
       const startPt = isPost
         ? postOffice
           ? ([postOffice.lat, postOffice.lon] as [number, number])
-          : BY_CENTER
+          : props.initialCenter
+            ? ([props.initialCenter.lat, props.initialCenter.lon] as [number, number])
+            : BY_CENTER
         : picked
           ? ([picked.point.lat, picked.point.lon] as [number, number])
-          : BY_CENTER
-      const startZoom = (isPost && postOffice) || (!isPost && picked) ? 14 : 6
+          : props.initialCenter
+            ? ([props.initialCenter.lat, props.initialCenter.lon] as [number, number])
+            : BY_CENTER
+      const startZoom = hasExplicit ? 14 : props.initialCenter ? 11 : 6
 
       const m = l.map(boxRef.current, {
         center: startPt,
@@ -444,8 +507,13 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
                 <span>Ежедневно</span>
                 <span>10:00–20:00</span>
               </div>
-              <button type="button" className="ux-primary-cta" onClick={() => props.onConfirm(postOffice)}>
-                Выбрать
+              <button
+                type="button"
+                className={`ux-primary-cta${ctaPriceText ? ' ux-split-cta' : ''}`}
+                onClick={() => props.onConfirm(postOffice)}
+              >
+                <span>Выбрать</span>
+                {ctaPriceText && <span>{ctaPriceText}</span>}
               </button>
             </>
           ) : !isPost && picked ? (
@@ -465,8 +533,13 @@ export function FullscreenMapPicker(props: FullscreenMapPickerProps) {
                   <span>Сохранить для следующих заказов</span>
                 </label>
               )}
-              <button type="button" className="ux-primary-cta" onClick={() => props.onConfirm(picked, saveChecked && !alreadySaved)}>
-                Выбрать
+              <button
+                type="button"
+                className={`ux-primary-cta${ctaPriceText ? ' ux-split-cta' : ''}`}
+                onClick={() => props.onConfirm(picked, saveChecked && !alreadySaved)}
+              >
+                <span>Выбрать</span>
+                {ctaPriceText && <span>{ctaPriceText}</span>}
               </button>
             </>
           ) : null}

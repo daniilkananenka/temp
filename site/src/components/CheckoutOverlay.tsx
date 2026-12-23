@@ -15,17 +15,23 @@ import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useColors, useTariffs } from '@/lib/client/cms'
 import { addAddress, addCompany, addUserAddress, findCompanyByTaxId, placeOrder, priceLines } from '@/lib/client/db'
 import { egrAddress, egrByName, egrByTaxId, type EgrEntry } from '@/lib/client/egr'
-import { kmFromWarehouse } from '@/lib/client/geo'
+import { approxKmFromWarehouse, detectIpLocation, kmFromWarehouse, type IpLocation } from '@/lib/client/geo'
 import { quoteTariff } from '@/lib/cms-content'
 import type { PostOffice } from '@/lib/europost'
 import { companyTitle, type Company, type PayMethod } from '@/lib/model'
 import { fmtQty, formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
 import { availableDemoCompanies, findInRegistry } from '@/lib/registry'
+import type { RoutePoint } from '@/lib/route-points'
 import { SITE } from '@/lib/site'
 
 const FullscreenMapPicker = dynamic(
   () => import('@/components/FullscreenMapPicker').then((m) => m.FullscreenMapPicker),
   { ssr: false, loading: () => <div className="ux-fsmap-loading full" /> },
+)
+
+const RoutePointPicker = dynamic(
+  () => import('@/components/RoutePointPicker').then((m) => m.RoutePointPicker),
+  { ssr: false },
 )
 
 export const CHECKOUT_OVERLAY_EVENT = 'amina:open-checkout-overlay'
@@ -49,8 +55,8 @@ const STEP_PROGRESS: Record<Step, number> = {
 
 const DELIVERY_COPY: Record<string, { title: string; sub: string; icon: string }> = {
   pickup: { title: 'Самовывоз', sub: 'бесплатно, в Гродно', icon: 'factory' },
-  route: { title: 'Доставка по маршруту', sub: 'бесплатно, в согласованном месте вашего города', icon: 'route' },
-  carrier: { title: 'Курьером', sub: 'платно, до указанного адреса', icon: 'courier' },
+  route: { title: 'Доставка по маршруту', sub: 'бесплатно, в точке выдачи вашего города', icon: 'route' },
+  carrier: { title: 'Автолайт Экспресс', sub: 'платно, до указанного адреса', icon: 'courier' },
   post: { title: 'Европочта', sub: 'наложенным платежом до отделения', icon: 'post' },
 }
 
@@ -83,6 +89,7 @@ export function CheckoutFlow({
   const colors = useColors()
   const tariffs = useTariffs()
   const [km, setKm] = useState<number | null>(null)
+  const [ipLoc, setIpLoc] = useState<IpLocation | null>(null)
 
   const [step, setStep] = useState<Step>('buyer')
   const [kind, setKind] = useState<'person' | 'company'>(activeBuyer.kind === 'company' ? 'company' : 'person')
@@ -90,6 +97,7 @@ export function CheckoutFlow({
   const [tariffId, setTariffId] = useState(tariffs[0]?.id ?? 'pickup')
   const [picked, setPicked] = useState<Picked | null>(null)
   const [postOffice, setPostOffice] = useState<PostOffice | null>(null)
+  const [routePoint, setRoutePoint] = useState<RoutePoint | null>(null)
   const [pm, setPm] = useState<PayMethod>('erip')
   const [submitted, setSubmitted] = useState(false)
   const [frozenCart, setFrozenCart] = useState<typeof cart | null>(null)
@@ -97,6 +105,13 @@ export function CheckoutFlow({
 
   useEffect(() => {
     setMounted(true)
+    let alive = true
+    void detectIpLocation().then((loc) => {
+      if (alive && loc) setIpLoc(loc)
+    })
+    return () => {
+      alive = false
+    }
   }, [])
 
   useEffect(() => {
@@ -183,27 +198,42 @@ export function CheckoutFlow({
   }, [tariffs, kind])
 
   const weightKg = priced.weight / 1000
+  const ipKm = useMemo(
+    () => (ipLoc?.inBelarus ? approxKmFromWarehouse(ipLoc.point) : null),
+    [ipLoc],
+  )
 
   const quotes = useMemo(
     () =>
       visibleTariffs.map((t) => {
-        const q = quoteTariff(t, weightKg, total, formatMoney, kind, km)
-        return { t, ok: q.ok, reason: q.reason ?? '', cost: q.cost }
+        const q = quoteTariff(t, weightKg, total, formatMoney, kind, ipKm)
+        return { t, ok: q.ok, reason: q.reason ?? '', cost: q.cost, byKm: Boolean(q.byKm) }
       }),
-    [visibleTariffs, kind, total, weightKg, km],
+    [visibleTariffs, kind, total, weightKg, ipKm],
   )
 
   const tariff = visibleTariffs.find((t) => t.id === tariffId) ?? visibleTariffs[0]
   const isPickup = tariff?.kind === 'pickup'
+  const isRoute = tariff?.kind === 'route'
   const isPost = tariff?.kind === 'post'
 
   const deliveryPoint = useMemo(() => {
+    if (isRoute && routePoint) return { lat: routePoint.lat, lon: routePoint.lon }
     if (isPost && postOffice) return { lat: postOffice.lat, lon: postOffice.lon }
     return picked?.point ?? null
-  }, [isPost, postOffice, picked])
+  }, [isRoute, routePoint, isPost, postOffice, picked])
+
+  const estimateSelectedPrice = useCallback(
+    (distKm: number | null) => {
+      if (!tariff) return null
+      const q = quoteTariff(tariff, weightKg, total, formatMoney, kind, distKm)
+      return q.ok ? q.cost : null
+    },
+    [tariff, weightKg, total, kind],
+  )
 
   useEffect(() => {
-    if (!deliveryPoint) {
+    if (!deliveryPoint || isPickup || isRoute) {
       setKm(null)
       return
     }
@@ -214,7 +244,7 @@ export function CheckoutFlow({
     return () => {
       alive = false
     }
-  }, [deliveryPoint])
+  }, [deliveryPoint, isPickup, isRoute])
 
   const quote = useMemo(() => {
     if (!tariff) return { cost: 0 }
@@ -223,9 +253,11 @@ export function CheckoutFlow({
 
   const finalAddress = isPickup
     ? SITE.warehouses[0].address
-    : isPost && postOffice
-      ? `Отделение Европочты № ${postOffice.n}, г. ${postOffice.city}, ${postOffice.address}`
-      : picked?.address ?? ''
+    : isRoute && routePoint
+      ? `${routePoint.title}, ${routePoint.address}`
+      : isPost && postOffice
+        ? `Отделение Европочты № ${postOffice.n}, г. ${postOffice.city}, ${postOffice.address}`
+        : picked?.address ?? ''
 
   const paymentOptions: PayMethod[] = useMemo(() => {
     if (kind === 'company') return ['invoice']
@@ -479,8 +511,14 @@ export function CheckoutFlow({
               <h1 className="ux-checkout-title">Доставка</h1>
 
               <div className="ux-buyer-list">
-                {quotes.map(({ t, ok, reason }) => {
+                {quotes.map(({ t, ok, reason, cost, byKm }) => {
                   const meta = DELIVERY_COPY[t.kind] ?? { title: t.title, sub: t.note, icon: 'truck' }
+                  const isFree = cost === 0
+                  const priceLabel = isFree
+                    ? 'Бесплатно'
+                    : byKm
+                      ? `от ${formatMoney(cost)}`
+                      : `≈ ${formatMoney(cost)}`
                   return (
                     <button
                       key={t.id}
@@ -489,8 +527,16 @@ export function CheckoutFlow({
                       className={`ux-option-card${!ok ? ' off' : ''}`}
                       onClick={() => {
                         setTariffId(t.id)
-                        if (t.kind === 'pickup') setStep('payment')
-                        else setStep('map')
+                        if (t.kind === 'pickup') {
+                          if (kind === 'company') {
+                            setPm('invoice')
+                            setStep('summary')
+                          } else {
+                            setStep('payment')
+                          }
+                        } else {
+                          setStep('map')
+                        }
                       }}
                     >
                       <span className="ux-option-ic" aria-hidden="true">
@@ -500,6 +546,11 @@ export function CheckoutFlow({
                         <b>{meta.title}</b>
                         <span>{ok ? meta.sub : reason}</span>
                       </span>
+                      {ok && (
+                        <span className={`ux-option-price${isFree ? ' free' : ''}`}>
+                          {priceLabel}
+                        </span>
+                      )}
                       {ok && <Icon name="chev" size={17} className="ux-cat-row-chev" />}
                     </button>
                   )
@@ -509,17 +560,37 @@ export function CheckoutFlow({
           </div>
         )}
 
-        {/* Шаг 4: Полноэкранная карта */}
+        {/* Шаг 4: Точки выдачи маршрута или полноэкранная карта */}
         {step === 'map' &&
-          (isPost ? (
+          (isRoute ? (
+            <RoutePointPicker
+              ipLocation={ipLoc}
+              initialPoint={routePoint}
+              onBack={() => setStep('delivery')}
+              onClose={onClose}
+              onConfirm={(point) => {
+                setRoutePoint(point)
+                if (kind === 'company') {
+                  setPm('invoice')
+                  setStep('summary')
+                } else {
+                  setStep('payment')
+                }
+              }}
+            />
+          ) : isPost ? (
             <FullscreenMapPicker
               mode="post"
               fullScreen
               initialPost={postOffice}
+              initialCenter={ipLoc?.inBelarus ? ipLoc.point : null}
+              estimatePrice={estimateSelectedPrice}
+              needsKm={Boolean(tariff?.perKm)}
               onBack={() => setStep('delivery')}
               onConfirm={(office) => {
                 setPostOffice(office)
-                setStep('payment')
+                setPm(kind === 'company' ? 'invoice' : 'cod')
+                setStep('summary')
               }}
             />
           ) : (
@@ -528,6 +599,9 @@ export function CheckoutFlow({
               fullScreen
               saved={savedAddresses}
               initialValue={picked}
+              initialCenter={ipLoc?.inBelarus ? ipLoc.point : null}
+              estimatePrice={estimateSelectedPrice}
+              needsKm={Boolean(tariff?.perKm)}
               allowSave
               onBack={() => setStep('delivery')}
               onConfirm={(nextPicked, shouldSave) => {
@@ -539,7 +613,12 @@ export function CheckoutFlow({
                     addUserAddress(nextPicked.address, nextPicked.point)
                   }
                 }
-                setStep('payment')
+                if (kind === 'company') {
+                  setPm('invoice')
+                  setStep('summary')
+                } else {
+                  setStep('payment')
+                }
               }}
             />
           ))}
@@ -596,7 +675,15 @@ export function CheckoutFlow({
             <div className="wrap ux-checkout-wrap ux-summary-wrap has-sticky-bar">
               <div className="ux-checkout-step">
                 <div className="ux-checkout-nav">
-                  <button type="button" className="ux-circle-btn white" aria-label="Назад" onClick={() => setStep('payment')}>
+                  <button
+                    type="button"
+                    className="ux-circle-btn white"
+                    aria-label="Назад"
+                    onClick={() => {
+                      if (kind === 'company' || isPost) setStep(isPickup ? 'delivery' : 'map')
+                      else setStep('payment')
+                    }}
+                  >
                     <Icon name="back" size={19} />
                   </button>
                   <CloseButton white />
@@ -637,9 +724,11 @@ export function CheckoutFlow({
                   <div className="ux-confirm-card">
                     <div className="ux-confirm-head">
                       <span className="ux-confirm-section">Оплата</span>
-                      <button type="button" className="ux-tint-pill" onClick={() => setStep('payment')}>
-                        Изменить
-                      </button>
+                      {paymentOptions.length > 1 && (
+                        <button type="button" className="ux-tint-pill" onClick={() => setStep('payment')}>
+                          Изменить
+                        </button>
+                      )}
                     </div>
                     <b className="ux-confirm-val">{PAYMENT_COPY[kind === 'company' ? 'invoice' : pm].title}</b>
                     <span className="ux-confirm-sub">{PAYMENT_COPY[kind === 'company' ? 'invoice' : pm].sub}</span>

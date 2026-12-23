@@ -56,7 +56,7 @@ export const SITE: Site = {
   delivery: [
     { code: 'pickup', title: 'Самовывоз со склада в Гродно', baseCost: 0, perKg: 0, note: 'ул. Горького, 91 · бесплатно', pickup: true },
     { code: 'autolight', title: 'Автолайт Экспресс', baseCost: 12, perKg: 0.4, note: 'по Беларуси, 1–2 дня' },
-    { code: 'europost', title: 'Европочта', baseCost: 6, perKg: 0.6, note: 'до отделения или курьером' },
+    { code: 'europost', title: 'Европочта', baseCost: 6, perKg: 0.6, note: 'до отделения' },
   ],
 }
 

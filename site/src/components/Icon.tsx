@@ -103,6 +103,12 @@ const P: Record<string, React.ReactNode> = {
   download: <path d="M8 2v8.5M4.5 7L8 10.5 11.5 7M2.5 13.5h11" />,
   print: <path d="M4 6V1.5h8V6M4 11.5H2.5V6h11v5.5H12M4 9.5h8v5H4z" />,
   list: <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h0M2.5 8h0M2.5 12h0" />,
+  map: (
+    <>
+      <path d="M1.5 3.5l4.2-1.5 4.6 1.5 4.2-1.5v10.5l-4.2 1.5-4.6-1.5-4.2 1.5z" />
+      <path d="M5.7 2v10.5M10.3 3.5V14" />
+    </>
+  ),
   home: <path d="M2 7.5L8 2l6 5.5M3.5 6.5v8h9v-8M6.5 14.5v-4h3v4" />,
   copy: <path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3" />,
   trash: <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 10h6.6L12 4" />,

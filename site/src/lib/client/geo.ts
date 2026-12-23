@@ -96,11 +96,125 @@ export async function reverse(p: Point): Promise<string | null | 'abroad'> {
 
 const WAREHOUSE: Point = { lat: SITE.warehouses[0].lat, lon: SITE.warehouses[0].lon }
 
-/** По прямой, км — запасной вариант, если маршрутизатор недоступен (×1,3 — поправка на дороги) */
-function straightKm(a: Point, b: Point) {
+/** Расстояние по прямой, км (формула гаверсинуса) */
+export function distanceKm(a: Point, b: Point): number {
   const r = Math.PI / 180
   const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2
-  return 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.3
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+
+/** По прямой, км — запасной вариант, если маршрутизатор недоступен (×1,3 — поправка на дороги) */
+function straightKm(a: Point, b: Point) {
+  return distanceKm(a, b) * 1.3
+}
+
+/** Быстрая оценка расстояния до склада в Гродно (×1,3 по прямой, без сетевого запроса) */
+export function approxKmFromWarehouse(p: Point): number {
+  return Math.max(1, Math.round(straightKm(WAREHOUSE, p)))
+}
+
+export type IpLocation = {
+  city: string
+  countryCode: string
+  inBelarus: boolean
+  point: Point
+}
+
+const IP_GEO_KEY = 'amina-ip-geo'
+const IP_GEO_TTL_MS = 60 * 60 * 1000
+let ipMemo: IpLocation | null | undefined
+let ipPromise: Promise<IpLocation | null> | null = null
+
+const isInBelarusBounds = (p: Point) => p.lat >= 51.2 && p.lat <= 56.25 && p.lon >= 23.1 && p.lon <= 32.85
+
+function readCachedIpLocation(): IpLocation | null | undefined {
+  if (ipMemo !== undefined) return ipMemo
+  if (typeof window === 'undefined') return undefined
+  try {
+    const raw = sessionStorage.getItem(IP_GEO_KEY)
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as { ts?: number; data?: IpLocation | null }
+    if (!parsed.ts || Date.now() - parsed.ts > IP_GEO_TTL_MS) return undefined
+    ipMemo = parsed.data ?? null
+    return ipMemo
+  } catch {
+    return undefined
+  }
+}
+
+function saveCachedIpLocation(data: IpLocation | null) {
+  ipMemo = data
+  if (typeof window === 'undefined') return
+  try {
+    sessionStorage.setItem(IP_GEO_KEY, JSON.stringify({ ts: Date.now(), data }))
+  } catch {}
+}
+
+async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 3500): Promise<T | null> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, { signal: ctrl.signal })
+    if (!res.ok) return null
+    return (await res.json()) as T
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Примерная геолокация по IP (кэшируется в памяти и sessionStorage на 1 час).
+ * Permissions-Policy на хостинге отключает браузерную geolocation, поэтому используем IP-сервисы с запасным вариантом.
+ */
+export function detectIpLocation(): Promise<IpLocation | null> {
+  const cached = readCachedIpLocation()
+  if (cached !== undefined) return Promise.resolve(cached)
+  if (ipPromise) return ipPromise
+
+  ipPromise = (async () => {
+    const geojs = await fetchJsonWithTimeout<{ latitude?: string; longitude?: string; city?: string; country_code?: string }>(
+      'https://get.geojs.io/v1/ip/geo.json',
+    )
+    if (geojs?.latitude && geojs?.longitude) {
+      const point = { lat: Number(geojs.latitude), lon: Number(geojs.longitude) }
+      if (Number.isFinite(point.lat) && Number.isFinite(point.lon)) {
+        const countryCode = (geojs.country_code ?? '').toUpperCase()
+        const out: IpLocation = {
+          city: geojs.city ?? '',
+          countryCode,
+          inBelarus: countryCode === 'BY' || isInBelarusBounds(point),
+          point,
+        }
+        saveCachedIpLocation(out)
+        return out
+      }
+    }
+
+    const ipwho = await fetchJsonWithTimeout<{ success?: boolean; latitude?: number; longitude?: number; city?: string; country_code?: string }>(
+      'https://ipwho.is/',
+    )
+    if (ipwho?.success && typeof ipwho.latitude === 'number' && typeof ipwho.longitude === 'number') {
+      const point = { lat: ipwho.latitude, lon: ipwho.longitude }
+      const countryCode = (ipwho.country_code ?? '').toUpperCase()
+      const out: IpLocation = {
+        city: ipwho.city ?? '',
+        countryCode,
+        inBelarus: countryCode === 'BY' || isInBelarusBounds(point),
+        point,
+      }
+      saveCachedIpLocation(out)
+      return out
+    }
+
+    saveCachedIpLocation(null)
+    return null
+  })().finally(() => {
+    ipPromise = null
+  })
+
+  return ipPromise
 }
 
 const cache = new Map<string, number>()
