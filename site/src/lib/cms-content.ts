@@ -63,6 +63,10 @@ export type Post = {
   /** Адрес: /news/item?p=<slug> */
   slug: string
   kind: PostKind
+  /** Тематика для фильтра и бейджа в блоге */
+  topic?: string
+  /** Время чтения в минутах */
+  readMin?: number
   title: string
   /** Дата публикации, ГГГГ-ММ-ДД */
   date: string
@@ -292,7 +296,7 @@ export function parseCover(v: unknown): Cover | null {
   if (!isObj(v)) return null
   if (v.kind === 'product' && typeof v.img === 'string' && IMG_ID.test(v.img)) return { kind: 'product', img: v.img }
   if (v.kind === 'photo' && typeof v.file === 'string' && IMG_ID.test(v.file)) return { kind: 'photo', file: v.file }
-  if (v.kind === 'image' && typeof v.src === 'string' && /^\/img\/news\/[a-z0-9-]+\.webp$/.test(v.src)) return { kind: 'image', src: v.src }
+  if (v.kind === 'image' && typeof v.src === 'string' && /^\/img\/(news|blog)\/[a-z0-9-]+\.webp(\?v=\d+)?$/.test(v.src)) return { kind: 'image', src: v.src }
   return null
 }
 
@@ -329,6 +333,8 @@ export function parsePost(v: unknown): Post | null {
     id: v.id.slice(0, 40),
     slug: v.slug,
     kind: v.kind === 'promo' ? 'promo' : 'news',
+    ...(str(v.topic, 40).trim() ? { topic: str(v.topic, 40).trim() } : {}),
+    ...(typeof v.readMin === 'number' && Number.isFinite(v.readMin) && v.readMin >= 1 && v.readMin <= 60 ? { readMin: Math.round(v.readMin) } : {}),
     title,
     date: date(v.date) || '2026-01-01',
     term: str(v.term, 60) || (date(v.until) ? `до ${date(v.until).split('-').reverse().join('.')}` : ''),

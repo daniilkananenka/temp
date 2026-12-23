@@ -2,9 +2,9 @@
 
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useMemo, useState } from 'react'
-import { postHref, type Post } from '@/lib/cms-content'
+import { Suspense, useEffect, useMemo } from 'react'
 import { cardFromIndex } from '@/lib/card'
+import { postHref, type Post } from '@/lib/cms-content'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useLivePosts, usePostsState } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
@@ -17,7 +17,6 @@ import { RichText } from './RichText'
 
 export const postDate = (d: string) => d.split('-').reverse().join('.')
 
-const VIEW_KEY = 'amina-news-view'
 const BLOCKED_LINKS = ['/info/payment', '/info/how-to-order', '/info/custom', '/admin']
 
 function NewsCover({ p, ratio, eager }: { p: Post; ratio: '16x9' | 'square' | '1x1'; eager?: boolean }) {
@@ -55,7 +54,6 @@ function NewsCover({ p, ratio, eager }: { p: Post; ratio: '16x9' | 'square' | '1
 
 function ArticleCover({ p }: { p: Post }) {
   if (!p.cover) return null
-  const hasPhotoBackdrop = p.cover.kind === 'image' || p.cover.kind === 'photo'
   const coll = {
     id: p.id,
     slug: p.slug,
@@ -70,47 +68,27 @@ function ArticleCover({ p }: { p: Post }) {
     updatedAt: 0,
   }
   return (
-    <span className="ux-news-cover hero" style={accentStyle({ accent: coll.accent })}>
-      {hasPhotoBackdrop && (
-        <span className="ux-news-cover-bg" aria-hidden="true">
-          <CollectionCover c={coll} eager />
-        </span>
-      )}
-      <span className="ux-news-cover-fg">
-        <CollectionCover c={coll} eager />
-      </span>
+    <span className="ux-news-cover wide" style={accentStyle({ accent: coll.accent })}>
+      <CollectionCover c={coll} eager />
     </span>
   )
 }
 
-/** Карточка записи в формате 1:1 (также используется для превью в CMS) */
-export function PostCard({ p }: { p: Post }) {
+/** Карточка статьи в формате 16:9: картинка, название, описание и дата (используется в Блоге, на главной и в CMS) */
+export function PostCard({ p, eager = false, showDate = true }: { p: Post; eager?: boolean; showDate?: boolean }) {
   return (
     <Link className="ux-news-card" href={postHref(p)} prefetch={false}>
-      <NewsCover p={p} ratio="square" />
+      <NewsCover p={p} ratio="16x9" eager={eager} />
       <span className="ux-news-card-body">
         <span className="ux-news-card-title">{p.title}</span>
-        <span className="ux-news-card-date">{postDate(p.date)}</span>
+        {p.lead && <span className="ux-news-card-lead">{p.lead}</span>}
+        {showDate && <span className="ux-news-card-date">{postDate(p.date)}</span>}
       </span>
     </Link>
   )
 }
 
-/** Компактная строка записи 1:1 (Figma 60:1437) */
-function PostCompactRow({ p }: { p: Post }) {
-  return (
-    <Link className="ux-news-row" href={postHref(p)} prefetch={false}>
-      <span className="ux-news-row-body">
-        <span className="ux-news-row-title">{p.title}</span>
-        {p.lead && <span className="ux-news-row-lead">{p.lead}</span>}
-        <span className="ux-news-row-date">{postDate(p.date)}</span>
-      </span>
-      <NewsCover p={p} ratio="1x1" />
-    </Link>
-  )
-}
-
-/** Страница «Акции и новости» (Figma 60:1395 и 60:1437) с переключением вида 16:9 / 1:1 */
+/** Страница «Блог» (/news) — режим карточек 16:9 в стиле сайта */
 export function NewsList() {
   return (
     <Suspense fallback={<NewsListSkeleton />}>
@@ -122,97 +100,45 @@ export function NewsList() {
 function NewsListInner() {
   const all = useLivePosts()
   const loading = usePostsState() === null
-  const [view, setView] = useState<'cards' | 'list'>('list')
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(VIEW_KEY)
-      if (saved === 'list' || saved === 'cards') setView(saved)
-    } catch {
-      // ignore
-    }
-  }, [])
-
-  const toggleView = () => {
-    setView((prev) => {
-      const next = prev === 'cards' ? 'list' : 'cards'
-      try {
-        window.localStorage.setItem(VIEW_KEY, next)
-      } catch {
-        // ignore
-      }
-      return next
-    })
-  }
 
   return (
     <div className="ux-app-page ux-news-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
-          <h1 className="ux-appbar-title left">Акции и новости</h1>
-          <button
-            type="button"
-            className="ux-circle-btn"
-            aria-label={view === 'cards' ? 'Переключить на компактный список' : 'Переключить на карточки'}
-            aria-pressed={view === 'list'}
-            onClick={toggleView}
-          >
-            <Icon name={view === 'cards' ? 'grid' : 'menu'} size={18} />
-          </button>
+          <h1 className="ux-appbar-title left">Блог</h1>
         </div>
       </header>
 
       <div className="wrap ux-micro-wrap ux-news-wrap ux-sheet-stack">
         {loading ? (
-          view === 'cards' ? (
-            <div className="ux-news-cards-grid" aria-busy="true">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="ux-sheet-card ux-news-card-sheet">
-                  <div className="ux-sk ux-sk-news-square" />
-                  <div className="ux-news-card-body">
-                    <div className="ux-sk ux-sk-line" style={{ width: '90%', height: 16 }} />
-                    <div className="ux-sk ux-sk-line" style={{ width: '68%', height: 16, marginTop: 2 }} />
-                    <div className="ux-sk ux-sk-line" style={{ width: 72, height: 12, alignSelf: 'flex-end', marginTop: 8 }} />
-                  </div>
+          <div className="ux-news-cards-grid" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="ux-sheet-card ux-news-card-sheet">
+                <div className="ux-sk ux-sk-news-wide" />
+                <div className="ux-news-card-body">
+                  <div className="ux-sk ux-sk-line" style={{ width: '90%', height: 16 }} />
+                  <div className="ux-sk ux-sk-line" style={{ width: '68%', height: 16, marginTop: 2 }} />
+                  <div className="ux-sk ux-sk-line" style={{ width: 72, height: 12, alignSelf: 'flex-end', marginTop: 8 }} />
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="ux-sheet-card ux-news-list-sheet" aria-busy="true">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="ux-news-row">
-                  <div className="ux-news-row-body">
-                    <div className="ux-sk ux-sk-line" style={{ width: '74%', height: 16 }} />
-                    <div className="ux-sk ux-sk-line" style={{ width: '92%', height: 13, marginTop: 4 }} />
-                    <div className="ux-sk ux-sk-line" style={{ width: 70, height: 12, marginTop: 6 }} />
-                  </div>
-                  <div className="ux-sk ux-news-cover sq" />
-                </div>
-              ))}
-            </div>
-          )
+              </div>
+            ))}
+          </div>
         ) : !all.length ? (
           <div className="ux-sheet-card ux-news-empty-sheet">
             <span className="ux-empty-ic">
               <Icon name="doc" size={26} />
             </span>
-            <h2 className="ux-empty-title">Пока нет новостей</h2>
+            <h2 className="ux-empty-title">Пока нет статей</h2>
             <button type="button" className="ux-primary-cta ux-empty-cta" onClick={openCatalogOverlay}>
               Открыть каталог
             </button>
           </div>
-        ) : view === 'cards' ? (
-          <div className="ux-news-cards-grid">
-            {all.map((p) => (
-              <div key={p.id} className="ux-sheet-card ux-news-card-sheet">
-                <PostCard p={p} />
-              </div>
-            ))}
-          </div>
         ) : (
-          <div className="ux-sheet-card ux-news-list-sheet">
-            {all.map((p) => (
-              <PostCompactRow key={p.id} p={p} />
+          <div className="ux-news-cards-grid">
+            {all.map((p, i) => (
+              <div key={p.id} className="ux-sheet-card ux-news-card-sheet">
+                <PostCard p={p} eager={i < 4} />
+              </div>
             ))}
           </div>
         )}
@@ -221,7 +147,7 @@ function NewsListInner() {
   )
 }
 
-/** Страница конкретной новости / акции (Figma 60:1453): /news/item?p=slug */
+/** Страница статьи блога: /news/item?p=slug */
 export function NewsItem() {
   return (
     <Suspense fallback={<NewsItemSkeleton />}>
@@ -257,10 +183,10 @@ function NewsItemInner() {
     <div className="ux-app-page ux-news-item-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
-          <button type="button" className="ux-circle-btn" aria-label="Назад к новостям" onClick={goBack}>
+          <button type="button" className="ux-circle-btn" aria-label="Назад в блог" onClick={goBack}>
             <Icon name="back" size={18} />
           </button>
-          <h1 className="ux-appbar-title">Акции и новости</h1>
+          <h1 className="ux-appbar-title">Блог</h1>
           <span className="ux-appbar-spacer" aria-hidden="true" />
         </div>
       </header>
@@ -282,9 +208,9 @@ function NewsItemInner() {
             <span className="ux-empty-ic">
               <Icon name="doc" size={26} />
             </span>
-            <h2 className="ux-empty-title">Запись не найдена</h2>
+            <h2 className="ux-empty-title">Статья не найдена</h2>
             <Link className="ux-primary-cta ux-empty-cta" href="/news">
-              Все акции и новости
+              Все статьи
             </Link>
           </div>
         ) : (
@@ -306,9 +232,9 @@ function NewsItemInner() {
             </article>
 
             {items.length > 0 && (
-              <section className="ux-sheet-card">
+              <section className="ux-sheet-card ux-news-products-sec">
                 <h3 className="ux-cat-heading" style={{ marginBottom: 12 }}>
-                  Товары из публикации
+                  Товары из статьи
                 </h3>
                 <ProductGrid items={items} />
               </section>

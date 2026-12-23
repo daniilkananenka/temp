@@ -10,7 +10,7 @@ import { BRAND_PATH } from './site/brand-icons'
 const MICRO_LINKS = [
   { href: '/calculator', label: 'Калькулятор' },
   { href: '/info/delivery', label: 'Доставка' },
-  { href: '/news', label: 'Акции и новости' },
+  { href: '/news', label: 'Блог' },
   { href: '/contacts', label: 'Контакты' },
 ]
 

@@ -245,7 +245,7 @@ function parseCover(v: unknown): Cover | null {
   if (!isObj(v)) return null
   if (v.kind === 'product' && typeof v.img === 'string' && IMG_ID.test(v.img)) return { kind: 'product', img: v.img }
   if (v.kind === 'photo' && typeof v.file === 'string' && IMG_ID.test(v.file)) return { kind: 'photo', file: v.file }
-  if (v.kind === 'image' && typeof v.src === 'string' && /^\/img\/news\/[a-z0-9-]+\.webp$/.test(v.src)) return { kind: 'image', src: v.src }
+  if (v.kind === 'image' && typeof v.src === 'string' && /^\/img\/(news|blog)\/[a-z0-9-]+\.webp(\?v=\d+)?$/.test(v.src)) return { kind: 'image', src: v.src }
   return null
 }
 

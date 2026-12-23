@@ -39,7 +39,9 @@ function FocusWatcher({ onFocusRequest }: { onFocusRequest: () => void }) {
  * - при вводе текста вместо категорий сразу показывается список найденных товаров
  *   с кнопкой «Показать все N товаров» в начале списка, а «Часто ищут» подбирается под запрос.
  */
-export function CatalogRootView({ sections }: { sections: MenuSection[] }) {
+export type DesktopCatalogSection = MenuSection & { imgs?: string[] }
+
+export function CatalogRootView({ sections }: { sections: DesktopCatalogSection[] }) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState('')
@@ -236,6 +238,44 @@ export function CatalogRootView({ sections }: { sections: MenuSection[] }) {
         ) : (
           <section className="ux-catroot-cats" aria-label="Каталог">
             <div className="ux-catroot-sec-lbl">Каталог</div>
+
+            {/* Десктопная сетка категорий в оформлении «Популярных категорий» с 4 фото и подкатегориями */}
+            <div className="ux-catroot-grid">
+              {sections.map((s) => {
+                const imgs = s.imgs ?? []
+                return (
+                  <div key={s.slug} className="hm-cat-card ux-catroot-grid-card">
+                    <Link href={`/catalog/${s.slug}`} className="ux-catroot-grid-top" prefetch={false}>
+                      <span className="hm-cat-quad" aria-hidden="true">
+                        {imgs.slice(0, 4).map((src, i) => (
+                          <span key={`${s.slug}-${i}`} className="hm-cat-cell">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={src} alt="" width={180} height={180} loading="lazy" decoding="async" />
+                          </span>
+                        ))}
+                      </span>
+                      <span className="hm-cat-title-row">
+                        <span className="hm-cat-title">{s.title}</span>
+                        <Icon name="arrow" size={16} className="hm-cat-arrow" />
+                      </span>
+                    </Link>
+
+                    {s.children.length > 0 && (
+                      <ul className="ux-catroot-sublinks">
+                        {s.children.map((c) => (
+                          <li key={c.slug}>
+                            <Link href={`/catalog/${c.slug}`} className="ux-catroot-subrow" prefetch={false}>
+                              <span>{c.title}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
             <ul className="ux-catroot-list">
               {sections.map((s) => {
                 const meta = categoryMeta(s.slug)

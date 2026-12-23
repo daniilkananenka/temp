@@ -14,8 +14,31 @@ import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
 import { CollectionSkeleton, ProductGridSkeleton } from './Skeletons'
 
+const COLL_HEADER_META: Record<string, { tone: string; desc: string; img: string }> = {
+  'vsyo-dlya-klubniki': {
+    tone: 'strawberry',
+    desc: 'Кассеты для клубники, агроткань, спанбонд, субстрат',
+    img: '/img/promo/strawberry-cutout.webp?v=4',
+  },
+  'teplica-i-parnik': {
+    tone: 'pots',
+    desc: 'Минипарники, поддоны, спанбонд, сетка',
+    img: '/img/promo/greenhouse-cutout.webp?v=4',
+  },
+  'start-sezona-rassady': {
+    tone: 'cassettes',
+    desc: 'Кассеты 40–104 яч., поддоны, торф, удобрения',
+    img: '/img/promo/fb453b38576c.webp?v=4',
+  },
+  'vsyo-dlya-golubiki': {
+    tone: 'blueberry',
+    desc: 'Контейнеры 10–35 л, кислый торф, кора, удобрения',
+    img: '/img/promo/blueberry-cutout.webp?v=4',
+  },
+}
+
 /**
- * Страница подборки: плавная цветная шапка с мягким скруглением и WB-карточки товаров.
+ * Страница подборки: пастельная шапка в стиле карточек на главной (вырезка + текст) и WB-карточки товаров.
  * Для стандартных подборок товары приходят из seedCards сразу (0 мс без запроса index.json).
  */
 export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, CardItem> }) {
@@ -80,15 +103,33 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
         </div>
       )}
 
-      <section className="ux-coll-banner" style={accentStyle(c)}>
-        <div className="wrap ux-coll-banner-in">
-          <span className="ux-coll-banner-ic" aria-hidden="true">
-            <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={34} />
-          </span>
-          <h1>{c.title}</h1>
-          {c.lead && <p>{c.lead}</p>}
-        </div>
-      </section>
+      {(() => {
+        const meta = COLL_HEADER_META[c.slug]
+        return (
+          <section
+            className={`ux-coll-banner${meta ? ` has-art pal-${meta.tone}` : ''}`}
+            style={meta ? undefined : accentStyle(c)}
+          >
+            <div className="wrap ux-coll-banner-in">
+              <div className="ux-coll-banner-copy">
+                {!meta && (
+                  <span className="ux-coll-banner-ic" aria-hidden="true">
+                    <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={34} />
+                  </span>
+                )}
+                <h1>{c.title}</h1>
+                {(meta?.desc || c.lead) && <p>{meta?.desc || c.lead}</p>}
+              </div>
+              {meta?.img && (
+                <span className="ux-coll-banner-art" aria-hidden="true">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={meta.img} alt="" width={340} height={280} loading="eager" decoding="async" />
+                </span>
+              )}
+            </div>
+          </section>
+        )
+      })()}
 
       <div className="wrap ux-coll-grid-wrap">
         {items ? (
