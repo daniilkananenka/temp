@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useContacts } from '@/lib/client/cms'
+import { useSession } from '@/lib/client/db'
 import { SOCIAL_LABEL, telHref, type Social } from '@/lib/cms-content'
 import { CATALOG_OVERLAY_EVENT } from './CatalogOverlay'
 import { Icon, LogoMark } from './Icon'
@@ -45,6 +46,8 @@ export function MobileMenuDrawerHost() {
   const pathname = usePathname()
   const router = useRouter()
   const c = useContacts()
+  const user = useSession()
+  const chatHref = user ? '/account/chat' : '/chat'
   const socials = c.socials.filter((s) => Boolean(BRAND_PATH[s.kind as keyof typeof BRAND_PATH]))
 
   const close = useCallback(() => setOpen(false), [])
@@ -146,10 +149,10 @@ export function MobileMenuDrawerHost() {
 
             <div className="ux-menu-drawer-foot">
               <Link
-                href="/account/chat"
+                href={chatHref}
                 className="ux-menu-drawer-chat"
                 prefetch={false}
-                onClick={() => onLinkClick('/account/chat')}
+                onClick={() => onLinkClick(chatHref)}
               >
                 <Icon name="chat" size={16} />
                 <span>Чат с менеджером</span>

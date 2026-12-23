@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { openChatOverlay } from '@/components/Chat'
 import { Icon } from '@/components/Icon'
 import { OrderPayModal } from '@/components/account/OrderPayModal'
 import { OrderDetailSkeleton } from '@/components/Skeletons'
@@ -141,16 +142,18 @@ function OrderDetail() {
               {/* Десктопный поповер (комм. 2050245001) */}
               {menuOpen && (
                 <div className="ux-desktop-popover" role="menu">
-                  <Link
-                    href={`/account/chat?order=${encodeURIComponent(o.number)}`}
+                  <button
+                    type="button"
                     className="ux-pop-item"
                     role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    prefetch={false}
+                    onClick={() => {
+                      setMenuOpen(false)
+                      openChatOverlay({ order: o.number })
+                    }}
                   >
                     <Icon name="chat" size={18} />
                     <span>Открыть чат</span>
-                  </Link>
+                  </button>
                   {hasInvoiceDoc && (
                     <button
                       type="button"

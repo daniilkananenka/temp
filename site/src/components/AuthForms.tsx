@@ -138,10 +138,8 @@ export function AuthModalHost() {
     >
       {req && (
         <div className="ux-auth-modal-body">
-          <button type="button" className="ux-circle-btn ux-modal-close" aria-label="Закрыть" onClick={close}>
-            <Icon name="close" size={18} />
-          </button>
           <AuthCore
+            onClose={close}
             onDone={() => {
               if (handledRef.current) return
               handledRef.current = true
@@ -160,7 +158,15 @@ export function AuthModalHost() {
 
 type Step = { at: 'contact'; phone: string } | { at: 'code'; contact: Contact; sentAt: number; demoCode: string }
 
-export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => void; backHref?: string }) {
+export function AuthCore({
+  onDone,
+  backHref,
+  onClose,
+}: {
+  onDone?: (known: boolean) => void
+  backHref?: string
+  onClose?: () => void
+}) {
   const [step, setStep] = useState<Step>({ at: 'contact', phone: '' })
 
   const send = (contact: Contact) => {
@@ -174,6 +180,7 @@ export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => vo
       <ContactStep
         initialPhone={step.phone}
         backHref={backHref}
+        onClose={onClose}
         onSend={send}
       />
     )
@@ -185,6 +192,7 @@ export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => vo
       contact={step.contact}
       sentAt={step.sentAt}
       demoCode={step.demoCode}
+      onClose={onClose}
       onBack={() => setStep({ at: 'contact', phone: step.contact.value })}
       onResend={() => send(step.contact)}
       onDone={(r) => {
@@ -198,10 +206,12 @@ export function AuthCore({ onDone, backHref }: { onDone?: (known: boolean) => vo
 function ContactStep({
   initialPhone,
   backHref,
+  onClose,
   onSend,
 }: {
   initialPhone: string
   backHref?: string
+  onClose?: () => void
   onSend: (c: Contact) => void
 }) {
   const [phone, setPhone] = useState(initialPhone)
@@ -210,14 +220,27 @@ function ContactStep({
 
   return (
     <div className="ux-auth-step">
-      {backHref && (
-        <div className="ux-flow-topbar">
-          <Link className="ux-circle-btn" href={backHref} aria-label="Назад">
-            <Icon name="back" size={19} />
-          </Link>
+      {backHref || onClose ? (
+        <div className="ux-auth-modal-head">
+          {backHref && (
+            <Link className="ux-circle-btn" href={backHref} aria-label="Назад">
+              <Icon name="back" size={19} />
+            </Link>
+          )}
+          <h1 className={`ux-auth-title${backHref && onClose ? ' center-flex' : onClose ? ' left' : ' center-flex'}`}>
+            Войти или создать профиль
+          </h1>
+          {onClose ? (
+            <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={onClose}>
+              <Icon name="close" size={18} />
+            </button>
+          ) : (
+            <span className="ux-tool-spacer" aria-hidden="true" />
+          )}
         </div>
+      ) : (
+        <h1 className="ux-auth-title">Войти или создать профиль</h1>
       )}
-      <h1 className="ux-auth-title">Войти или создать профиль</h1>
       <form
         className="ux-auth-form"
         onSubmit={(e) => {
@@ -330,6 +353,7 @@ function CodeStep({
   demoCode,
   onBack,
   onResend,
+  onClose,
   onDone,
 }: {
   contact: Contact
@@ -337,6 +361,7 @@ function CodeStep({
   demoCode: string
   onBack: () => void
   onResend: () => void
+  onClose?: () => void
   onDone: (r: { known: boolean }) => void
 }) {
   const [code, setCode] = useState('')
@@ -370,13 +395,20 @@ function CodeStep({
 
   return (
     <div className="ux-auth-step">
-      <div className="ux-flow-topbar">
-        <button type="button" className="ux-circle-btn" aria-label="Изменить номер" onClick={onBack}>
-          <Icon name="back" size={19} />
-        </button>
-      </div>
       <div className="ux-auth-heading-group">
-        <h1 className="ux-auth-title">Введите код из СМС</h1>
+        <div className="ux-auth-modal-head">
+          <button type="button" className="ux-circle-btn" aria-label="Изменить номер" onClick={onBack}>
+            <Icon name="back" size={19} />
+          </button>
+          <h1 className="ux-auth-title center-flex">Введите код из СМС</h1>
+          {onClose ? (
+            <button type="button" className="ux-circle-btn" aria-label="Закрыть" onClick={onClose}>
+              <Icon name="close" size={18} />
+            </button>
+          ) : (
+            <span className="ux-tool-spacer" aria-hidden="true" />
+          )}
+        </div>
         <p className="ux-auth-sub">Отправили на {contact.value}</p>
       </div>
 

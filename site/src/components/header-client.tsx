@@ -11,6 +11,7 @@ import { logout, useSession } from '@/lib/client/db'
 import { telHref } from '@/lib/cms-content'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
+import { openChatOverlay } from './Chat'
 import { Icon } from './Icon'
 import {
   MOBILE_MENU_STATE_EVENT,
@@ -85,12 +86,14 @@ export function DesktopTopBar() {
 
           {contactOpen && (
             <div className="nav-contact-pop" role="menu" aria-label="Способы связи с менеджером">
-              <Link
-                href="/account/chat"
+              <button
+                type="button"
                 role="menuitem"
                 className="nav-contact-item"
-                prefetch={false}
-                onClick={() => setContactOpen(false)}
+                onClick={() => {
+                  setContactOpen(false)
+                  openChatOverlay()
+                }}
               >
                 <span className="nav-contact-ic" aria-hidden="true">
                   <Icon name="chat" size={15} />
@@ -99,7 +102,7 @@ export function DesktopTopBar() {
                   <b>Чат на сайте</b>
                   <span>Написать менеджеру</span>
                 </span>
-              </Link>
+              </button>
 
               <a
                 href={telHref(c.mainPhone)}

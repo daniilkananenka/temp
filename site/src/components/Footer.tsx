@@ -81,7 +81,7 @@ export function FooterBody() {
 
 export function Footer() {
   const pathname = usePathname()
-  if (pathname?.startsWith('/account')) return null
+  if (pathname?.startsWith('/account') || pathname?.startsWith('/chat')) return null
 
   return (
     <footer className="site-footer" aria-label="Информация">

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ChatOverlayHost } from './Chat'
 import { CheckoutOverlayHost } from './CheckoutOverlay'
 import { Footer } from './Footer'
 import { Header } from './Header'
@@ -20,6 +21,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       <Footer />
       <TabBar />
       <MobileMenuDrawerHost />
+      <ChatOverlayHost />
       <CheckoutOverlayHost />
       <PaletteConfigurator />
     </>
