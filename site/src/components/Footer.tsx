@@ -79,12 +79,25 @@ export function FooterBody() {
   )
 }
 
+function isMobileFooterPath(pathname: string | null) {
+  if (!pathname) return false
+  const p = pathname.replace(/\/+$/, '') || '/'
+  return (
+    p === '/' ||
+    p === '/contacts' ||
+    p === '/info/delivery' ||
+    p === '/news' ||
+    p === '/news/item'
+  )
+}
+
 export function Footer() {
   const pathname = usePathname()
   if (pathname?.startsWith('/account') || pathname?.startsWith('/chat')) return null
+  const mobVisible = isMobileFooterPath(pathname)
 
   return (
-    <footer className="site-footer" aria-label="Информация">
+    <footer className={`site-footer${mobVisible ? ' mob-visible' : ''}`} aria-label="Информация">
       <div className="wrap ux-footer-wrap">
         <FooterBody />
       </div>
