@@ -243,7 +243,7 @@ export function DeliveryPage() {
 
             <section className="ux-deliv-opt">
               <div className="ux-deliv-opt-head">
-                <h2 className="ux-deliv-opt-title">Доставка Amina по маршруту</h2>
+                <h2 className="ux-deliv-opt-title">Доставка в точку выдачи</h2>
                 <span className="ux-deliv-opt-val free">Бесплатно</span>
               </div>
               <p className="ux-deliv-opt-text">

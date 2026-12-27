@@ -55,7 +55,7 @@ const STEP_PROGRESS: Record<Step, number> = {
 
 const DELIVERY_COPY: Record<string, { title: string; sub: string; icon: string }> = {
   pickup: { title: 'Самовывоз', sub: 'бесплатно, в Гродно', icon: 'factory' },
-  route: { title: 'Доставка по маршруту', sub: 'бесплатно, в точке выдачи вашего города', icon: 'route' },
+  route: { title: 'Доставка в точку выдачи', sub: 'бесплатно, заранее согласуем день выдачи', icon: 'route' },
   carrier: { title: 'Автолайт Экспресс', sub: 'платно, до указанного адреса', icon: 'courier' },
   post: { title: 'Европочта', sub: 'наложенным платежом до отделения', icon: 'post' },
 }

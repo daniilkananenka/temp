@@ -788,11 +788,11 @@ function buildDemo(idx: Map<string, IndexItem>, now: number) {
     // Единственный заказ с отсрочкой: её вручную согласовал менеджер. Оплачен частично, срок прошёл → просрочка
     mk(green, 40, [[ic35, 350], [cover, 4]], { status: 'shipped', shippedDaysAgo: 37, paidShare: 0.45, paidDaysAgo: 10, po: 'ЗК-118', deferral: 30 }),
     // Оплачен по счёту и доставлен по маршруту
-    mk(green, 13, [[ic1, 2000], [fert, 6]], { status: 'done', shippedDaysAgo: 9, paidShare: 1, paidDaysAgo: 11, delivery: { code: 'route', title: 'Доставка Amina по маршруту', cost: 0, address: green.addresses[1].address, payer: 'us', days: '2–7 дней' }, po: 'ЗК-131', by: igor }),
+    mk(green, 13, [[ic1, 2000], [fert, 6]], { status: 'done', shippedDaysAgo: 9, paidShare: 1, paidDaysAgo: 11, delivery: { code: 'route', title: 'Доставка в точку выдачи', cost: 0, address: green.addresses[1].address, payer: 'us', days: '2–7 дней' }, po: 'ЗК-131', by: igor }),
     // Минск: отгружен и оплачен
     mk(sad, 25, [[ic35, 700], [cas2, 500]], { status: 'done', shippedDaysAgo: 22, paidShare: 1, paidDaysAgo: 9 }),
     // Минск: оплачен, собирается, доставка по маршруту
-    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', paidShare: 1, paidDaysAgo: 0.5, delivery: { code: 'route', title: 'Доставка по маршруту', cost: 0, address: sad.addresses[0].address, payer: 'us', days: '2–7 дней' }, by: andrey }),
+    mk(sad, 1, [[soft2, 3000], [soil, 20]], { status: 'assembling', paidShare: 1, paidDaysAgo: 0.5, delivery: { code: 'route', title: 'Доставка в точку выдачи', cost: 0, address: sad.addresses[0].address, payer: 'us', days: '2–7 дней' }, by: andrey }),
     // Предоплата: счёт выставлен, ждёт оплаты
     mk(berry, 1, [[cas, 600], [soil, 10]], { status: 'invoiced' }),
   ]
