@@ -6,7 +6,14 @@ import type { CardItem } from '@/lib/card'
 import { HOME_LIMIT } from '@/lib/cms'
 import type { Post } from '@/lib/cms-content'
 import { useLiveCollections, usePostsState } from '@/lib/client/cms'
-import { collectionHref } from '../collections'
+import {
+  accentStyle,
+  CollectionCover,
+  collectionHref,
+  Thumbs,
+  useItemInfo,
+  type Seed,
+} from '../collections'
 import { Icon } from '../Icon'
 import { ProductCard } from '../ProductCard'
 import { PostCard } from './News'
@@ -48,34 +55,13 @@ function HomeHeroBlock() {
   )
 }
 
-const COLL_META: Record<string, { tone: string; desc: string; img: string }> = {
-  'vsyo-dlya-klubniki': {
-    tone: 'strawberry',
-    desc: 'Кассеты для клубники, агроткань, спанбонд, субстрат',
-    img: '/img/promo/strawberry-cutout.webp?v=4',
-  },
-  'teplica-i-parnik': {
-    tone: 'pots',
-    desc: 'Минипарники, поддоны, спанбонд, сетка',
-    img: '/img/promo/greenhouse-cutout.webp?v=4',
-  },
-  'start-sezona-rassady': {
-    tone: 'cassettes',
-    desc: 'Кассеты 40–104 яч., поддоны, торф, удобрения',
-    img: '/img/promo/fb453b38576c.webp?v=4',
-  },
-  'vsyo-dlya-golubiki': {
-    tone: 'blueberry',
-    desc: 'Контейнеры 10–35 л, кислый торф, кора, удобрения',
-    img: '/img/promo/blueberry-cutout.webp?v=4',
-  },
-}
-
-/** 2. Готовые подборки: ровная сетка из 4 пастельных карточек с коротким описанием и одной вырезкой */
-function HomeCollectionsBlock() {
+/** 2. Готовые подборки: 1 большой баннер сверху и 3 поменьше под ним (на телефоне — 4 равных стеком), фото продукции на белом фоне. */
+function HomeCollectionsBlock({ seed }: { seed: Seed }) {
   const live = useLiveCollections()
   const list = useMemo(() => live.filter((c) => c.home).slice(0, HOME_LIMIT), [live])
+  const info = useItemInfo(list, seed)
   if (!list.length) return null
+  const [first, ...rest] = list
 
   return (
     <section className="hm-sec" aria-labelledby="hm-colls-h">
@@ -84,32 +70,47 @@ function HomeCollectionsBlock() {
           <h2 id="hm-colls-h" className="hm-sec-title">Готовые подборки</h2>
         </div>
 
-        <div className="hm-colls-grid4">
-          {list.slice(0, 4).map((c) => {
-            const meta = COLL_META[c.slug]
-            const tone = meta?.tone ?? 'pots'
-            const desc = meta?.desc ?? c.lead
-            const img = meta?.img
-            return (
-              <Link
-                key={c.id}
-                href={collectionHref(c)}
-                prefetch={false}
-                className={`hm-coll-card pal-${tone}`}
-              >
-                <div className="hm-coll-card-copy">
-                  <h3 className="hm-coll-card-title">{c.title}</h3>
-                  {desc && <p className="hm-coll-card-desc">{desc}</p>}
-                </div>
-                {img && (
-                  <span className={`hm-coll-card-media tone-${tone}`} aria-hidden="true">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img} alt="" width={360} height={320} loading="eager" decoding="async" />
+        <div className="hm-colls-layout">
+          <Link
+            href={collectionHref(first)}
+            prefetch={false}
+            className={`hm-cbanner is-featured${first.cover?.kind === 'photo' ? ' has-photo' : ''}`}
+            style={accentStyle(first)}
+          >
+            <span className="hm-cbanner-body">
+              <h3 className="hm-cbanner-title">{first.title}</h3>
+              {first.lead && <p className="hm-cbanner-lead">{first.lead}</p>}
+              <span className="hm-cbanner-cta">
+                Смотреть подборку <Icon name="arrow" size={16} />
+              </span>
+            </span>
+            <span className="hm-cbanner-media">
+              <CollectionCover c={first} eager />
+              {first.cover?.kind !== 'photo' && <Thumbs c={first} info={info} n={2} />}
+            </span>
+          </Link>
+
+          {rest.length > 0 && (
+            <div className={`hm-colls-sub n${rest.length}`}>
+              {rest.map((c) => (
+                <Link
+                  key={c.id}
+                  href={collectionHref(c)}
+                  prefetch={false}
+                  className={`hm-cbanner is-tile${c.cover?.kind === 'photo' ? ' has-photo' : ''}`}
+                  style={accentStyle(c)}
+                >
+                  <span className="hm-cbanner-media">
+                    <CollectionCover c={c} />
                   </span>
-                )}
-              </Link>
-            )
-          })}
+                  <span className="hm-cbanner-body">
+                    <h3 className="hm-cbanner-title">{c.title}</h3>
+                    {c.lead && <p className="hm-cbanner-lead">{c.lead}</p>}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>
@@ -350,16 +351,18 @@ function HomeBlogBlock({ initialPosts }: { initialPosts: Post[] }) {
 export function HomeView({
   saleItems,
   popularCategories,
+  collectionSeed,
   initialPosts,
 }: {
   saleItems: CardItem[]
   popularCategories: HomeCategoryItem[]
+  collectionSeed: Seed
   initialPosts: Post[]
 }) {
   return (
     <div className="ux-app-page hm-page">
       <HomeHeroBlock />
-      <HomeCollectionsBlock />
+      <HomeCollectionsBlock seed={collectionSeed} />
       <HomeSaleTrack items={saleItems} />
       <HomePopularCategories items={popularCategories} />
       <HomeAboutWindow />

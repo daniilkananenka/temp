@@ -2,43 +2,20 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { cardFromIndex, type CardItem } from '@/lib/card'
 import { collectionState, STATE_LABEL } from '@/lib/cms'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
 import { useCollections } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
 import { openCatalogOverlay } from './CatalogOverlay'
-import { accentStyle, COLLECTION_ICON } from './collections'
+import { accentStyle, CollectionCover, Thumbs, type ItemInfo } from './collections'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
 import { CollectionSkeleton, ProductGridSkeleton } from './Skeletons'
 
-const COLL_HEADER_META: Record<string, { tone: string; desc: string; img: string }> = {
-  'vsyo-dlya-klubniki': {
-    tone: 'strawberry',
-    desc: 'Кассеты для клубники, агроткань, спанбонд, субстрат',
-    img: '/img/promo/strawberry-cutout.webp?v=4',
-  },
-  'teplica-i-parnik': {
-    tone: 'pots',
-    desc: 'Минипарники, поддоны, спанбонд, сетка',
-    img: '/img/promo/greenhouse-cutout.webp?v=4',
-  },
-  'start-sezona-rassady': {
-    tone: 'cassettes',
-    desc: 'Кассеты 40–104 яч., поддоны, торф, удобрения',
-    img: '/img/promo/fb453b38576c.webp?v=4',
-  },
-  'vsyo-dlya-golubiki': {
-    tone: 'blueberry',
-    desc: 'Контейнеры 10–35 л, кислый торф, кора, удобрения',
-    img: '/img/promo/blueberry-cutout.webp?v=4',
-  },
-}
-
 /**
- * Страница подборки: пастельная шапка в стиле карточек на главной (вырезка + текст) и WB-карточки товаров.
+ * Страница подборки: приглушённая шапка в стиле баннеров на главной (фото товаров на белом фоне) и карточки товаров.
  * Для стандартных подборок товары приходят из seedCards сразу (0 мс без запроса index.json).
  */
 export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, CardItem> }) {
@@ -70,6 +47,16 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
     })
   }, [c, needsIndex, idx, seedCards])
 
+  const info: ItemInfo = useCallback(
+    (s) => {
+      const seeded = seedCards[s]
+      if (seeded) return { i: seeded.img, p: seeded.price }
+      const it = idx?.get(s)
+      return it ? { i: it.i, p: it.p } : undefined
+    },
+    [seedCards, idx],
+  )
+
   useEffect(() => {
     if (c && visible) document.title = `${c.title} · Amina`
   }, [c, visible])
@@ -91,7 +78,7 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
   }
 
   return (
-    <div className="ux-app-page ux-coll-page">
+    <div className="ux-app-page ux-coll-page" style={accentStyle(c)}>
       {state !== 'live' && (
         <div className="coll-preview">
           <div className="wrap">
@@ -103,33 +90,21 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
         </div>
       )}
 
-      {(() => {
-        const meta = COLL_HEADER_META[c.slug]
-        return (
-          <section
-            className={`ux-coll-banner${meta ? ` has-art pal-${meta.tone}` : ''}`}
-            style={meta ? undefined : accentStyle(c)}
-          >
-            <div className="wrap ux-coll-banner-in">
-              <div className="ux-coll-banner-copy">
-                {!meta && (
-                  <span className="ux-coll-banner-ic" aria-hidden="true">
-                    <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={34} />
-                  </span>
-                )}
-                <h1>{c.title}</h1>
-                {(meta?.desc || c.lead) && <p>{meta?.desc || c.lead}</p>}
-              </div>
-              {meta?.img && (
-                <span className="ux-coll-banner-art" aria-hidden="true">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={meta.img} alt="" width={340} height={280} loading="eager" decoding="async" />
-                </span>
-              )}
-            </div>
-          </section>
-        )
-      })()}
+      <section
+        className={`ux-coll-banner has-prod${c.cover?.kind === 'photo' ? ' has-photo' : ''}`}
+        style={accentStyle(c)}
+      >
+        <div className="wrap ux-coll-banner-in">
+          <div className="ux-coll-banner-copy">
+            <h1>{c.title}</h1>
+            {c.lead && <p>{c.lead}</p>}
+          </div>
+          <span className="ux-coll-banner-media" aria-hidden="true">
+            <CollectionCover c={c} eager />
+            {c.cover?.kind !== 'photo' && <Thumbs c={c} info={info} n={2} />}
+          </span>
+        </div>
+      </section>
 
       <div className="wrap ux-coll-grid-wrap">
         {items ? (

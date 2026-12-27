@@ -21,7 +21,7 @@ export const accentStyle = (c: Pick<Collection, 'accent'>) => {
 export type ItemInfo = (slug: string) => { i: string | null; p: number | null } | undefined
 
 /** Фото и цена товара: из заготовки или из индекса каталога (его грузим, только если товара нет в заготовке). */
-function useItemInfo(list: Collection[], seed: Seed): ItemInfo {
+export function useItemInfo(list: Collection[], seed: Seed): ItemInfo {
   const need = list.some((c) => c.items.some((s) => !(s in seed)))
   const idx = useCatalogIndex(need)
   return useCallback(
@@ -33,7 +33,7 @@ function useItemInfo(list: Collection[], seed: Seed): ItemInfo {
   )
 }
 
-function summary(c: Collection, info: ItemInfo) {
+export function summary(c: Collection, info: ItemInfo) {
   const prices = c.items.map((s) => info(s)?.p).filter((p): p is number => !!p)
   const n = c.items.length
   const word = n % 10 === 1 && n % 100 !== 11 ? 'товар' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'товара' : 'товаров'
@@ -66,7 +66,7 @@ export function CollectionCover({ c, eager = false }: { c: Collection; eager?: b
   )
 }
 
-function Thumbs({ c, info, n }: { c: Collection; info: ItemInfo; n: number }) {
+export function Thumbs({ c, info, n }: { c: Collection; info: ItemInfo; n: number }) {
   const cover = c.cover?.kind === 'product' ? c.cover.img : null
   const imgs = Array.from(new Set(c.items.map((s) => info(s)?.i).filter((i): i is string => !!i && i !== cover))).slice(0, n)
   if (!imgs.length) return null

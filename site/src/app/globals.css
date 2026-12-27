@@ -10818,124 +10818,291 @@ body:has(.ux-catroot-page) .site-footer {
   .hm-hero-btn { flex: 1 1 0; min-width: 0; padding-inline: 18px; }
 }
 
-/* 2. Готовые подборки — 4 равные пастельные карточки в ряд, короткое описание и 1 вырезка */
-.hm-colls-grid4 {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* 2. Готовые подборки: 1 большой баннер сверху + 3 поменьше под ним (на телефоне — 4 равных стеком), фото на белом фоне */
+.hm-colls-layout {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
-.hm-coll-card {
+.hm-colls-sub {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.hm-colls-sub.n1 { grid-template-columns: minmax(0, 1fr); }
+.hm-colls-sub.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.hm-cbanner {
+  --c-bg: var(--green-050);
+  --c-ink: var(--green-700);
+  --c-dot: var(--green-500);
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 280px;
-  border-radius: 22px;
+  display: grid;
+  background: var(--c-bg);
+  color: var(--c-ink);
   overflow: hidden;
-  padding: 22px 22px 0;
-  filter: saturate(var(--banner-sat, 100%));
-  transition: filter 0.16s ease, transform 0.16s ease;
+  transition: filter 0.16s ease, box-shadow 0.16s ease;
 }
-.hm-coll-card:hover {
-  filter: saturate(var(--banner-sat, 100%)) brightness(0.98);
+.hm-cbanner:hover {
+  filter: brightness(0.985);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-dot) 45%, transparent);
 }
-.hm-coll-card.pal-strawberry {
-  background: linear-gradient(145deg, var(--tile-strawberry-1) 0%, var(--tile-strawberry-2) 100%);
-  color: var(--tile-strawberry-ink, var(--ink));
-}
-.hm-coll-card.pal-pots {
-  background: linear-gradient(145deg, var(--tile-pots-1) 0%, var(--tile-pots-2) 100%);
-  color: var(--tile-pots-ink, var(--ink));
-}
-.hm-coll-card.pal-cassettes {
-  background: linear-gradient(145deg, var(--tile-cassettes-1) 0%, var(--tile-cassettes-2) 100%);
-  color: var(--tile-cassettes-ink, var(--ink));
-}
-.hm-coll-card.pal-blueberry {
-  background: linear-gradient(145deg, var(--tile-blueberry-1) 0%, var(--tile-blueberry-2) 100%);
-  color: var(--tile-blueberry-ink, var(--ink));
-}
-.hm-coll-card-copy {
-  position: relative;
-  z-index: 2;
+.hm-cbanner-body {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  justify-content: center;
+  min-width: 0;
 }
-.hm-coll-card-title {
+.hm-cbanner-title {
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 850;
-  line-height: 1.1;
+  font-weight: 800;
+  line-height: 1.08;
   letter-spacing: -0.025em;
   color: inherit;
+  text-wrap: balance;
 }
-.hm-coll-card-desc {
-  font-size: 13.5px;
-  line-height: 1.38;
-  color: color-mix(in srgb, currentColor 76%, transparent);
-  max-width: 24ch;
+.hm-cbanner-lead {
+  color: color-mix(in srgb, currentColor 82%, transparent);
+  line-height: 1.42;
 }
-.hm-coll-card-media {
+.hm-cbanner-meta {
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.hm-cbanner-media {
   position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  height: 158px;
-  margin-top: 10px;
+  min-width: 0;
 }
-.hm-coll-card-media img {
-  max-width: 92%;
-  max-height: 156px;
-  width: auto;
-  height: auto;
+.hm-cbanner .coll-cut {
+  position: relative;
+  display: block;
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: auto;
+}
+.hm-cbanner .coll-cut img,
+.hm-cbanner .coll-thumbs img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 86%;
+  height: 86%;
   object-fit: contain;
-  transform: translateY(10px);
-  filter: drop-shadow(0 12px 20px rgb(0 0 0 / 16%));
+  object-position: center;
+  mix-blend-mode: multiply;
+  filter: brightness(1.03) contrast(1.03);
   transition: transform 0.22s ease;
 }
-.hm-coll-card:hover .hm-coll-card-media img {
-  transform: translateY(4px) scale(1.03);
+.hm-cbanner:hover .coll-cut img,
+.hm-cbanner:hover .coll-thumbs img {
+  transform: scale(1.03);
 }
-.hm-coll-card-media.tone-cassettes img {
-  max-width: 100%;
-  transform: translateY(0);
+.hm-cbanner .coll-thumbs {
+  display: contents;
 }
-.hm-coll-card:hover .hm-coll-card-media.tone-cassettes img {
-  transform: translateY(-4px) scale(1.03);
+.hm-cbanner .coll-thumbs > span {
+  position: relative;
+  background: #ffffff;
+  border-radius: 14px;
+  overflow: hidden;
 }
-@media (max-width: 1060px) {
-  .hm-colls-grid4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.hm-cbanner .coll-thumbs img {
+  width: 78%;
+  height: 78%;
+}
+
+/* Большой центральный баннер */
+.hm-cbanner.is-featured {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: 328px;
+  border-radius: 24px;
+}
+.hm-cbanner.is-featured .hm-cbanner-body {
+  padding: 36px 40px;
+  gap: 10px;
+}
+.hm-cbanner-eyebrow {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, currentColor 72%, transparent);
+}
+.hm-cbanner.is-featured .hm-cbanner-title {
+  font-size: clamp(30px, 3.5vw, 44px);
+}
+.hm-cbanner.is-featured .hm-cbanner-lead {
+  font-size: 16px;
+  max-width: 40ch;
+}
+.hm-cbanner.is-featured .hm-cbanner-meta {
+  margin-top: 2px;
+}
+.hm-cbanner-cta {
+  margin-top: 14px;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: 14px;
+  background: var(--c-ink);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.hm-cbanner.is-featured:hover .hm-cbanner-cta {
+  filter: brightness(1.08);
+}
+.hm-cbanner.is-featured .hm-cbanner-media {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 138px);
+  gap: 12px;
+  padding: 26px 26px 26px 0;
+  align-content: center;
+}
+.hm-cbanner.is-featured .hm-cbanner-media > .coll-cut {
+  grid-column: span 2;
+  grid-row: span 2;
+  border-radius: 20px;
+}
+.hm-cbanner.is-featured .hm-cbanner-media:not(:has(.coll-thumbs)) > .coll-cut {
+  grid-column: 1 / -1;
+}
+.hm-cbanner.is-featured.has-photo .hm-cbanner-media {
+  padding: 0;
+  min-height: 300px;
+  display: block;
+}
+
+/* 3 компактных баннера под ним */
+.hm-cbanner.is-tile {
+  grid-template-columns: 108px minmax(0, 1fr);
+  min-height: 128px;
+  border-radius: 20px;
+  padding: 12px;
+  gap: 14px;
+  align-items: stretch;
+}
+.hm-cbanner.is-tile .hm-cbanner-media {
+  display: grid;
+}
+.hm-cbanner.is-tile .coll-cut {
+  border-radius: 14px;
+}
+.hm-cbanner.is-tile .hm-cbanner-body {
+  gap: 5px;
+  padding: 4px 6px 4px 0;
+}
+.hm-cbanner.is-tile .hm-cbanner-title {
+  font-size: 18px;
+}
+.hm-cbanner.is-tile .hm-cbanner-lead {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hm-cbanner.is-tile .hm-cbanner-meta {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.hm-cbanner.is-tile.has-photo {
+  padding: 0;
+  gap: 0;
+}
+.hm-cbanner.is-tile.has-photo .hm-cbanner-body {
+  padding: 14px 16px;
+}
+
+@media (max-width: 1040px) {
+  .hm-colls-sub {
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .hm-coll-card { min-height: 250px; }
 }
-@media (max-width: 560px) {
-  .hm-colls-grid4 {
-    grid-template-columns: 1fr;
+
+/* На телефоне все 4 баннера одинакового размера стеком */
+@media (max-width: 760px) {
+  .hm-colls-layout,
+  .hm-colls-sub {
     gap: 10px;
   }
-  .hm-coll-card {
-    flex-direction: row;
-    align-items: center;
-    min-height: 132px;
-    padding: 18px 12px 18px 20px;
+  .hm-cbanner.is-featured,
+  .hm-cbanner.is-tile {
+    grid-template-columns: 96px minmax(0, 1fr);
+    min-height: 112px;
+    border-radius: 18px;
+    padding: 10px;
     gap: 12px;
+    align-items: stretch;
   }
-  .hm-coll-card-copy { flex: 1; min-width: 0; }
-  .hm-coll-card-title { font-size: 19px; }
-  .hm-coll-card-media {
-    flex: 0 0 116px;
-    height: 104px;
-    margin-top: 0;
-    align-items: center;
+  .hm-cbanner.is-featured .hm-cbanner-media,
+  .hm-cbanner.is-tile .hm-cbanner-media {
+    order: -1;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 92px;
+    padding: 0;
+    min-height: 0;
   }
-  .hm-coll-card-media img {
-    max-width: 100%;
-    max-height: 104px;
-    transform: none;
+  .hm-cbanner.is-featured .hm-cbanner-media > .coll-cut,
+  .hm-cbanner.is-tile .coll-cut {
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: 12px;
+  }
+  .hm-cbanner.is-featured .coll-thumbs,
+  .hm-cbanner-eyebrow,
+  .hm-cbanner-cta {
+    display: none;
+  }
+  .hm-cbanner.is-featured .hm-cbanner-body,
+  .hm-cbanner.is-tile .hm-cbanner-body {
+    padding: 2px 4px 2px 0;
+    gap: 4px;
+  }
+  .hm-cbanner.is-featured .hm-cbanner-title,
+  .hm-cbanner.is-tile .hm-cbanner-title {
+    font-size: 17px;
+    line-height: 1.15;
+  }
+  .hm-cbanner.is-featured .hm-cbanner-lead,
+  .hm-cbanner.is-tile .hm-cbanner-lead {
+    font-size: 12.5px;
+    line-height: 1.35;
+    max-width: none;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hm-cbanner.is-featured .hm-cbanner-meta,
+  .hm-cbanner.is-tile .hm-cbanner-meta {
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+  .hm-cbanner.is-featured.has-photo,
+  .hm-cbanner.is-tile.has-photo {
+    padding: 0;
+    gap: 0;
+  }
+  .hm-cbanner.is-featured.has-photo .hm-cbanner-media,
+  .hm-cbanner.is-tile.has-photo .hm-cbanner-media {
+    min-height: 112px;
+  }
+  .hm-cbanner.is-featured.has-photo .hm-cbanner-body,
+  .hm-cbanner.is-tile.has-photo .hm-cbanner-body {
+    padding: 12px 14px;
   }
 }
 
@@ -11369,110 +11536,169 @@ body:has(.ux-catroot-page) .site-footer {
   }
 }
 
-/* Пастельная шапка страницы подборки в стиле карточек на главной (вырезка + текст) */
-.ux-coll-banner.has-art {
+/* Шапка страницы подборки в стиле баннеров на главной (фото товаров на белом фоне, приглушённые цвета) */
+.ux-coll-banner.has-prod {
+  --c-bg: var(--green-050);
+  --c-ink: var(--green-700);
+  --c-dot: var(--green-500);
+  background: var(--c-bg);
+  color: var(--c-ink);
   border-radius: 24px;
   max-width: var(--maxw);
   width: calc(100% - 32px);
   margin: 18px auto 16px;
-  padding: 28px 40px 0;
+  padding: 0;
   overflow: hidden;
-  filter: saturate(var(--banner-sat, 100%));
 }
-.ux-coll-banner.has-art.pal-strawberry {
-  background: linear-gradient(135deg, var(--tile-strawberry-1) 0%, var(--tile-strawberry-2) 100%);
-  color: var(--tile-strawberry-ink, var(--ink));
-}
-.ux-coll-banner.has-art.pal-pots {
-  background: linear-gradient(135deg, var(--tile-pots-1) 0%, var(--tile-pots-2) 100%);
-  color: var(--tile-pots-ink, var(--ink));
-}
-.ux-coll-banner.has-art.pal-cassettes {
-  background: linear-gradient(135deg, var(--tile-cassettes-1) 0%, var(--tile-cassettes-2) 100%);
-  color: var(--tile-cassettes-ink, var(--ink));
-}
-.ux-coll-banner.has-art.pal-blueberry {
-  background: linear-gradient(135deg, var(--tile-blueberry-1) 0%, var(--tile-blueberry-2) 100%);
-  color: var(--tile-blueberry-ink, var(--ink));
-}
-.ux-coll-banner.has-art .ux-coll-banner-in {
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  text-align: left !important;
+.ux-coll-banner.has-prod .ux-coll-banner-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: stretch;
+  text-align: left;
   gap: 24px;
-  padding-inline: 0 !important;
-  max-width: none !important;
+  padding: 0;
+  max-width: none;
 }
-.ux-coll-banner.has-art .ux-coll-banner-copy {
+.ux-coll-banner.has-prod .ux-coll-banner-copy {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: flex-start;
-  gap: 8px;
-  padding-bottom: 28px;
+  gap: 10px;
+  padding: 32px 0 32px 40px;
+  min-width: 0;
 }
-.ux-coll-banner.has-art h1 {
+.ux-coll-banner.has-prod h1 {
   padding: 0;
-  font-size: clamp(26px, 3.2vw, 40px);
-  font-weight: 850;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 800;
   line-height: 1.08;
+  letter-spacing: -0.025em;
   color: inherit;
 }
-.ux-coll-banner.has-art p {
+.ux-coll-banner.has-prod p {
   padding: 0;
   font-size: 16px;
   font-weight: 500;
   line-height: 1.45;
-  color: color-mix(in srgb, currentColor 78%, transparent);
+  color: color-mix(in srgb, currentColor 82%, transparent);
   opacity: 1;
-  max-width: 48ch;
+  max-width: 44ch;
 }
-.ux-coll-banner-art {
-  flex: 0 0 260px;
-  height: 176px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  pointer-events: none;
+.ux-coll-banner-media {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 114px);
+  gap: 12px;
+  padding: 22px 24px 22px 0;
+  align-content: center;
 }
-.ux-coll-banner-art img {
-  max-width: 100%;
-  max-height: 176px;
-  width: auto;
-  height: auto;
+.ux-coll-banner-media > .coll-cut {
+  grid-column: span 2;
+  grid-row: span 2;
+  position: relative;
+  display: block;
+  background: #ffffff;
+  border-radius: 18px;
+  overflow: hidden;
+  aspect-ratio: auto;
+}
+.ux-coll-banner-media:not(:has(.coll-thumbs)) > .coll-cut {
+  grid-column: 1 / -1;
+}
+.ux-coll-banner-media .coll-thumbs {
+  display: contents;
+}
+.ux-coll-banner-media .coll-thumbs > span {
+  position: relative;
+  background: #ffffff;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.ux-coll-banner-media .coll-cut img,
+.ux-coll-banner-media .coll-thumbs img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 86%;
+  height: 86%;
   object-fit: contain;
-  transform: translateY(8px);
-  filter: drop-shadow(0 12px 20px rgb(0 0 0 / 16%));
+  object-position: center;
+  mix-blend-mode: multiply;
+  filter: brightness(1.03) contrast(1.03);
 }
-.ux-coll-banner.has-art.pal-cassettes .ux-coll-banner-art img {
-  transform: translateY(-6px);
+.ux-coll-banner-media .coll-thumbs img {
+  width: 78%;
+  height: 78%;
+}
+.ux-coll-banner.has-prod.has-photo .ux-coll-banner-media {
+  padding: 0;
+  min-height: 240px;
+  display: block;
 }
 @media (max-width: 760px) {
-  .ux-coll-banner.has-art {
-    width: calc(100% - 24px);
-    margin: 12px auto 12px;
-    padding: 20px 14px 20px 20px;
-    border-radius: 20px;
+  .ux-coll-page {
+    background: var(--c-bg, var(--paper));
   }
-  .ux-coll-banner.has-art .ux-coll-banner-in {
-    gap: 12px;
+  .ux-coll-banner.has-prod {
+    width: 100%;
+    margin: 0;
+    border-radius: 0;
+    padding-bottom: 20px;
   }
-  .ux-coll-banner.has-art .ux-coll-banner-copy {
-    padding-bottom: 0;
-    flex: 1;
-    min-width: 0;
-  }
-  .ux-coll-banner.has-art p {
-    font-size: 13.5px;
-  }
-  .ux-coll-banner-art {
-    flex: 0 0 112px;
-    height: 104px;
+  .ux-coll-banner.has-prod .ux-coll-banner-in {
+    grid-template-columns: 92px minmax(0, 1fr);
     align-items: center;
+    padding: 16px 14px 18px;
+    gap: 14px;
   }
-  .ux-coll-banner-art img {
-    max-height: 104px;
-    transform: none !important;
+  .ux-coll-grid-wrap {
+    position: relative;
+    z-index: 1;
+    margin-top: -20px;
+  }
+  .ux-coll-grid-wrap > .ux-sheet-card {
+    border-radius: 20px 20px 0 0;
+  }
+  .ux-coll-banner-media {
+    order: -1;
+    grid-template-columns: 1fr;
+    grid-template-rows: 88px;
+    padding: 0;
+    min-height: 0;
+  }
+  .ux-coll-banner-media > .coll-cut {
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: 12px;
+  }
+  .ux-coll-banner-media .coll-thumbs {
+    display: none;
+  }
+  .ux-coll-banner.has-prod .ux-coll-banner-copy {
+    padding: 2px 4px 2px 0;
+    gap: 4px;
+  }
+  .ux-coll-banner.has-prod h1 {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+  .ux-coll-banner.has-prod p {
+    font-size: 13px;
+    line-height: 1.38;
+    max-width: none;
+  }
+  .ux-coll-banner.has-prod.has-photo .ux-coll-banner-in {
+    padding: 0;
+    gap: 0;
+  }
+  .ux-coll-banner.has-prod.has-photo .ux-coll-banner-media {
+    min-height: 108px;
+  }
+  .ux-coll-banner.has-prod.has-photo .ux-coll-banner-copy {
+    padding: 12px 14px;
   }
 }
 

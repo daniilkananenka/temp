@@ -1,5 +1,6 @@
 import { HomeView, type HomeCategoryItem } from '@/components/site/HomeView'
 import { saleProducts, toCard } from '@/lib/catalog'
+import { collectionSeed } from '@/lib/cms-seed'
 import rawNews from '@/data/news.json'
 import type { Post } from '@/lib/cms-content'
 
@@ -65,6 +66,7 @@ export default function HomePage() {
     <HomeView
       saleItems={saleItems}
       popularCategories={POPULAR_CATS}
+      collectionSeed={collectionSeed}
       initialPosts={initialBlogPosts}
     />
   )
