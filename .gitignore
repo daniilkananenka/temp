@@ -18,6 +18,10 @@ site/media/
 analysis/source/recordings/
 *.aac
 *.aac.zip
+*.mp4
+
+# Локальный список правок
+todo.txt
 
 # Отчёты бенчмарков (генерируются скриптом)
 site/benchmarks/raw/
