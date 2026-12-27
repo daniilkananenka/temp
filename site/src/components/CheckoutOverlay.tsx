@@ -8,6 +8,7 @@ import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { shortUnit } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import type { Picked } from '@/components/MapPicker'
+import { SkuCopy } from '@/components/SkuCopy'
 import { toast } from '@/components/Toaster'
 import { ColorBadge } from '@/components/ui'
 import { setActiveBuyer, useAccount, useActiveBuyer, useAuth } from '@/lib/client/auth'
@@ -755,14 +756,17 @@ export function CheckoutFlow({
                         ].filter(Boolean) as string[]
                         return (
                           <div key={l.item.s + (l.color ?? '')} className="ux-order-line-row">
-                            <span className="ux-order-line-thumb">
-                              {l.item.i ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={`/img/p/${l.item.i}-240.webp`} alt="" width={60} height={60} />
-                              ) : (
-                                <Icon name="box" size={20} />
-                              )}
-                            </span>
+                            <div className="ux-thumb-col">
+                              <span className="ux-order-line-thumb">
+                                {l.item.i ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={`/img/p/${l.item.i}-240.webp`} alt="" width={60} height={60} />
+                                ) : (
+                                  <Icon name="box" size={20} />
+                                )}
+                              </span>
+                              {l.item.k && <SkuCopy sku={l.item.k} variant="under" />}
+                            </div>
                             <span className="ux-order-line-info">
                               <span className="ux-order-line-top">
                                 <span className="ux-price-stack">

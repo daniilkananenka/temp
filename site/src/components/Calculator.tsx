@@ -7,6 +7,7 @@ import { addToCart } from '@/lib/client/cart'
 import { fmtQty, formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
 import { shortUnit } from './cart-controls'
 import { Icon } from './Icon'
+import { SkuCopy } from './SkuCopy'
 import { toast } from './Toaster'
 import { ProductImage, useClosingPresence } from './ui'
 
@@ -746,22 +747,27 @@ export function Calculator(props: Props) {
                         </div>
 
                         <div className="ux-calc-res-row">
-                          <span className="ux-calc-res-img">
-                            <ProductImage img={line.item.img ?? null} alt="" cat={line.item.cat ?? 'gorshki-litye'} sizes="72px" />
-                          </span>
+                          <div className="ux-thumb-col ux-calc-res-thumb-col">
+                            <span className="ux-calc-res-img">
+                              <ProductImage img={line.item.img ?? null} alt="" cat={line.item.cat ?? 'gorshki-litye'} sizes="72px" />
+                            </span>
+                            {line.item.sku && <SkuCopy sku={line.item.sku} variant="under" />}
+                          </div>
                           <div className="ux-calc-res-body">
                             <div className="ux-calc-res-top">
-                              <span className="ux-calc-res-prices">
-                                <b className="ux-calc-res-price">
-                                  {formatMoney(line.unitPrice)}
-                                  <span className="ux-price-unit"> / {shortUnit(line.item.unit)}</span>
-                                </b>
+                              <span className="ux-price-stack">
+                                <span className="ux-calc-res-prices">
+                                  <b className="ux-calc-res-price">
+                                    {formatMoney(line.unitPrice)}
+                                    <span className="ux-price-unit"> / {shortUnit(line.item.unit)}</span>
+                                  </b>
+                                  {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
+                                </span>
                                 {line.item.step && line.item.step > 1 && (
-                                  <span className="ux-price-pack">
-                                    · уп. {fmtQty(line.item.step)} {shortUnit(line.item.unit)}
+                                  <span className="ux-order-line-unit">
+                                    уп. {fmtQty(line.item.step)} {shortUnit(line.item.unit)}
                                   </span>
                                 )}
-                                {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
                               </span>
                               <span className="ux-calc-res-qty">
                                 {line.item.step && line.item.step > 1 ? (

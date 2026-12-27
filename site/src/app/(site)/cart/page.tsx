@@ -8,6 +8,7 @@ import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { openCheckoutOverlay } from '@/components/CheckoutOverlay'
 import { CartStepper, shortUnit } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
+import { SkuCopy } from '@/components/SkuCopy'
 import { toast } from '@/components/Toaster'
 import { ColorBadge } from '@/components/ui'
 import { useContractDiscount } from '@/lib/client/auth'
@@ -170,14 +171,17 @@ export default function CartPage() {
                           </span>
                         </label>
 
-                        <Link className="ux-cart-thumb" href={`/product/${it.s}`} prefetch={false}>
-                          {it.i ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={`/img/p/${it.i}-240.webp`} alt="" width={76} height={76} loading="lazy" />
-                          ) : (
-                            <Icon name="box" size={22} />
-                          )}
-                        </Link>
+                        <div className="ux-thumb-col">
+                          <Link className="ux-cart-thumb" href={`/product/${it.s}`} prefetch={false}>
+                            {it.i ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={`/img/p/${it.i}-240.webp`} alt="" width={76} height={76} loading="lazy" />
+                            ) : (
+                              <Icon name="box" size={22} />
+                            )}
+                          </Link>
+                          {it.k && <SkuCopy sku={it.k} variant="under" />}
+                        </div>
                       </div>
 
                       <div className="ux-cart-info">

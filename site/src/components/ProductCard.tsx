@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { CardItem } from '@/lib/card'
 import { packWord } from '@/lib/pricing'
 import { CardPrice, CartActionButton } from './cart-controls'
+import { SkuCopy } from './SkuCopy'
 import { ProductImage } from './ui'
 
 export const shortPackWord = (own: boolean) => packWord(own)
@@ -73,39 +74,45 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
 
   return (
     <article className="ux-pcard">
-      <Link className="ux-pcard-media" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false} onClick={rememberCatalogOrigin}>
-        <div className="ux-poster-head">
-          <span className="ux-poster-kind">{posterTitle(p)}</span>
-          {formatText && <span className={`ux-tag-format ${formatTone}`}>{formatText}</span>}
-        </div>
-
-        <div className={`ux-poster-body${specs.length === 0 ? ' no-specs' : ''}`}>
-          <div
-            className="ux-media-photo"
-            style={
-              p.imgScale
-                ? ({
-                    '--img-scale': p.imgScale[0],
-                    '--img-x': `${p.imgScale[1]}%`,
-                    '--img-y': `${p.imgScale[2]}%`,
-                  } as React.CSSProperties)
-                : undefined
-            }
-          >
-            <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
+      <div className="ux-pcard-media-wrap">
+        <Link className="ux-pcard-media" href={`/product/${p.slug}`} aria-label={p.name} prefetch={false} onClick={rememberCatalogOrigin}>
+          <div className="ux-poster-head">
+            <span className="ux-poster-kind">{posterTitle(p)}</span>
+            {formatText && <span className={`ux-tag-format ${formatTone}`}>{formatText}</span>}
           </div>
 
-          {specs.length > 0 && (
-            <div className="ux-poster-specs">
-              {specs.map((val, i) => (
-                <span key={val} className={`ux-spec-pill${i === 0 ? ' lead' : ''}`}>
-                  {val}
-                </span>
-              ))}
+          <div className={`ux-poster-body${specs.length === 0 ? ' no-specs' : ''}`}>
+            <div
+              className="ux-media-photo"
+              style={
+                p.imgScale
+                  ? ({
+                      '--img-scale': p.imgScale[0],
+                      '--img-x': `${p.imgScale[1]}%`,
+                      '--img-y': `${p.imgScale[2]}%`,
+                    } as React.CSSProperties)
+                  : undefined
+              }
+            >
+              <ProductImage img={p.img} alt={p.name} cat={p.cat} eager={eager} />
             </div>
-          )}
-        </div>
-      </Link>
+          </div>
+        </Link>
+        {(specs.length > 0 || p.sku) && (
+          <div className="ux-poster-bottom">
+            {specs.length > 0 && (
+              <div className="ux-poster-specs">
+                {specs.map((val, i) => (
+                  <span key={val} className={`ux-spec-pill${i === 0 ? ' lead' : ''}`}>
+                    {val}
+                  </span>
+                ))}
+              </div>
+            )}
+            {p.sku && <SkuCopy sku={p.sku} variant="poster" />}
+          </div>
+        )}
+      </div>
 
       <div className="ux-pcard-body">
         <CardPrice price={p.price} unit={p.unit} step={p.step} old={p.old} sale={p.sale} />

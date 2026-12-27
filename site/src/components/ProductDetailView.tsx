@@ -12,6 +12,7 @@ import { formatMoney, fmtQty, packOf, roundMoney, tierDiscount, TIERS, unitPrice
 import { CartActionButton, shortUnit } from './cart-controls'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
+import { SkuCopy } from './SkuCopy'
 import { ProductImage } from './ui'
 
 export type ProductDetailData = {
@@ -112,8 +113,8 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
 
   const filteredSpecs = p.specs.filter(([l]) => l !== 'Штрих-код GTIN')
   const keySpecs: [string, string][] = [
-    ...filteredSpecs.filter(([l]) => l !== 'На паллете, шт.'),
     ...(p.sku ? [['Артикул', p.sku] as [string, string]] : []),
+    ...filteredSpecs.filter(([l]) => l !== 'На паллете, шт.'),
   ].slice(0, 4)
 
   const renderSpecsTable = () => (
@@ -121,7 +122,9 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
       {p.sku && (
         <div className="ux-spec-row">
           <dt>Артикул</dt>
-          <dd>{p.sku}</dd>
+          <dd>
+            <SkuCopy sku={p.sku} variant="inline" className="ux-sku-spec" />
+          </dd>
         </div>
       )}
       {filteredSpecs.map(([l, v]) => (
@@ -223,7 +226,7 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
                     {keySpecs.map(([k, v]) => (
                       <div key={k} className="ux-pdp-keyspec-row">
                         <dt>{k}</dt>
-                        <dd>{v}</dd>
+                        <dd>{k === 'Артикул' ? <SkuCopy sku={v} variant="inline" className="ux-sku-spec" /> : v}</dd>
                       </div>
                     ))}
                   </dl>

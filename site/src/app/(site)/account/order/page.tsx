@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon'
 import { OrderPayModal } from '@/components/account/OrderPayModal'
 import { shortUnit } from '@/components/cart-controls'
 import { OrderDetailSkeleton } from '@/components/Skeletons'
+import { SkuCopy } from '@/components/SkuCopy'
 import { ColorBadge, useClosingPresence } from '@/components/ui'
 import { useAccount } from '@/lib/client/auth'
 import { addToCart } from '@/lib/client/cart'
@@ -218,17 +219,20 @@ function OrderDetail() {
                   it?.vl ?? null,
                 ].filter(Boolean) as string[]
                 return (
-                  <Link key={`${l.s}-${i}`} href={`/product/${l.s}`} className="ux-order-line-row linkable" prefetch={false}>
-                    <span className="ux-order-line-thumb">
-                      {it?.i ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={`/img/p/${it.i}-240.webp`} alt="" width={60} height={60} loading="lazy" />
-                      ) : (
-                        <Icon name="box" size={20} />
-                      )}
-                    </span>
-                    <span className="ux-order-line-info">
-                      <span className="ux-order-line-top">
+                  <div key={`${l.s}-${i}`} className="ux-order-line-row linkable">
+                    <div className="ux-thumb-col">
+                      <Link href={`/product/${l.s}`} className="ux-order-line-thumb" prefetch={false} aria-hidden="true" tabIndex={-1}>
+                        {it?.i ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={`/img/p/${it.i}-240.webp`} alt="" width={60} height={60} loading="lazy" />
+                        ) : (
+                          <Icon name="box" size={20} />
+                        )}
+                      </Link>
+                      {it?.k && <SkuCopy sku={it.k} variant="under" />}
+                    </div>
+                    <div className="ux-order-line-info">
+                      <div className="ux-order-line-top">
                         <span className="ux-price-stack">
                           <span className="ux-order-line-prices">
                             <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
@@ -253,20 +257,20 @@ function OrderDetail() {
                             </>
                           )}
                         </span>
-                      </span>
-                      <span className="ux-order-line-title">
+                      </div>
+                      <Link href={`/product/${l.s}`} className="ux-order-line-title" prefetch={false}>
                         {l.name}
-                      </span>
+                      </Link>
                       {(l.color || specs.length > 0) && (
-                        <span className="ux-prow-specs">
+                        <div className="ux-prow-specs">
                           {l.color && <ColorBadge name={colorOpt?.name ?? l.color} hex={colorOpt?.hex} />}
                           {specs.map((sp, j) => (
                             <span key={j}>{sp}</span>
                           ))}
-                        </span>
+                        </div>
                       )}
-                    </span>
-                  </Link>
+                    </div>
+                  </div>
                 )
               })}
             </div>

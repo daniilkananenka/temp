@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, type CSSProperties } from 'react'
 import type { CardItem } from '@/lib/card'
 import { CardPrice, CartActionButton } from './cart-controls'
+import { SkuCopy } from './SkuCopy'
 import { ProductImage } from './ui'
 
 type SpecCol = {
@@ -112,34 +113,40 @@ function Row({ p, cols, eager }: { p: CardItem; cols: SpecCol[]; eager: boolean 
 
   return (
     <div className="ux-prow" role="row">
-      <Link
-        className="ux-prow-img"
-        href={`/product/${p.slug}`}
-        prefetch={false}
-        aria-hidden="true"
-        tabIndex={-1}
-        onClick={rememberCatalogOrigin}
-      >
-        <div
-          className="ux-media-photo"
-          style={
-            p.imgScale
-              ? ({
-                  '--img-scale': p.imgScale[0],
-                  '--img-x': `${p.imgScale[1]}%`,
-                  '--img-y': `${p.imgScale[2]}%`,
-                } as CSSProperties)
-              : undefined
-          }
+      <div className="ux-thumb-col ux-prow-thumb-col">
+        <Link
+          className="ux-prow-img"
+          href={`/product/${p.slug}`}
+          prefetch={false}
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={rememberCatalogOrigin}
         >
-          <ProductImage img={p.img} alt="" cat={p.cat} sizes="64px" eager={eager} />
-        </div>
-      </Link>
+          <div
+            className="ux-media-photo"
+            style={
+              p.imgScale
+                ? ({
+                    '--img-scale': p.imgScale[0],
+                    '--img-x': `${p.imgScale[1]}%`,
+                    '--img-y': `${p.imgScale[2]}%`,
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            <ProductImage img={p.img} alt="" cat={p.cat} sizes="64px" eager={eager} />
+          </div>
+        </Link>
+        {p.sku && <SkuCopy sku={p.sku} variant="under" className="ux-prow-sku-mob" />}
+      </div>
 
       <div className="ux-prow-body">
-        <Link className="ux-prow-title" href={`/product/${p.slug}`} prefetch={false} onClick={rememberCatalogOrigin}>
-          {p.name}
-        </Link>
+        <div className="ux-prow-title-cell">
+          <Link className="ux-prow-title" href={`/product/${p.slug}`} prefetch={false} onClick={rememberCatalogOrigin}>
+            {p.name}
+          </Link>
+          {p.sku && <SkuCopy sku={p.sku} variant="inline" className="ux-prow-sku-desk" />}
+        </div>
 
         {mobileParts.length > 0 && (
           <div className="ux-prow-specs">

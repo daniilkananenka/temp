@@ -13,6 +13,7 @@ const toItem = (p: Product): CalcItem => {
   return {
     id: p.slug,
     name: p.name,
+    sku: p.sku,
     img: p.img,
     price: p.price,
     ...(p.oldPrice ? { oldPrice: p.oldPrice, sale: p.sale } : {}),
