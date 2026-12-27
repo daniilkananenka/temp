@@ -6,7 +6,7 @@ import { Fragment, type ReactNode } from 'react'
 import { CMS_ENABLED, useCollections, resetCMS, useEdited, usePosts } from '@/lib/client/cms'
 import { useHydrated } from '@/lib/client/store'
 import { confirmDialog } from '../ConfirmDialog'
-import { Icon, LogoMark } from '../Icon'
+import { Icon, LogoStacked } from '../Icon'
 import { toast } from '../Toaster'
 
 /**
@@ -33,9 +33,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <div className="adm">
       <header className="adm-top">
         <Link href="/admin" className="adm-brand">
-          <LogoMark size={30} />
+          <LogoStacked height={36} />
           <span>
-            <b>AMINA</b>
             <span>Управление сайтом</span>
           </span>
         </Link>

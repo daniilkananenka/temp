@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { childrenOf, topCategories } from '@/lib/catalog'
 import { CatalogMenu, type MenuSection } from './CatalogMenu'
 import { AccountLink, CalculatorLink, CartLink, DesktopTopBar, SearchBox } from './header-client'
-import { LogoMark } from './Icon'
+import { LogoStacked } from './Icon'
 
 const sections: MenuSection[] = topCategories.map((t) => ({
   slug: t.slug,
@@ -16,8 +16,7 @@ export function Header() {
       <DesktopTopBar />
       <div className="wrap header-main">
         <Link className="logo" href="/" aria-label="На главную Amina">
-          <LogoMark size={36} />
-          <span className="logo-word">AMINA</span>
+          <LogoStacked height={46} />
         </Link>
         <CatalogMenu sections={sections} />
         <div className="search-slot">

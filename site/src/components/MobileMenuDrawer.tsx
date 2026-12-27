@@ -7,7 +7,7 @@ import { useContacts } from '@/lib/client/cms'
 import { useSession } from '@/lib/client/db'
 import { SOCIAL_LABEL, telHref, type Social } from '@/lib/cms-content'
 import { CATALOG_OVERLAY_EVENT } from './CatalogOverlay'
-import { Icon, LogoMark } from './Icon'
+import { Icon } from './Icon'
 import {
   MOBILE_MENU_CLOSE_EVENT,
   MOBILE_MENU_OPEN_EVENT,
@@ -116,10 +116,6 @@ export function MobileMenuDrawerHost() {
         <div className="ux-menu-drawer-backdrop" aria-hidden="true" onClick={close} />
         <div className="ux-menu-drawer-sheet">
           <div className="ux-menu-drawer-head">
-            <Link href="/" className="ux-menu-drawer-brand" aria-label="На главную Amina" onClick={() => onLinkClick('/')}>
-              <LogoMark size={28} />
-              <span>AMINA</span>
-            </Link>
             <button type="button" className="ux-circle-btn" aria-label="Закрыть меню" onClick={close}>
               <Icon name="close" size={18} />
             </button>

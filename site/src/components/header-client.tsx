@@ -12,7 +12,7 @@ import { telHref } from '@/lib/cms-content'
 import { formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
 import { openChatOverlay } from './Chat'
-import { Icon } from './Icon'
+import { Icon, LogoStacked } from './Icon'
 import {
   MOBILE_MENU_STATE_EVENT,
   NAV_INFO_LINKS,
@@ -478,6 +478,9 @@ export function MobileTopBar() {
   return (
     <div className="ux-mob-header-wrap">
       <div className="ux-mobile-top-bar">
+        <Link href="/" className="ux-mob-logo" aria-label="На главную Amina" prefetch={false}>
+          <LogoStacked height={38} />
+        </Link>
         <SearchBox />
         <button
           type="button"

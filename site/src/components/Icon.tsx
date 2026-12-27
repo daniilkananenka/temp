@@ -219,9 +219,51 @@ export function Icon({ name, size = 16, className }: { name: string; size?: numb
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--green)" />
-      <path d="M9 13h14l-1.6 10.4a2 2 0 0 1-2 1.6h-6.8a2 2 0 0 1-2-1.6z" fill="#e9f5ee" />
-      <path d="M16 13c0-3 1.6-5 4.4-5.6C20.2 10.4 18.6 12.4 16 13zm0 0c0-2.2-1.2-3.8-3.4-4.3.2 2.3 1.4 3.8 3.4 4.3z" fill="#7fd0a0" />
+      {/* Правый штрих и вершина «A» */}
+      <path d="M16 3L29 29H24.1L13.55 7.9Z" fill="var(--green)" stroke="var(--green)" strokeWidth="0.5" strokeLinejoin="round" />
+      {/* Левый штрих «A» с диагональным разрезом */}
+      <path d="M12.5 10L14.95 14.9L7.9 29H3Z" fill="var(--green)" stroke="var(--green)" strokeWidth="0.5" strokeLinejoin="round" />
+      {/* Внутренний акцентный шеврон */}
+      <path d="M16 17L22 29H18.5L16 24L13.5 29H10Z" fill="var(--clay)" stroke="var(--clay)" strokeWidth="0.5" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Полный вертикальный логотип Amina: знак «Λ» над фирменной надписью «ΛMINΛ», без подложки. */
+export function LogoStacked({ height = 46, className }: { height?: number; className?: string }) {
+  return (
+    <svg width={height} height={height} viewBox="0 0 93 93" aria-label="AMINA" role="img" className={className}>
+      {/* Знак «Λ» (пропорции 1:1 с фирменным знаком: ширина 70, высота 66.5) */}
+      <path d="M46 0L81 66.5H66.5L38.4 14.4Z" fill="var(--green)" stroke="var(--green)" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M35.5 19.9L42.75 33.7L25.5 66.5H11Z" fill="var(--green)" stroke="var(--green)" strokeWidth="0.6" strokeLinejoin="round" />
+      <path d="M46 37.9L61 66.5H50.2L46 58.5L41.8 66.5H31Z" fill="var(--clay)" stroke="var(--clay)" strokeWidth="0.6" strokeLinejoin="round" />
+      {/* Надпись «ΛMINΛ» (ширина 93, высота 20, зазор 5.5) */}
+      <g fill="var(--ink)">
+        <path d="M0 92L7.7 72H11.8L19.5 92H15.2L9.75 77.2L4.3 92Z" />
+        <path d="M21 92L25 72H29L33 84.5L37 72H41L44.5 92H40.5L38.2 78.2L34.6 89.2H31.4L27.8 78.2L25.2 92Z" />
+        <path d="M48.5 72H52.5V92H48.5Z" />
+        <path d="M56 92V72H60L66.5 85.2V72H70.5V92H66.5L60 78.8V92Z" />
+        <path d="M73.5 92L81.2 72H85.3L93 92H88.7L83.25 77.2L77.8 92Z" />
+      </g>
+    </svg>
+  )
+}
+
+/** Логотип-название AMINA в фирменном геометрическом стиле (без перекладины у «A»). */
+export function LogoWordmark({ height = 17, className }: { height?: number; className?: string }) {
+  const width = Math.round((height * 111) / 28)
+  return (
+    <svg width={width} height={height} viewBox="0 0 111 28" fill="currentColor" aria-label="AMINA" role="img" className={className}>
+      {/* A */}
+      <path d="M0 26L8.2 2H12.8L21 26H16L10.5 9.2L5 26Z" />
+      {/* M */}
+      <path d="M24 26V2H29.5L36.5 17.5L43.5 2H49V26H44.2V10.5L38.4 23.5H34.6L28.8 10.5V26Z" />
+      {/* I */}
+      <path d="M55 2H60V26H55Z" />
+      {/* N */}
+      <path d="M66 26V2H70.8L82.2 18.2V2H87V26H82.2L70.8 9.8V26Z" />
+      {/* A */}
+      <path d="M90 26L98.2 2H102.8L111 26H106L100.5 9.2L95 26Z" />
     </svg>
   )
 }
