@@ -9,10 +9,18 @@ import { formatMoney, fmtQty, nextTier, normalizeQty, packOf, packWord, roundMon
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 
+export const shortUnit = (unit?: string) => {
+  if (!unit || unit === 'шт') return 'шт.'
+  if (unit === 'упак') return 'уп.'
+  if (unit === 'рулон') return 'рул.'
+  return unit
+}
+
 export function CartStepper({
   qty,
   minOrder,
   step,
+  unit = 'шт',
   onChange,
   size = 'sm',
   className = '',
@@ -23,6 +31,7 @@ export function CartStepper({
   qty: number
   minOrder: number
   step: number
+  unit?: string
   onChange: (nextQty: number) => void
   size?: 'sm' | 'lg'
   className?: string
@@ -31,8 +40,10 @@ export function CartStepper({
   onAnimationEnd?: () => void
 }) {
   const pack = packOf(step)
-  const inc = pack > 1 ? pack : Math.max(1, minOrder)
+  const boxed = pack > 1
+  const inc = boxed ? pack : Math.max(1, minOrder)
   const minQty = normalizeQty(1, minOrder, step)
+  const packs = boxed ? Math.max(1, Math.round(qty / pack)) : qty
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
 
@@ -40,9 +51,9 @@ export function CartStepper({
     setEditing(false)
     const trimmed = rawStr.trim()
     if (!trimmed) return
-    const raw = Number(trimmed)
-    if (!Number.isFinite(raw)) return
-    if (raw <= 0) {
+    const rawNum = Number(trimmed)
+    if (!Number.isFinite(rawNum)) return
+    if (rawNum <= 0) {
       if (preventZero) {
         if (qty !== minQty) onChange(minQty)
         return
@@ -50,17 +61,19 @@ export function CartStepper({
       onChange(0)
       return
     }
-    const next = normalizeQty(raw, minOrder, step)
+    const rawUnits = boxed ? Math.round(rawNum) * pack : rawNum
+    const next = normalizeQty(rawUnits, minOrder, step)
     if (next !== qty) onChange(next)
-    if (next !== raw) {
+    if (!boxed && next !== rawUnits) {
       toast({ text: `Округлено до кратности упаковки: ${fmtQty(next)}`, key: 'qty-round', duration: 2200 })
     }
   }
 
   const baseFromState = () => {
     if (!editing) return qty
-    const raw = Number(draft.trim())
-    return draft.trim() && Number.isFinite(raw) && raw > 0 ? normalizeQty(raw, minOrder, step) : qty
+    const rawNum = Number(draft.trim())
+    if (!draft.trim() || !Number.isFinite(rawNum) || rawNum <= 0) return qty
+    return normalizeQty(boxed ? Math.round(rawNum) * pack : rawNum, minOrder, step)
   }
 
   const atMin = preventZero && qty <= minQty
@@ -85,6 +98,8 @@ export function CartStepper({
     onChange(base + inc)
   }
 
+  const uLabel = shortUnit(unit)
+
   return (
     <div
       className={`ux-stepper ${size === 'lg' ? 'lg' : 'sm'} ${className}`}
@@ -108,11 +123,11 @@ export function CartStepper({
         pattern="[0-9]*"
         autoComplete="off"
         className="ux-step-input"
-        aria-label="Количество"
-        value={editing ? draft : fmtQty(qty)}
+        aria-label={boxed ? 'Количество упаковок' : 'Количество'}
+        value={editing ? draft : boxed ? `${fmtQty(packs)} уп.` : `${fmtQty(qty)} ${uLabel}`}
         onFocus={(e) => {
           setEditing(true)
-          setDraft(String(qty))
+          setDraft(String(boxed ? packs : qty))
           const el = e.currentTarget
           requestAnimationFrame(() => el.select())
         }}
@@ -149,6 +164,7 @@ export function CartActionButton({
   s,
   minOrder,
   step,
+  unit = 'шт',
   color,
   size = 'sm',
   className = '',
@@ -156,6 +172,7 @@ export function CartActionButton({
   s: string
   minOrder: number
   step: number
+  unit?: string
   color?: string
   size?: 'sm' | 'lg'
   className?: string
@@ -165,6 +182,9 @@ export function CartActionButton({
   const normColor = color && color !== BASE_COLOR ? color : undefined
   const line = cart.find((x) => x.s === s && (x.c ?? undefined) === normColor)
   const qty = line?.q ?? 0
+  const pack = packOf(step)
+  const initial = normalizeQty(minOrder, minOrder, step)
+  const addLabel = pack > 1 ? `${Math.max(1, Math.round(initial / pack))} уп.` : `${fmtQty(initial)} ${shortUnit(unit)}`
 
   if (qty > 0) {
     return (
@@ -172,6 +192,7 @@ export function CartActionButton({
         qty={qty}
         minOrder={minOrder}
         step={step}
+        unit={unit}
         size={size}
         className={`${className}${morph === 'to-stepper' ? ' ux-morph-stepper' : ''}`}
         onChange={(next) => {
@@ -189,19 +210,22 @@ export function CartActionButton({
     <button
       type="button"
       className={`ux-cart-btn ${size === 'lg' ? 'lg' : 'sm'} ${className}${morph === 'to-btn' ? ' ux-morph-btn' : ''}`}
-      aria-label="В корзину"
-      title="В корзину"
+      aria-label={`В корзину: ${addLabel}`}
+      title={`В корзину: ${addLabel}`}
       onAnimationEnd={() => {
         if (morph === 'to-btn') setMorph(null)
       }}
       onClick={() => {
-        const initial = normalizeQty(minOrder, minOrder, step)
         setMorph('to-stepper')
         addToCart([{ s, q: initial, c: normColor }])
       }}
     >
       <Icon name="cart" size={size === 'lg' ? 18 : 15} />
-      <span>В корзину</span>
+      <span className="ux-cart-btn-txt">
+        <span className="ux-cart-btn-verb">В корзину </span>
+        <span className="ux-cart-btn-sep" aria-hidden="true">· </span>
+        <span className="ux-cart-btn-qty">{addLabel}</span>
+      </span>
     </button>
   )
 }
@@ -295,18 +319,47 @@ export function StockChip({ stock }: { stock: 'in' | 'order' }) {
  * Современная строка цены в стиле маркетплейсов (WB / Ozon):
  * Акцентная цена, зачёркнутая старая цена, компактная плашка скидки.
  */
-export function CardPrice({ price, old, sale }: { price: number; unit?: string; old?: number; sale?: number }) {
+export function CardPrice({
+  price,
+  unit,
+  step = 1,
+  old,
+  sale,
+}: {
+  price: number
+  unit?: string
+  step?: number
+  old?: number
+  sale?: number
+}) {
   const my = useContractDiscount()
   const baseOld = old && old > price ? old : price
   const finalPrice = my ? roundMoney(price * (1 - my.pct / 100)) : price
   const hasDiscount = finalPrice < baseOld
   const totalPct = hasDiscount ? Math.round((1 - finalPrice / baseOld) * 100) : sale ?? 0
+  const pack = packOf(step)
+  const uLabel = shortUnit(unit)
 
   return (
-    <div className="ux-price-row">
-      <span className={`ux-price-main${hasDiscount ? ' sale' : ''}`}>{formatMoney(finalPrice)}</span>
-      {hasDiscount && <s className="ux-price-old">{formatMoney(baseOld)}</s>}
-      {totalPct > 0 && <span className="ux-disc-badge">−{totalPct}%</span>}
+    <div className="ux-price-stack">
+      <div className="ux-price-row">
+        <span className={`ux-price-main${hasDiscount ? ' sale' : ''}`}>
+          {formatMoney(finalPrice)}
+          {unit && <span className="ux-price-unit"> / {uLabel}</span>}
+        </span>
+        {pack > 1 && (
+          <span className="ux-price-pack">
+            <span className="ux-price-pack-dot" aria-hidden="true">· </span>
+            уп. {fmtQty(pack)} {uLabel}
+          </span>
+        )}
+      </div>
+      {(hasDiscount || totalPct > 0) && (
+        <div className="ux-price-sale-row">
+          {hasDiscount && <s className="ux-price-old">{formatMoney(baseOld)}</s>}
+          {totalPct > 0 && <span className="ux-disc-badge">−{totalPct}%</span>}
+        </div>
+      )}
     </div>
   )
 }

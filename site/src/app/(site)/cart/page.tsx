@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { openAuthDialog } from '@/components/AuthForms'
 import { openCatalogOverlay } from '@/components/CatalogOverlay'
 import { openCheckoutOverlay } from '@/components/CheckoutOverlay'
-import { CartStepper } from '@/components/cart-controls'
+import { CartStepper, shortUnit } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import { toast } from '@/components/Toaster'
 import { ColorBadge } from '@/components/ui'
@@ -17,7 +17,7 @@ import { BASE_COLOR } from '@/lib/cms-content'
 import { findColorOpt, useColors } from '@/lib/client/cms'
 import { useSession } from '@/lib/client/db'
 import { useHydrated } from '@/lib/client/store'
-import { formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
+import { fmtQty, formatMoney, roundMoney, unitPrice, withMarkup } from '@/lib/pricing'
 
 /**
  * Корзина в нативном стиле мобильного маркетплейса (WB / Ozon):
@@ -151,8 +151,9 @@ export default function CartPage() {
               </div>
 
               <div className="ux-cart-list">
-                {rows.map(({ key, l, it, colorOpt, old, total, specs, checked }) => {
+                {rows.map(({ key, l, it, colorOpt, up, old, total, specs, checked }) => {
                   const oldTotal = old > 0 ? roundMoney(old * l.q) : 0
+                  const uLabel = shortUnit(it.u)
 
                   return (
                     <article className={`ux-cart-row${checked ? '' : ' unchecked'}`} key={key}>
@@ -181,9 +182,15 @@ export default function CartPage() {
 
                       <div className="ux-cart-info">
                         <div className="ux-cart-price-head">
-                          <div className="ux-price-row">
-                            <span className={`ux-cart-price${oldTotal > 0 ? ' sale' : ''}`}>{formatMoney(total)}</span>
-                            {oldTotal > 0 && <s className="ux-price-old">{formatMoney(oldTotal)}</s>}
+                          <div className="ux-price-stack">
+                            <div className="ux-price-row">
+                              <span className={`ux-cart-price${oldTotal > 0 ? ' sale' : ''}`}>{formatMoney(total)}</span>
+                              {oldTotal > 0 && <s className="ux-price-old">{formatMoney(oldTotal)}</s>}
+                            </div>
+                            <span className="ux-cart-unit-meta">
+                              {formatMoney(up)} / {uLabel}
+                              {it.st > 1 ? ` · уп. ${fmtQty(it.st)} ${uLabel}` : ''}
+                            </span>
                           </div>
                           <button
                             type="button"
@@ -215,6 +222,7 @@ export default function CartPage() {
                             qty={l.q}
                             minOrder={it.m}
                             step={it.st}
+                            unit={it.u}
                             size="sm"
                             preventZero
                             ariaLabel="Количество"

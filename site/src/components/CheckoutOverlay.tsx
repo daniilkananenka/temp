@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { openCatalogOverlay } from '@/components/CatalogOverlay'
+import { shortUnit } from '@/components/cart-controls'
 import { Icon } from '@/components/Icon'
 import type { Picked } from '@/components/MapPicker'
 import { toast } from '@/components/Toaster'
@@ -764,12 +765,29 @@ export function CheckoutFlow({
                             </span>
                             <span className="ux-order-line-info">
                               <span className="ux-order-line-top">
-                                <span className="ux-order-line-prices">
-                                  <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
-                                  {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                                <span className="ux-price-stack">
+                                  <span className="ux-order-line-prices">
+                                    <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
+                                    {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                                  </span>
+                                  <span className="ux-order-line-unit">
+                                    {formatMoney(upFinal)} / {shortUnit(l.item.u)}
+                                    {l.item.st > 1 ? ` · уп. ${fmtQty(l.item.st)} ${shortUnit(l.item.u)}` : ''}
+                                  </span>
                                 </span>
                                 <span className="ux-order-line-qty">
-                                  {fmtQty(l.qty)} {l.item.u}.
+                                  {l.item.st > 1 ? (
+                                    <>
+                                      <span>{fmtQty(Math.round(l.qty / l.item.st))} уп.</span>
+                                      <small>
+                                        {fmtQty(l.qty)} {shortUnit(l.item.u)}
+                                      </small>
+                                    </>
+                                  ) : (
+                                    <>
+                                      {fmtQty(l.qty)} {shortUnit(l.item.u)}
+                                    </>
+                                  )}
                                 </span>
                               </span>
                               <span className="ux-order-line-title">

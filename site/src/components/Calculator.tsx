@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculate, type CalcBreakdownRow, type CalcItem, type CalcLine } from '@/lib/calc'
 import { addToCart } from '@/lib/client/cart'
-import { formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
+import { fmtQty, formatMoney, normalizeQty, tierDiscount } from '@/lib/pricing'
+import { shortUnit } from './cart-controls'
 import { Icon } from './Icon'
 import { toast } from './Toaster'
 import { ProductImage, useClosingPresence } from './ui'
@@ -267,7 +268,8 @@ function CalcPickerOverlay({ config, onClose }: { config: PickerConfig; onClose:
                         <span className="ux-calc-pick-name">{item.name}</span>
                         <ItemSpecRow item={item} />
                         <span className="ux-calc-picker-price">
-                          {formatMoney(item.price)} / {item.unit}
+                          {formatMoney(item.price)} / {shortUnit(item.unit)}
+                          {item.step && item.step > 1 ? ` · уп. ${fmtQty(item.step)} ${shortUnit(item.unit)}` : ''}
                         </span>
                       </span>
                       {selected && <Icon name="check" size={18} className="ux-buyer-tick" />}
@@ -750,11 +752,30 @@ export function Calculator(props: Props) {
                           <div className="ux-calc-res-body">
                             <div className="ux-calc-res-top">
                               <span className="ux-calc-res-prices">
-                                <b className="ux-calc-res-price">{formatMoney(line.unitPrice)}</b>
+                                <b className="ux-calc-res-price">
+                                  {formatMoney(line.unitPrice)}
+                                  <span className="ux-price-unit"> / {shortUnit(line.item.unit)}</span>
+                                </b>
+                                {line.item.step && line.item.step > 1 && (
+                                  <span className="ux-price-pack">
+                                    · уп. {fmtQty(line.item.step)} {shortUnit(line.item.unit)}
+                                  </span>
+                                )}
                                 {hasDisc && <s className="ux-calc-res-old">{formatMoney(line.baseUnitPrice)}</s>}
                               </span>
                               <span className="ux-calc-res-qty">
-                                {line.qty.toLocaleString('ru-RU')} {line.item.unit}.
+                                {line.item.step && line.item.step > 1 ? (
+                                  <>
+                                    <span>{fmtQty(Math.round(line.qty / line.item.step))} уп.</span>
+                                    <small>
+                                      {fmtQty(line.qty)} {shortUnit(line.item.unit)}
+                                    </small>
+                                  </>
+                                ) : (
+                                  <>
+                                    {fmtQty(line.qty)} {shortUnit(line.item.unit)}
+                                  </>
+                                )}
                               </span>
                             </div>
                             <div className="ux-calc-res-name">{line.item.name}</div>

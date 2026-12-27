@@ -108,11 +108,11 @@ export function ProductCard({ p, eager = false }: { p: CardItem; eager?: boolean
       </Link>
 
       <div className="ux-pcard-body">
-        <CardPrice price={p.price} old={p.old} sale={p.sale} />
+        <CardPrice price={p.price} unit={p.unit} step={p.step} old={p.old} sale={p.sale} />
         <Link href={`/product/${p.slug}`} className="ux-pcard-name" prefetch={false} onClick={rememberCatalogOrigin}>
           {p.name}
         </Link>
-        <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} className="btn-block" />
+        <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} unit={p.unit} className="btn-block" />
       </div>
     </article>
   )

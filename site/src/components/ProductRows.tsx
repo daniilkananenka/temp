@@ -6,28 +6,11 @@ import type { CardItem } from '@/lib/card'
 import { CardPrice, CartActionButton } from './cart-controls'
 import { ProductImage } from './ui'
 
-const SHAPE_LABEL: Record<string, string> = {
-  round: 'Круглая',
-  square: 'Квадратная',
-  tall: 'Высокая',
-}
-
 type SpecCol = {
-  key: 'vol' | 'dims' | 'shape' | 'execution' | 'density'
+  key: 'vol' | 'dims'
   label: string
   track: string
   get: (p: CardItem) => string | null
-}
-
-const getExecution = (p: CardItem): string | null => {
-  if (p.badge === 'ЛИТОЙ' || p.material === 'Литые') return 'Литой'
-  if (p.badge === 'ФОРМОВАННЫЙ' || p.material === 'Формованные') return 'Мягкий'
-  return null
-}
-
-const getDensity = (p: CardItem): string | null => {
-  if (p.badge && /г\/м²|g\/m/i.test(p.badge)) return p.badge
-  return null
 }
 
 const volColumnLabel = (source: CardItem[]): string => {
@@ -49,7 +32,7 @@ const detectColumns = (source: CardItem[]): SpecCol[] => {
     cols.push({
       key: 'vol',
       label: volColumnLabel(source),
-      track: 'minmax(72px, 0.55fr)',
+      track: 'minmax(74px, 0.46fr)',
       get: (p) => p.volLabel ?? null,
     })
   }
@@ -57,32 +40,8 @@ const detectColumns = (source: CardItem[]): SpecCol[] => {
     cols.push({
       key: 'dims',
       label: 'Размеры',
-      track: 'minmax(120px, 0.85fr)',
+      track: 'minmax(110px, 0.72fr)',
       get: (p) => p.dims ?? null,
-    })
-  }
-  if (source.some((p) => Boolean(p.shape && SHAPE_LABEL[p.shape]))) {
-    cols.push({
-      key: 'shape',
-      label: 'Форма',
-      track: 'minmax(90px, 0.58fr)',
-      get: (p) => (p.shape ? SHAPE_LABEL[p.shape] ?? p.shape : null),
-    })
-  }
-  if (source.some((p) => Boolean(getExecution(p)))) {
-    cols.push({
-      key: 'execution',
-      label: 'Исполнение',
-      track: 'minmax(88px, 0.55fr)',
-      get: getExecution,
-    })
-  }
-  if (source.some((p) => Boolean(getDensity(p)))) {
-    cols.push({
-      key: 'density',
-      label: 'Плотность',
-      track: 'minmax(84px, 0.55fr)',
-      get: getDensity,
     })
   }
   return cols
@@ -105,11 +64,11 @@ export function ProductRows({ items, columnSource }: { items: CardItem[]; column
   const gridCols = useMemo(
     () =>
       [
-        '56px',
-        'minmax(180px, 2fr)',
+        '64px',
+        'minmax(200px, 2.2fr)',
         ...cols.map((c) => c.track),
-        'minmax(98px, 0.6fr)',
-        '122px',
+        'minmax(114px, 0.68fr)',
+        '152px',
       ].join(' '),
     [cols],
   )
@@ -203,10 +162,10 @@ function Row({ p, cols, eager }: { p: CardItem; cols: SpecCol[]; eager: boolean 
 
         <div className="ux-prow-foot">
           <div className="ux-prow-price-cell" role="cell">
-            <CardPrice price={p.price} old={p.old} sale={p.sale} />
+            <CardPrice price={p.price} unit={p.unit} step={p.step} old={p.old} sale={p.sale} />
           </div>
           <div className="ux-prow-action" role="cell">
-            <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} />
+            <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} unit={p.unit} />
           </div>
         </div>
       </div>

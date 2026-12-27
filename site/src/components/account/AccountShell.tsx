@@ -60,9 +60,8 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
               <Icon name="user" size={20} />
             </div>
             <div className="ux-acc-sb-who">
-              <span className="ux-acc-sb-title">Профиль</span>
+              <span className="ux-acc-sb-title">{user.name || 'Профиль'}</span>
               <span className="ux-acc-sb-phone">{user.phone}</span>
-              {user.name && <span className="ux-acc-sb-name">{user.name}</span>}
             </div>
           </div>
 

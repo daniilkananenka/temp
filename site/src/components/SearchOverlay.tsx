@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { IndexItem } from '@/lib/catalog'
 import { loadIndex, searchIndex } from '@/lib/client/catalog-index'
-import { formatMoney } from '@/lib/pricing'
+import { fmtQty, formatMoney } from '@/lib/pricing'
+import { shortUnit } from './cart-controls'
 import { Icon } from './Icon'
 
 const OPEN_EVENT = 'amina:open-search-overlay'
@@ -141,7 +142,17 @@ export function SearchOverlayHost() {
                         </span>
                       )}
                     </span>
-                    <span className="ux-so-price">{formatMoney(r.p)}</span>
+                    <span className="ux-so-price-stack">
+                      <span className="ux-so-price">
+                        {formatMoney(r.p)}
+                        <span className="ux-price-unit"> / {shortUnit(r.u)}</span>
+                      </span>
+                      {r.st > 1 && (
+                        <span className="ux-price-pack">
+                          уп. {fmtQty(r.st)} {shortUnit(r.u)}
+                        </span>
+                      )}
+                    </span>
                   </Link>
                 )
               })}

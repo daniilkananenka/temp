@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { openChatOverlay } from '@/components/Chat'
 import { Icon } from '@/components/Icon'
 import { OrderPayModal } from '@/components/account/OrderPayModal'
+import { shortUnit } from '@/components/cart-controls'
 import { OrderDetailSkeleton } from '@/components/Skeletons'
 import { ColorBadge, useClosingPresence } from '@/components/ui'
 import { useAccount } from '@/lib/client/auth'
@@ -228,12 +229,29 @@ function OrderDetail() {
                     </span>
                     <span className="ux-order-line-info">
                       <span className="ux-order-line-top">
-                        <span className="ux-order-line-prices">
-                          <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
-                          {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                        <span className="ux-price-stack">
+                          <span className="ux-order-line-prices">
+                            <b className={oldLineTotal ? 'sale' : ''}>{formatMoney(lineTotal)}</b>
+                            {oldLineTotal > 0 && <s>{formatMoney(oldLineTotal)}</s>}
+                          </span>
+                          <span className="ux-order-line-unit">
+                            {formatMoney(l.price)} / {shortUnit(l.unit)}
+                            {it && it.st > 1 ? ` · уп. ${fmtQty(it.st)} ${shortUnit(l.unit)}` : ''}
+                          </span>
                         </span>
                         <span className="ux-order-line-qty">
-                          {fmtQty(l.qty)} {l.unit}.
+                          {it && it.st > 1 ? (
+                            <>
+                              <span>{fmtQty(Math.round(l.qty / it.st))} уп.</span>
+                              <small>
+                                {fmtQty(l.qty)} {shortUnit(l.unit)}
+                              </small>
+                            </>
+                          ) : (
+                            <>
+                              {fmtQty(l.qty)} {shortUnit(l.unit)}
+                            </>
+                          )}
                         </span>
                       </span>
                       <span className="ux-order-line-title">

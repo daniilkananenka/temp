@@ -9,7 +9,7 @@ import { useContractDiscount } from '@/lib/client/auth'
 import { useCart } from '@/lib/client/cart'
 import { useColorsFor } from '@/lib/client/cms'
 import { formatMoney, fmtQty, packOf, roundMoney, tierDiscount, TIERS, unitPrice, withMarkup } from '@/lib/pricing'
-import { CartActionButton } from './cart-controls'
+import { CartActionButton, shortUnit } from './cart-controls'
 import { Icon } from './Icon'
 import { ProductCard } from './ProductCard'
 import { ProductImage } from './ui'
@@ -167,12 +167,25 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
             {/* Правая колонка: цена → цвет → название и характеристики → скидки → кнопка «В корзину» */}
             <div className="ux-pdp-info-col">
               <div className="ux-pdp-price-card">
-                <div className="ux-pdp-price-line">
-                  <span className={`ux-pdp-price-main${totalDiscountPct > 0 ? ' sale' : ''}`}>
-                    {formatMoney(finalUnitPrice)}
-                  </span>
-                  {totalDiscountPct > 0 && <s className="ux-pdp-price-old">{formatMoney(originalBasePrice)}</s>}
-                  {totalDiscountPct > 0 && <span className="ux-disc-badge lg">−{totalDiscountPct}%</span>}
+                <div className="ux-price-stack">
+                  <div className="ux-pdp-price-line">
+                    <span className={`ux-pdp-price-main${totalDiscountPct > 0 ? ' sale' : ''}`}>
+                      {formatMoney(finalUnitPrice)}
+                      <span className="ux-price-unit lg"> / {shortUnit(p.unit)}</span>
+                    </span>
+                    {p.step > 1 && (
+                      <span className="ux-price-pack lg">
+                        <span className="ux-price-pack-dot" aria-hidden="true">· </span>
+                        уп. {fmtQty(p.step)} {shortUnit(p.unit)}
+                      </span>
+                    )}
+                  </div>
+                  {totalDiscountPct > 0 && (
+                    <div className="ux-price-sale-row">
+                      <s className="ux-pdp-price-old">{formatMoney(originalBasePrice)}</s>
+                      <span className="ux-disc-badge lg">−{totalDiscountPct}%</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -233,7 +246,7 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
 
               <div className="ux-pdp-desktop-buy">
                 <div className="ux-pdp-desktop-buy-cta">
-                  <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} color={normColor} size="lg" className="btn-block" />
+                  <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} unit={p.unit} color={normColor} size="lg" className="btn-block" />
                 </div>
               </div>
 
@@ -292,14 +305,21 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
       <div className="ux-pdp-sticky-mobile">
         <div className="ux-pdp-bar">
           <div className="ux-pdp-bar-price">
-            {totalDiscountPct > 0 && <span className="ux-disc-badge lg">−{totalDiscountPct}%</span>}
             <div className="ux-pdp-bar-nums">
-              {totalDiscountPct > 0 && <s className="ux-price-old">{formatMoney(originalBasePrice)}</s>}
-              <span className={`ux-pdp-bar-cur${totalDiscountPct > 0 ? ' sale' : ''}`}>{formatMoney(finalUnitPrice)}</span>
+              {totalDiscountPct > 0 && (
+                <div className="ux-price-sale-row">
+                  <s className="ux-price-old">{formatMoney(originalBasePrice)}</s>
+                  <span className="ux-disc-badge">−{totalDiscountPct}%</span>
+                </div>
+              )}
+              <span className={`ux-pdp-bar-cur${totalDiscountPct > 0 ? ' sale' : ''}`}>
+                {formatMoney(finalUnitPrice)}
+                <span className="ux-price-unit"> / {shortUnit(p.unit)}</span>
+              </span>
             </div>
           </div>
           <div className="ux-pdp-bar-cta">
-            <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} color={normColor} size="lg" className="btn-block" />
+            <CartActionButton s={p.slug} minOrder={p.minOrder} step={p.step} unit={p.unit} color={normColor} size="lg" className="btn-block" />
           </div>
         </div>
       </div>

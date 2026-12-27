@@ -10,8 +10,9 @@ import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index
 import { useContacts } from '@/lib/client/cms'
 import { logout, useSession } from '@/lib/client/db'
 import { telHref } from '@/lib/cms-content'
-import { formatMoney } from '@/lib/pricing'
+import { fmtQty, formatMoney } from '@/lib/pricing'
 import { openAuthDialog } from './AuthForms'
+import { shortUnit } from './cart-controls'
 import { openChatOverlay } from './Chat'
 import { Icon, LogoStacked } from './Icon'
 import {
@@ -330,7 +331,17 @@ function SearchSuggestions({
                             </span>
                           )}
                         </span>
-                        <span className="sg-price">{formatMoney(r.p)}</span>
+                        <span className="sg-price-stack">
+                          <span className="sg-price">
+                            {formatMoney(r.p)}
+                            <span className="ux-price-unit"> / {shortUnit(r.u)}</span>
+                          </span>
+                          {r.st > 1 && (
+                            <span className="ux-price-pack">
+                              уп. {fmtQty(r.st)} {shortUnit(r.u)}
+                            </span>
+                          )}
+                        </span>
                       </Link>
                     </li>
                   )
