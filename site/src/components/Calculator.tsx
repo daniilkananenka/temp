@@ -169,11 +169,14 @@ function CalcPickerOverlay({ config, onClose }: { config: PickerConfig; onClose:
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => {
+      document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose])
@@ -196,84 +199,91 @@ function CalcPickerOverlay({ config, onClose }: { config: PickerConfig; onClose:
   }, [config.items, config.potTabs, mat, q])
 
   return (
-    <div className="ux-search-overlay ux-calc-picker-overlay" role="dialog" aria-modal="true" aria-label={config.title}>
-      <div className="ux-so-bar">
-        <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={onClose}>
-          <Icon name="back" size={18} />
-        </button>
-        <div className="ux-so-input-wrap">
-          <Icon name="search" size={17} className="ux-so-ic" />
-          <input
-            ref={inputRef}
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={config.placeholder}
-            autoComplete="off"
-          />
-          {q && (
-            <button type="button" className="ux-so-clear" aria-label="Очистить" onClick={() => setQ('')}>
-              <Icon name="close" size={13} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="ux-so-body">
-        {config.potTabs && (
-          <div className="ux-sheet-card ux-calc-picker-tabs-sheet">
-            <div className="ux-calc-pills" role="group" aria-label="Тип горшка">
-              <button type="button" className={`ux-calc-pill${mat === 'all' ? ' on' : ''}`} onClick={() => setMat('all')}>
-                Все
+    <div
+      className="ux-calc-picker-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="ux-search-overlay ux-calc-picker-overlay" role="dialog" aria-modal="true" aria-label={config.title}>
+        <div className="ux-so-bar">
+          <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={onClose}>
+            <Icon name="back" size={18} />
+          </button>
+          <div className="ux-so-input-wrap">
+            <Icon name="search" size={17} className="ux-so-ic" />
+            <input
+              ref={inputRef}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={config.placeholder}
+              autoComplete="off"
+            />
+            {q && (
+              <button type="button" className="ux-so-clear" aria-label="Очистить" onClick={() => setQ('')}>
+                <Icon name="close" size={13} />
               </button>
-              <button type="button" className={`ux-calc-pill${mat === 'soft' ? ' on' : ''}`} onClick={() => setMat('soft')}>
-                Мягкие
-              </button>
-              <button type="button" className={`ux-calc-pill${mat === 'hard' ? ' on' : ''}`} onClick={() => setMat('hard')}>
-                Литые
-              </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
-        <div className="ux-sheet-card ux-calc-picker-list-sheet">
-          {filtered.length > 0 ? (
-            <div className="ux-calc-picker-list">
-              {filtered.map((item) => {
-                const selected = item.id === config.selectedId
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`ux-calc-picker-row${selected ? ' on' : ''}`}
-                    onClick={() => {
-                      config.onSelect(item.id)
-                      onClose()
-                    }}
-                  >
-                    <span className="ux-calc-pick-img">
-                      <ProductImage img={item.img ?? null} alt="" cat={item.cat ?? 'gorshki-litye'} sizes="60px" />
-                    </span>
-                    <span className="ux-calc-pick-body">
-                      <span className="ux-calc-pick-name">{item.name}</span>
-                      <ItemSpecRow item={item} />
-                      <span className="ux-calc-picker-price">
-                        {formatMoney(item.price)} / {item.unit}
-                      </span>
-                    </span>
-                    {selected && <Icon name="check" size={18} className="ux-buyer-tick" />}
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="ux-so-empty">
-              <span className="ux-empty-ic">
-                <Icon name="search" size={26} />
-              </span>
-              <h2 className="ux-empty-title">Ничего не нашлось по запросу</h2>
+        <div className="ux-so-body">
+          {config.potTabs && (
+            <div className="ux-sheet-card ux-calc-picker-tabs-sheet">
+              <div className="ux-calc-pills" role="group" aria-label="Тип горшка">
+                <button type="button" className={`ux-calc-pill${mat === 'all' ? ' on' : ''}`} onClick={() => setMat('all')}>
+                  Все
+                </button>
+                <button type="button" className={`ux-calc-pill${mat === 'soft' ? ' on' : ''}`} onClick={() => setMat('soft')}>
+                  Мягкие
+                </button>
+                <button type="button" className={`ux-calc-pill${mat === 'hard' ? ' on' : ''}`} onClick={() => setMat('hard')}>
+                  Литые
+                </button>
+              </div>
             </div>
           )}
+
+          <div className="ux-sheet-card ux-calc-picker-list-sheet">
+            {filtered.length > 0 ? (
+              <div className="ux-calc-picker-list">
+                {filtered.map((item) => {
+                  const selected = item.id === config.selectedId
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`ux-calc-picker-row${selected ? ' on' : ''}`}
+                      onClick={() => {
+                        config.onSelect(item.id)
+                        onClose()
+                      }}
+                    >
+                      <span className="ux-calc-pick-img">
+                        <ProductImage img={item.img ?? null} alt="" cat={item.cat ?? 'gorshki-litye'} sizes="60px" />
+                      </span>
+                      <span className="ux-calc-pick-body">
+                        <span className="ux-calc-pick-name">{item.name}</span>
+                        <ItemSpecRow item={item} />
+                        <span className="ux-calc-picker-price">
+                          {formatMoney(item.price)} / {item.unit}
+                        </span>
+                      </span>
+                      {selected && <Icon name="check" size={18} className="ux-buyer-tick" />}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="ux-so-empty">
+                <span className="ux-empty-ic">
+                  <Icon name="search" size={26} />
+                </span>
+                <h2 className="ux-empty-title">Ничего не нашлось по запросу</h2>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

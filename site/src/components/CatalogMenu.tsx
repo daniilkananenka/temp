@@ -3,19 +3,20 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { CATALOG_OVERLAY_EVENT, type MenuSection } from './CatalogOverlay'
+import { CATALOG_OVERLAY_EVENT, MenuCollections, type MenuSection } from './CatalogOverlay'
 import { Icon } from './Icon'
 import { categoryMeta } from './nav-data'
 
 export type { MenuSection }
 
 /**
- * Каталог в шапке на компьютере: открывает оверлей только с раскрытыми категориями и подкатегориями (без подборок).
+ * Каталог в шапке на компьютере: раскрывается при наведении, а при клике открывает страницу /catalog.
  */
 export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
   const [open, setOpen] = useState(false)
   const [backdropTop, setBackdropTop] = useState(0)
   const root = useRef<HTMLDivElement>(null)
+  const leaveTimer = useRef<number | null>(null)
   const pathname = usePathname()
 
   const measureTop = () => {
@@ -25,17 +26,43 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
     setBackdropTop(Math.max(0, Math.round(rect.bottom)))
   }
 
-  useEffect(() => setOpen(false), [pathname])
+  const clearLeaveTimer = () => {
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current)
+      leaveTimer.current = null
+    }
+  }
+
+  const openMenu = () => {
+    clearLeaveTimer()
+    measureTop()
+    setOpen(true)
+  }
+
+  const scheduleClose = () => {
+    clearLeaveTimer()
+    leaveTimer.current = window.setTimeout(() => {
+      setOpen(false)
+      leaveTimer.current = null
+    }, 160)
+  }
+
+  useEffect(() => {
+    clearLeaveTimer()
+    setOpen(false)
+  }, [pathname])
+
+  useEffect(() => () => clearLeaveTimer(), [])
 
   useEffect(() => {
     const onOpen = () => {
       if (typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches) {
-        measureTop()
-        setOpen(true)
+        openMenu()
       }
     }
     window.addEventListener(CATALOG_OVERLAY_EVENT, onOpen)
     return () => window.removeEventListener(CATALOG_OVERLAY_EVENT, onOpen)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -56,30 +83,53 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
     }
   }, [open])
 
+  const canHover = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (min-width: 761px)').matches
+
   return (
-    <div className="cmenu" ref={root}>
-      <button
-        type="button"
+    <div
+      className="cmenu"
+      ref={root}
+      onMouseEnter={() => {
+        if (canHover()) openMenu()
+      }}
+      onMouseLeave={() => {
+        if (canHover()) scheduleClose()
+      }}
+    >
+      <Link
+        href="/catalog"
+        prefetch={false}
         className={`ux-catalog-btn${open ? ' open' : ''}`}
         aria-expanded={open}
         aria-controls="catalog-menu"
         onClick={() => {
-          if (!open) measureTop()
-          setOpen((v) => !v)
+          clearLeaveTimer()
+          setOpen(false)
         }}
       >
-        <Icon name={open ? 'close' : 'grid'} size={17} />
+        <Icon name="grid" size={17} />
         <span>Каталог</span>
-      </button>
+      </Link>
       {open && (
         <div
           className="cmenu-backdrop"
           style={{ top: backdropTop }}
           aria-hidden="true"
+          onMouseEnter={() => {
+            if (canHover()) scheduleClose()
+          }}
           onClick={() => setOpen(false)}
         />
       )}
-      <div className="cmenu-panel" id="catalog-menu" data-open={open} inert={!open}>
+      <div
+        className="cmenu-panel"
+        id="catalog-menu"
+        data-open={open}
+        inert={!open}
+        onMouseEnter={() => {
+          if (canHover()) clearLeaveTimer()
+        }}
+      >
         <div className="cmenu-grid">
           {sections.map((s) => {
             const meta = categoryMeta(s.slug)
@@ -101,6 +151,7 @@ export function CatalogMenu({ sections }: { sections: MenuSection[] }) {
               </div>
             )
           })}
+          <MenuCollections onPick={() => setOpen(false)} />
         </div>
       </div>
     </div>

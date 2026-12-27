@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { IndexItem } from '@/lib/catalog'
 import { useCartCount } from '@/lib/client/cart'
 import { loadIndex, SEARCH_EVENT, searchIndex } from '@/lib/client/catalog-index'
@@ -17,9 +18,11 @@ import {
   MOBILE_MENU_STATE_EVENT,
   NAV_INFO_LINKS,
   pluralProducts,
-  suggestPopularTerms,
+  POPULAR_TERMS,
   toggleMobileMenu,
 } from './nav-data'
+
+const FIXED_POPULAR_TERMS = POPULAR_TERMS.slice(0, 5)
 
 /**
  * Верхняя линия над навбаром на компьютере:
@@ -258,23 +261,227 @@ export function AccountLink() {
   )
 }
 
+/** Общее содержимое подсказок поиска (ПК-дропдаун и мобильный полноэкранный оверлей). */
+function SearchSuggestions({
+  suggestedTerms,
+  trimmed,
+  idx,
+  results,
+  totalCount,
+  active,
+  onPickTerm,
+  onPickProduct,
+  onSubmitAll,
+}: {
+  suggestedTerms: string[]
+  trimmed: string
+  idx: Map<string, IndexItem> | null
+  results: IndexItem[]
+  totalCount: number
+  active: number
+  onPickTerm: (term: string) => void
+  onPickProduct: () => void
+  onSubmitAll: () => void
+}) {
+  return (
+    <>
+      <div className={`sg-popular${trimmed ? ' sg-popular-sep' : ''}`}>
+        <div className="sg-pop-h">Часто ищут</div>
+        <ul className="sg-pop-list" aria-label="Часто ищут">
+          {suggestedTerms.map((term) => (
+            <li key={term}>
+              <button type="button" className="sg-pop-row" onClick={() => onPickTerm(term)}>
+                <Icon name="search" size={15} className="sg-pop-ic" />
+                <span>{term}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {trimmed && (
+        <div className="sg-products-sec">
+          <div className="sg-pop-h sg-products-h">Товары</div>
+          {!idx ? (
+            <div className="sg-empty">Загрузка каталога…</div>
+          ) : results.length > 0 ? (
+            <>
+              <ul className="sg-list">
+                {results.map((r, i) => {
+                  const specs = [r.vl, r.dm].filter(Boolean) as string[]
+                  return (
+                    <li key={r.s} role="option" aria-selected={i === active}>
+                      <Link href={`/product/${r.s}`} onClick={onPickProduct} prefetch={false}>
+                        <span className="sg-img">
+                          {r.i ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={`/img/p/${r.i}-240.webp`} alt="" width={46} height={46} loading="lazy" />
+                          ) : (
+                            <Icon name="box" size={18} />
+                          )}
+                        </span>
+                        <span className="sg-name">
+                          <b>{r.n}</b>
+                          {specs.length > 0 && (
+                            <span className="ux-so-specs">
+                              {specs.map((sp) => (
+                                <span key={sp}>{sp}</span>
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                        <span className="sg-price">{formatMoney(r.p)}</span>
+                      </Link>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="sg-all">
+                <button type="button" className="ux-tint-cta" onClick={onSubmitAll}>
+                  Показать все {totalCount} {pluralProducts(totalCount)}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="sg-empty-box">
+              <span className="sg-empty-ic" aria-hidden="true">
+                <Icon name="search" size={22} />
+              </span>
+              <span>Ничего не нашлось</span>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
 /**
- * Поиск с подсказками на компьютере; на телефоне нажатие ведёт на страницу /catalog
- * с фокусом в строке поиска.
+ * Полноэкранный мобильный оверлей поиска (по аналогии с выбором товара в калькуляторе).
+ */
+function MobileSearchOverlay({
+  q,
+  setQ,
+  idx,
+  results,
+  totalCount,
+  suggestedTerms,
+  onClose,
+  onSubmit,
+  onPickTerm,
+}: {
+  q: string
+  setQ: (v: string) => void
+  idx: Map<string, IndexItem> | null
+  results: IndexItem[]
+  totalCount: number
+  suggestedTerms: string[]
+  onClose: () => void
+  onSubmit: () => void
+  onPickTerm: (term: string) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const trimmed = q.trim()
+
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    requestAnimationFrame(() => inputRef.current?.focus())
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [onClose])
+
+  return createPortal(
+    <div className="ux-search-overlay ux-mob-search-overlay" role="dialog" aria-modal="true" aria-label="Поиск по каталогу">
+      <form
+        className="ux-so-bar"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSubmit()
+        }}
+      >
+        <button type="button" className="ux-circle-btn" aria-label="Назад" onClick={onClose}>
+          <Icon name="back" size={18} />
+        </button>
+        <div className="ux-so-input-wrap">
+          <Icon name="search" size={17} className="ux-so-ic" />
+          <input
+            ref={inputRef}
+            type="search"
+            enterKeyHint="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Горшок 1 л, кассета, грунт…"
+            autoComplete="off"
+          />
+          {q && (
+            <button
+              type="button"
+              className="ux-so-clear"
+              aria-label="Очистить"
+              onClick={() => {
+                setQ('')
+                inputRef.current?.focus()
+              }}
+            >
+              <Icon name="close" size={13} />
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="ux-so-body">
+        <div className="ux-sheet-card ux-mob-so-sheet">
+          <SearchSuggestions
+            suggestedTerms={suggestedTerms}
+            trimmed={trimmed}
+            idx={idx}
+            results={results}
+            totalCount={totalCount}
+            active={-1}
+            onPickTerm={onPickTerm}
+            onPickProduct={onClose}
+            onSubmitAll={onSubmit}
+          />
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/**
+ * Поиск с подсказками: выпадающее меню на компьютере и полноэкранный оверлей на телефоне.
  */
 export function SearchBox() {
   const router = useRouter()
+  const pathname = usePathname()
   const id = useId()
   const [q, setQ] = useState('')
   const [idx, setIdx] = useState<Map<string, IndexItem> | null>(null)
   const [open, setOpen] = useState(false)
+  const [mobOpen, setMobOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const box = useRef<HTMLFormElement>(null)
   const trimmed = q.trim()
   const allMatches = useMemo(() => (idx && trimmed.length >= 1 ? searchIndex(idx, trimmed, Infinity) : []), [idx, trimmed])
-  const results = useMemo(() => allMatches.slice(0, 6), [allMatches])
+  const results = useMemo(() => allMatches.slice(0, 4), [allMatches])
   const totalCount = allMatches.length
-  const suggestedTerms = useMemo(() => suggestPopularTerms(trimmed, idx, allMatches, 7), [trimmed, idx, allMatches])
+  const suggestedTerms = FIXED_POPULAR_TERMS
+
+  const isMobile = () => typeof window !== 'undefined' && window.innerWidth <= 760
+
+  useEffect(() => {
+    setOpen(false)
+    setMobOpen(false)
+  }, [pathname])
 
   useEffect(() => {
     const h = (e: Event) => setQ((e as CustomEvent<string>).detail)
@@ -289,182 +496,162 @@ export function SearchBox() {
     return () => document.removeEventListener('pointerdown', onDown)
   }, [open])
 
+  const ensureIndex = () => {
+    if (!idx) void loadIndex().then(setIdx)
+  }
+
   const go = (href: string) => {
     setOpen(false)
+    setMobOpen(false)
     ;(document.activeElement as HTMLElement | null)?.blur()
     router.push(href)
   }
 
-  return (
-    <form
-      ref={box}
-      className="search"
-      role="search"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (typeof window !== 'undefined' && window.innerWidth <= 760) {
-          router.push('/catalog?focus=search')
-          return
-        }
-        if (active >= 0 && results[active]) {
-          go(`/product/${results[active].s}`)
-          return
-        }
-        if (trimmed && idx && searchIndex(idx, trimmed, 1).length === 0) return
-        if (!trimmed) {
-          setOpen(true)
-          return
-        }
-        go(`/search?q=${encodeURIComponent(trimmed)}`)
-      }}
-    >
-      <span className="ic">
-        <Icon name="search" size={16} />
-      </span>
-      <label htmlFor={id} className="sr-only">
-        Поиск по каталогу
-      </label>
-      <input
-        id={id}
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value)
-          setOpen(true)
-          setActive(-1)
-        }}
-        onPointerDown={(e) => {
-          if (typeof window !== 'undefined' && window.innerWidth <= 760) {
-            e.preventDefault()
-            router.push('/catalog?focus=search')
-          }
-        }}
-        onFocus={(e) => {
-          if (typeof window !== 'undefined' && window.innerWidth <= 760) {
-            e.currentTarget.blur()
-            router.push('/catalog?focus=search')
-            return
-          }
-          setOpen(true)
-          if (!idx) loadIndex().then(setIdx)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') {
-            e.preventDefault()
-            setActive((a) => Math.min(results.length - 1, a + 1))
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault()
-            setActive((a) => Math.max(-1, a - 1))
-          } else if (e.key === 'Escape') setOpen(false)
-        }}
-        type="search"
-        enterKeyHint="search"
-        placeholder="Горшок 1 л, кассета, грунт…"
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-      />
-      {q && (
-        <button
-          type="button"
-          className="sg-clear"
-          aria-label="Очистить поиск"
-          onClick={() => {
-            setQ('')
-            setActive(-1)
-            setOpen(typeof window !== 'undefined' ? window.innerWidth > 760 : false)
-          }}
-        >
-          <Icon name="close" size={14} />
-        </button>
-      )}
-      {open && (
-        <div className="suggest" id={`${id}-list`} role="listbox">
-          <div className={`sg-popular${trimmed ? ' sg-popular-sep' : ''}`}>
-            <div className="sg-pop-h">Часто ищут</div>
-            <div className="ux-filter-pills">
-              {suggestedTerms.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  className="ux-fpill"
-                  onClick={() => {
-                    setQ(term)
-                    setActive(-1)
-                    go(`/search?q=${encodeURIComponent(term)}`)
-                  }}
-                >
-                  {term}
-                </button>
-              ))}
-            </div>
-          </div>
+  const submitSearch = () => {
+    if (active >= 0 && results[active]) {
+      go(`/product/${results[active].s}`)
+      return
+    }
+    if (trimmed && idx && searchIndex(idx, trimmed, 1).length === 0) return
+    if (!trimmed) {
+      if (isMobile()) {
+        setMobOpen(true)
+      } else {
+        setOpen(true)
+      }
+      ensureIndex()
+      return
+    }
+    go(`/search?q=${encodeURIComponent(trimmed)}`)
+  }
 
-          {trimmed && (
-            <div className="sg-products-sec">
-              <div className="sg-pop-h sg-products-h">Товары</div>
-              {!idx ? (
-                <div className="sg-empty">Загрузка каталога…</div>
-              ) : results.length > 0 ? (
-                <>
-                  <ul className="sg-list">
-                    {results.map((r, i) => {
-                      const specs = [r.vl, r.dm].filter(Boolean) as string[]
-                      return (
-                        <li key={r.s} role="option" aria-selected={i === active}>
-                          <Link href={`/product/${r.s}`} onClick={() => setOpen(false)} prefetch={false}>
-                            <span className="sg-img">
-                              {r.i ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={`/img/p/${r.i}-240.webp`} alt="" width={46} height={46} loading="lazy" />
-                              ) : (
-                                <Icon name="box" size={18} />
-                              )}
-                            </span>
-                            <span className="sg-name">
-                              <b>{r.n}</b>
-                              {specs.length > 0 && (
-                                <span className="ux-so-specs">
-                                  {specs.map((sp) => (
-                                    <span key={sp}>{sp}</span>
-                                  ))}
-                                </span>
-                              )}
-                            </span>
-                            <span className="sg-price">{formatMoney(r.p)}</span>
-                          </Link>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  <div className="sg-all">
-                    <button type="submit" className="ux-tint-cta">
-                      Показать все {totalCount} {pluralProducts(totalCount)}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="sg-empty-box">
-                  <span className="sg-empty-ic" aria-hidden="true">
-                    <Icon name="search" size={22} />
-                  </span>
-                  <span>Ничего не нашлось</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+  return (
+    <>
+      <form
+        ref={box}
+        className="search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submitSearch()
+        }}
+      >
+        <span className="ic">
+          <Icon name="search" size={16} />
+        </span>
+        <label htmlFor={id} className="sr-only">
+          Поиск по каталогу
+        </label>
+        <input
+          id={id}
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value)
+            if (isMobile()) {
+              setMobOpen(true)
+            } else {
+              setOpen(true)
+            }
+            setActive(-1)
+            ensureIndex()
+          }}
+          onPointerDown={(e) => {
+            if (isMobile()) {
+              e.preventDefault()
+              ensureIndex()
+              setMobOpen(true)
+            }
+          }}
+          onFocus={(e) => {
+            ensureIndex()
+            if (isMobile()) {
+              e.currentTarget.blur()
+              setMobOpen(true)
+              return
+            }
+            setOpen(true)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setActive((a) => Math.min(results.length - 1, a + 1))
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setActive((a) => Math.max(-1, a - 1))
+            } else if (e.key === 'Escape') setOpen(false)
+          }}
+          type="search"
+          enterKeyHint="search"
+          placeholder="Горшок 1 л, кассета, грунт…"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={open || mobOpen}
+          aria-controls={`${id}-list`}
+        />
+        {q && (
+          <button
+            type="button"
+            className="sg-clear"
+            aria-label="Очистить поиск"
+            onClick={() => {
+              setQ('')
+              setActive(-1)
+              if (isMobile()) setMobOpen(true)
+              else setOpen(true)
+            }}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        )}
+        {open && (
+          <div className="suggest" id={`${id}-list`} role="listbox">
+            <SearchSuggestions
+              suggestedTerms={suggestedTerms}
+              trimmed={trimmed}
+              idx={idx}
+              results={results}
+              totalCount={totalCount}
+              active={active}
+              onPickTerm={(term) => {
+                setQ(term)
+                setActive(-1)
+                go(`/search?q=${encodeURIComponent(term)}`)
+              }}
+              onPickProduct={() => setOpen(false)}
+              onSubmitAll={submitSearch}
+            />
+          </div>
+        )}
+      </form>
+
+      {mobOpen && (
+        <MobileSearchOverlay
+          q={q}
+          setQ={(v) => {
+            setQ(v)
+            setActive(-1)
+            ensureIndex()
+          }}
+          idx={idx}
+          results={results}
+          totalCount={totalCount}
+          suggestedTerms={suggestedTerms}
+          onClose={() => setMobOpen(false)}
+          onSubmit={submitSearch}
+          onPickTerm={(term) => {
+            setQ(term)
+            go(`/search?q=${encodeURIComponent(term)}`)
+          }}
+        />
       )}
-    </form>
+    </>
   )
 }
 
 /**
- * Верхний навбар на телефоне: поисковая строка + кнопка-гамбургер.
- * На странице /catalog скрывается, так как там отрисовывается аналогичная живая строка.
+ * Верхний навбар на телефоне: логотип + поисковая строка + кнопка-гамбургер.
  */
 export function MobileTopBar() {
-  const pathname = usePathname()
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
@@ -472,8 +659,6 @@ export function MobileTopBar() {
     window.addEventListener(MOBILE_MENU_STATE_EVENT, h)
     return () => window.removeEventListener(MOBILE_MENU_STATE_EVENT, h)
   }, [])
-
-  if (pathname === '/catalog') return null
 
   return (
     <div className="ux-mob-header-wrap">

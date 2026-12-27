@@ -186,7 +186,6 @@ export function MenuCollections({ onPick }: { onPick: () => void }) {
   if (!list.length) return null
   return (
     <div className="cmenu-colls">
-      <div className="cmenu-colls-label">Подборки</div>
       <div className="cmenu-coll-grid">
         {list.map((c) => (
           <Link
@@ -198,7 +197,7 @@ export function MenuCollections({ onPick }: { onPick: () => void }) {
             onClick={onPick}
           >
             <span className="cmenu-coll-ic" aria-hidden="true">
-              <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={17} />
+              <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={15} />
             </span>
             <span className="cmenu-coll-title">{c.title}</span>
             <Icon name="chev" size={14} className="cmenu-coll-chev" />
