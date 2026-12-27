@@ -208,7 +208,7 @@ function HomeSaleTrack({ items }: { items: CardItem[] }) {
   )
 }
 
-/** 4. Популярные категории: сетка 2×2 из 4 товаров на ПК + список с 1 фото на телефоне */
+/** 4. Популярные категории: 1 большое фото слева + 2 мелких справа (как в подборках), на телефоне — компактно с 1 фото. */
 function HomePopularCategories({ items }: { items: HomeCategoryItem[] }) {
   return (
     <section className="hm-sec" aria-labelledby="hm-cats-h">
@@ -220,23 +220,20 @@ function HomePopularCategories({ items }: { items: HomeCategoryItem[] }) {
         <div className="hm-cats-grid">
           {items.map((cat) => (
             <Link key={cat.id} href={cat.href} className="hm-cat-card" prefetch={false}>
-              <span className="hm-cat-quad" aria-hidden="true">
-                {cat.imgs.slice(0, 4).map((src, i) => (
-                  <span key={`${cat.id}-${i}`} className="hm-cat-cell">
+              <span className="hm-cat-collage" aria-hidden="true">
+                {cat.imgs.slice(0, 3).map((src, i) => (
+                  <span key={`${cat.id}-${i}`} className={`hm-cat-cell${i === 0 ? ' is-main' : ''}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={src} alt="" width={180} height={180} loading="lazy" decoding="async" />
+                    <img src={src} alt="" width={240} height={240} loading="lazy" decoding="async" />
                   </span>
                 ))}
               </span>
 
-              <span className="hm-cat-title-row">
-                <span className="hm-cat-title">{cat.title}</span>
-                <Icon name="arrow" size={16} className="hm-cat-arrow" />
-              </span>
-
-              <span className="hm-cat-mob-img" aria-hidden="true">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={cat.imgs[0]} alt="" width={120} height={120} loading="lazy" decoding="async" />
+              <span className="hm-cat-body">
+                <span className="hm-cat-title-row">
+                  <span className="hm-cat-title">{cat.title}</span>
+                  <Icon name="arrow" size={16} className="hm-cat-arrow" />
+                </span>
               </span>
             </Link>
           ))}
