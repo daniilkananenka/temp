@@ -418,7 +418,7 @@ function MobileSearchOverlay({
             enterKeyHint="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Горшок 1 л, кассета, грунт…"
+            placeholder="Поиск"
             autoComplete="off"
           />
           {q && (
@@ -582,7 +582,7 @@ export function SearchBox() {
           }}
           type="search"
           enterKeyHint="search"
-          placeholder="Горшок 1 л, кассета, грунт…"
+          placeholder="Поиск"
           autoComplete="off"
           role="combobox"
           aria-expanded={open || mobOpen}

@@ -9,11 +9,14 @@ import { Icon } from './Icon'
 import { InfiniteSentinel } from './InfiniteSentinel'
 import { ProductCard } from './ProductCard'
 import { ProductRows } from './ProductRows'
+import { categoryMeta } from './nav-data'
 import { useClosingPresence } from './ui'
 
 const PAGE = 24
 const SHAPES: Record<string, string> = { round: 'Круглые', square: 'Квадратные', tall: 'Высокие' }
-type Sort = 'popular' | 'price' | '-price' | 'volume' | 'name'
+type Sort = 'price' | '-price' | 'volume' | '-volume'
+const isValidSort = (v: string | null): v is Sort =>
+  v === 'price' || v === '-price' || v === 'volume' || v === '-volume'
 type View = 'cards' | 'list'
 type QuickSheet = 'sub' | 'shape' | 'volume' | 'material' | null
 const VIEW_KEY = 'amina-catalog-view'
@@ -32,12 +35,18 @@ const splitParam = (raw: string | null) =>
     .filter(Boolean)
 
 export type SubcatLink = { slug: string; title: string; count?: number }
+export type CatalogTreeNode = {
+  slug: string
+  title: string
+  count: number
+  children: { slug: string; title: string; count: number }[]
+}
 
 /**
  * Страница товаров категории:
- * - На телефоне: тулбар [вид | сортировка | фильтры] + чипы быстрых фильтров со шторками снизу.
- * - На ПК: аккуратная панель сверху — «Фильтры» (оверлей слева), быстрые фильтры (поповеры под чипами),
- *   справа сортировка (поповер) и переключение вида. Подкатегории отображаются сразу полосой чипов.
+ * - На телефоне: тулбар [вид | подкатегория | сортировка | фильтры] + чипы быстрых фильтров со шторками снизу.
+ * - На ПК: слева дерево категорий (с плавным раскрытием и подсветкой текущей категории/подкатегории),
+ *   справа панель фильтров (без выбора подкатегории) и сетка/список товаров.
  */
 export function CatalogView({
   items,
@@ -48,6 +57,7 @@ export function CatalogView({
   attributes = true,
   cols = 4,
   subs,
+  tree,
   parentSlug,
   parentTitle,
   parentCount,
@@ -62,6 +72,7 @@ export function CatalogView({
   attributes?: boolean
   cols?: 3 | 4
   subs?: SubcatLink[]
+  tree?: CatalogTreeNode[]
   parentSlug?: string
   parentTitle?: string
   parentCount?: number
@@ -79,7 +90,7 @@ export function CatalogView({
     [items, subSlug],
   )
   const hasVolume = attributes && scopedItems.some((i) => i.volume)
-  const defaultSortKey: Sort = hasVolume ? 'volume' : 'popular'
+  const defaultSortKey: Sort = hasVolume ? 'volume' : 'price'
   const [sort, setSort] = useState<Sort>(defaultSortKey)
   const [limit, setLimit] = useState(PAGE)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -99,7 +110,8 @@ export function CatalogView({
     setMaterialsPicked(splitParam(p.get('material')))
     setVmin(p.get('vmin') ?? '')
     setVmax(p.get('vmax') ?? '')
-    setSort((p.get('sort') as Sort) || defaultSortKey)
+    const rawSort = p.get('sort')
+    setSort(isValidSort(rawSort) ? rawSort : defaultSortKey)
     setLimit(PAGE)
   }
 
@@ -264,20 +276,23 @@ export function CatalogView({
   const shapes = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.shape).filter(Boolean))) as string[], [scopedItems])
   const materials = useMemo(() => Array.from(new Set(scopedItems.map((i) => i.material).filter(Boolean))).sort() as string[], [scopedItems])
   const hasDrawerFilters = Boolean(attributes && (shapes.length > 1 || materials.length > 1 || hasVolume))
-  const hasFilters = Boolean(attributes && (hasSubs || hasDrawerFilters))
+  const hasTree = Boolean(tree && tree.length > 0)
 
   const sortOptions = useMemo(
     () => [
-      ...(hasVolume ? [{ value: 'volume' as Sort, label: 'По объёму' }] : []),
-      { value: 'popular' as Sort, label: orderLabel },
+      ...(hasVolume
+        ? [
+            { value: 'volume' as Sort, label: 'Объём: по возрастанию' },
+            { value: '-volume' as Sort, label: 'Объём: по убыванию' },
+          ]
+        : []),
       { value: 'price' as Sort, label: 'Сначала дешевле' },
       { value: '-price' as Sort, label: 'Сначала дороже' },
-      { value: 'name' as Sort, label: 'По названию' },
     ],
-    [hasVolume, orderLabel],
+    [hasVolume],
   )
-  const effectiveSort: Sort = sort === 'volume' && !hasVolume ? 'popular' : sort
-  const currentSortLabel = sortOptions.find((o) => o.value === effectiveSort)?.label ?? orderLabel
+  const effectiveSort: Sort = (sort === 'volume' || sort === '-volume') && !hasVolume ? 'price' : sort
+  const currentSortLabel = sortOptions.find((o) => o.value === effectiveSort)?.label ?? 'Сначала дешевле'
 
   const list = useMemo(() => {
     const words = norm(q).split(' ').filter(Boolean)
@@ -299,11 +314,10 @@ export function CatalogView({
       return true
     })
     const cmp: Record<Sort, (a: CardItem, b: CardItem) => number> = {
-      popular: (a, b) => a.rank - b.rank,
       price: (a, b) => a.price - b.price,
       '-price': (a, b) => b.price - a.price,
       volume: (a, b) => (a.volume ?? Infinity) - (b.volume ?? Infinity),
-      name: (a, b) => a.name.localeCompare(b.name, 'ru'),
+      '-volume': (a, b) => (b.volume ?? -Infinity) - (a.volume ?? -Infinity),
     }
     return out.sort(cmp[effectiveSort])
   }, [scopedItems, q, shapesPicked, materialsPicked, vmin, vmax, effectiveSort, attributes])
@@ -324,18 +338,14 @@ export function CatalogView({
     return subs?.find((s) => s.slug === subSlug)?.title ?? 'Все товары'
   }, [subSlug, subs])
 
-  // Сначала одиночный фильтр вида (если есть), затем быстрые чипы характеристик
+  // На ПК подкатегории выбираются в левом дереве, поэтому в полосе быстрых фильтров оставляем только характеристики
   const quickChips = useMemo(() => {
     const chips: { key: Exclude<QuickSheet, null>; label: string; isActive: boolean }[] = []
     if (shapes.length > 1) chips.push({ key: 'shape', label: 'Форма', isActive: shapesPicked.length > 0 })
     if (hasVolume) chips.push({ key: 'volume', label: 'Объём', isActive: hasVolActive })
     if (materials.length > 1) chips.push({ key: 'material', label: 'Материал', isActive: materialsPicked.length > 0 })
-    const sorted = chips.sort((a, b) => Number(b.isActive) - Number(a.isActive))
-    if (hasSubs) {
-      return [{ key: 'sub' as const, label: subTitle, isActive: Boolean(subSlug) }, ...sorted]
-    }
-    return sorted
-  }, [hasSubs, subTitle, subSlug, shapes.length, shapesPicked.length, hasVolume, hasVolActive, materials.length, materialsPicked.length])
+    return chips.sort((a, b) => Number(b.isActive) - Number(a.isActive))
+  }, [shapes.length, shapesPicked.length, hasVolume, hasVolActive, materials.length, materialsPicked.length])
 
   const pickSort = (v: Sort) => {
     setSort(v)
@@ -349,19 +359,69 @@ export function CatalogView({
         <QueryListener onChange={onQuery} />
       </Suspense>
 
-      <div className="ux-cat-top-sheet">
-        {!hideTitle && (
-          <div className="ux-appbar plain">
-            <div className="wrap ux-appbar-in">
-              <div className="ux-cat-title-wrap">
-                <h1 className="ux-appbar-title left">{q ? q : title}</h1>
-              </div>
+      {!hideTitle && (
+        <div className="ux-appbar plain ux-cat-appbar">
+          <div className="wrap ux-appbar-in">
+            <div className="ux-cat-title-wrap">
+              <Link
+                href={backHref ?? '/catalog'}
+                className="ux-circle-btn ux-cat-mob-back"
+                aria-label="Назад в каталог"
+                prefetch={false}
+              >
+                <Icon name="back" size={18} />
+              </Link>
+              <h1 className="ux-appbar-title left">{q ? q : title}</h1>
             </div>
           </div>
+        </div>
+      )}
+
+      <div className={`wrap ux-cat-layout${hasTree ? ' has-sidebar' : ''}`}>
+        {hasTree && tree && (
+          <aside className="ux-cat-sidebar" aria-label="Категории каталога">
+            <CatalogSidebarTree
+              tree={tree}
+              activeRootSlug={parentSlug ?? ''}
+              activeSubSlug={subSlug}
+              onPickSub={pickSub}
+            />
+          </aside>
         )}
 
-        <div className="wrap ux-cat-controls">
-          {/* Тулбар: на телефоне [вид | сортировка | фильтры], на ПК перестраивается в единую аккуратную строку */}
+        <div className="ux-cat-main">
+          <div className="wrap ux-cat-controls">
+          {/* Мобильная полоса подразделов чипами с горизонтальной прокруткой */}
+          {hasSubs && subs && (
+            <div className="ux-mob-subchips" role="tablist" aria-label="Подразделы">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!subSlug}
+                className={`ux-mob-subchip${!subSlug ? ' active' : ''}`}
+                onClick={() => pickSub('')}
+              >
+                Все
+              </button>
+              {subs.map((s) => {
+                const on = subSlug === s.slug
+                return (
+                  <button
+                    key={s.slug}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    className={`ux-mob-subchip${on ? ' active' : ''}`}
+                    onClick={() => pickSub(s.slug)}
+                  >
+                    {s.title}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Тулбар: на телефоне [Фильтры | вид], на ПК [Фильтры + быстрые чипы | сортировка + вид] */}
           <div className="ux-toolbar">
             <button
               type="button"
@@ -372,21 +432,6 @@ export function CatalogView({
             >
               <Icon name={view === 'cards' ? 'grid' : 'menu'} size={19} />
             </button>
-
-            {hasSubs && subs && (
-              <button
-                type="button"
-                className={`ux-sort-trigger ux-mobile-sub-trigger${subSlug ? ' active' : ''}${quickSheet === 'sub' ? ' open' : ''}`}
-                aria-expanded={quickSheet === 'sub'}
-                onClick={() => {
-                  setSortOpen(false)
-                  setQuickSheet(quickSheet === 'sub' ? null : 'sub')
-                }}
-              >
-                <span>{subTitle}</span>
-                <Icon name="chevDown" size={14} />
-              </button>
-            )}
 
             <div className="ux-sort-anchor" ref={sortRef}>
               <button
@@ -435,12 +480,11 @@ export function CatalogView({
             >
               <Icon name="sliders" size={18} />
               <span className="ux-filter-label">Фильтры</span>
-              {active > 0 && <span className="ux-filter-dot">{active}</span>}
             </button>
           </div>
 
-          {/* Быстрые чипы фильтров: на телефоне открывают нижнюю шторку, на ПК — поповер прямо под чипом */}
-          {hasFilters && quickChips.length > 0 && (
+          {/* Быстрые чипы фильтров: на ПК — поповер прямо под чипом (на телефоне скрыты) */}
+          {hasDrawerFilters && quickChips.length > 0 && (
             <div className="ux-quick-chips" ref={quickRef}>
               {quickChips.map((chip) => {
                 const isOpen = quickSheet === chip.key
@@ -472,33 +516,6 @@ export function CatalogView({
                     </div>
 
                     {isOpen && (
-                      chip.key === 'sub' && subs ? (
-                        <div className="ux-desktop-popover ux-sub-pop" role="listbox" aria-label={title}>
-                          <button
-                            type="button"
-                            role="option"
-                            aria-selected={!subSlug}
-                            className={`ux-pop-item${!subSlug ? ' on' : ''}`}
-                            onClick={() => pickSub('')}
-                          >
-                            <span>Все товары</span>
-                            {!subSlug && <Icon name="check" size={16} className="ux-pop-check" />}
-                          </button>
-                          {subs.map((s) => (
-                            <button
-                              key={s.slug}
-                              type="button"
-                              role="option"
-                              aria-selected={subSlug === s.slug}
-                              className={`ux-pop-item${subSlug === s.slug ? ' on' : ''}`}
-                              onClick={() => pickSub(s.slug)}
-                            >
-                              <span>{s.title}</span>
-                              {subSlug === s.slug && <Icon name="check" size={16} className="ux-pop-check" />}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
                       <div className="ux-desktop-popover ux-qchip-pop" role="dialog" aria-label={chip.label}>
                         <div className="ux-qpop-head">
                           <span>{chip.key === 'volume' ? 'Объём, литров' : chip.label}</span>
@@ -596,17 +613,15 @@ export function CatalogView({
                           </button>
                         )}
                       </div>
-                      )
                     )}
                   </div>
                 )
               })}
             </div>
           )}
-        </div>
-      </div>
+          </div>
 
-      <div className="wrap ux-cat-body">
+          <div className="wrap ux-cat-body">
 
         {/* Мобильная шторка сортировки */}
         {sortOpen && (
@@ -951,8 +966,116 @@ export function CatalogView({
             </div>
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>
+  )
+}
+
+function CatalogSidebarTree({
+  tree,
+  activeRootSlug,
+  activeSubSlug,
+  onPickSub,
+}: {
+  tree: CatalogTreeNode[]
+  activeRootSlug: string
+  activeSubSlug: string
+  onPickSub: (slug: string) => void
+}) {
+  const [openSlugs, setOpenSlugs] = useState<string[]>(() => (activeRootSlug ? [activeRootSlug] : []))
+
+  useEffect(() => {
+    if (!activeRootSlug) return
+    setOpenSlugs((prev) => (prev.includes(activeRootSlug) ? prev : [...prev, activeRootSlug]))
+  }, [activeRootSlug])
+
+  const toggle = (slug: string) => {
+    setOpenSlugs((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]))
+  }
+
+  return (
+    <nav className="ux-tree" aria-label="Разделы каталога">
+      <ul className="ux-tree-list">
+        {tree.map((node) => {
+          const hasChildren = node.children.length > 0
+          const isOpen = openSlugs.includes(node.slug)
+          const isActiveRoot = node.slug === activeRootSlug
+          const isRootSelected = isActiveRoot && !activeSubSlug
+          const isBranchActive = isActiveRoot && Boolean(activeSubSlug)
+          const meta = categoryMeta(node.slug)
+
+          return (
+            <li key={node.slug} className={`ux-tree-node${isBranchActive ? ' is-branch' : ''}`}>
+              <div className={`ux-tree-row${isRootSelected ? ' is-active' : ''}${isBranchActive ? ' is-branch' : ''}`}>
+                <Link
+                  href={`/catalog/${node.slug}`}
+                  className="ux-tree-link"
+                  aria-current={isRootSelected ? 'page' : undefined}
+                  prefetch={false}
+                  onClick={(e) => {
+                    if (isActiveRoot && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault()
+                      if (hasChildren && !isOpen) toggle(node.slug)
+                      onPickSub('')
+                    }
+                  }}
+                >
+                  <span className="ux-tree-ic" style={{ background: meta.bg, color: meta.fg }} aria-hidden="true">
+                    <Icon name={meta.icon} size={15} />
+                  </span>
+                  <span className="ux-tree-label">{node.title}</span>
+                </Link>
+
+                {hasChildren && (
+                  <button
+                    type="button"
+                    className="ux-tree-toggle"
+                    aria-expanded={isOpen}
+                    aria-controls={`ux-tree-sub-${node.slug}`}
+                    aria-label={`${isOpen ? 'Свернуть' : 'Раскрыть'} ${node.title}`}
+                    onClick={() => toggle(node.slug)}
+                  >
+                    <Icon name="chev" size={14} />
+                  </button>
+                )}
+              </div>
+
+              {hasChildren && (
+                <div className="ux-tree-acc" data-open={isOpen ? 'true' : 'false'}>
+                  <div className="ux-tree-acc-inner" inert={!isOpen}>
+                    <ul className="ux-tree-children" id={`ux-tree-sub-${node.slug}`}>
+                      {node.children.map((child) => {
+                        const isActiveSub = isActiveRoot && activeSubSlug === child.slug
+                        return (
+                          <li key={child.slug}>
+                            <Link
+                              href={`/catalog/${child.slug}`}
+                              className={`ux-tree-sublink${isActiveSub ? ' is-active' : ''}`}
+                              aria-current={isActiveSub ? 'page' : undefined}
+                              prefetch={false}
+                              onClick={(e) => {
+                                if (isActiveRoot && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                                  e.preventDefault()
+                                  onPickSub(child.slug)
+                                }
+                              }}
+                            >
+                              <span className="ux-tree-label">{child.title}</span>
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }
 

@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
   reactStrictMode: true,
+  allowedDevOrigins: ['192.168.1.9'],
 }
 
 export default nextConfig
