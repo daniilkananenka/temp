@@ -10787,12 +10787,28 @@ body:has(.ux-catroot-page) .site-footer {
   gap: 24px;
 }
 .hm-hero-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   font-family: var(--font-display);
-  font-size: clamp(36px, 5.8vw, 72px);
   font-weight: 850;
-  line-height: 1.04;
-  letter-spacing: -0.035em;
+  line-height: 1.06;
   color: var(--ink);
+  text-wrap: balance;
+}
+.hm-hero-logo {
+  display: block;
+  width: clamp(104px, 14vw, 148px);
+  height: auto;
+}
+.hm-hero-tagline {
+  font-size: clamp(24px, 3.2vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: var(--ink);
+  max-width: 26ch;
 }
 .hm-hero-accent {
   color: var(--green);
@@ -10803,19 +10819,37 @@ body:has(.ux-catroot-page) .site-footer {
   justify-content: center;
   gap: 12px;
   flex-wrap: wrap;
+  margin-top: 10px;
 }
 .hm-hero-btn {
   width: auto !important;
-  min-width: 172px;
-  padding-inline: 28px;
-  gap: 8px;
+  min-width: 204px;
+  min-height: 52px;
+  padding-inline: 30px;
+  font-size: 16px;
+  gap: 9px;
 }
 @media (max-width: 760px) {
-  .hm-hero { padding-block: 32px 18px; }
-  .hm-hero-in { gap: 18px; }
-  .hm-hero-title { font-size: clamp(30px, 9.2vw, 44px); }
-  .hm-hero-actions { width: 100%; }
-  .hm-hero-btn { flex: 1 1 0; min-width: 0; padding-inline: 18px; }
+  .hm-hero { padding-block: 36px 20px; }
+  .hm-hero-in { gap: 20px; }
+  .hm-hero-title { gap: 10px; }
+  .hm-hero-logo { width: clamp(92px, 26vw, 122px); }
+  .hm-hero-tagline { font-size: clamp(21px, 6vw, 28px); max-width: 20ch; }
+  .hm-hero-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .hm-hero-btn {
+    width: 100% !important;
+    min-width: 0;
+    min-height: 56px;
+    font-size: 16.5px;
+    font-weight: 700;
+    border-radius: 15px;
+    padding-inline: 20px;
+  }
 }
 
 /* 2. Готовые подборки: 1 большой баннер сверху + 3 поменьше под ним (на телефоне — 4 равных стеком), фото на белом фоне */
@@ -11702,88 +11736,200 @@ body:has(.ux-catroot-page) .site-footer {
   }
 }
 
-/* ---------- Первый блок главной: открытое полотно с мягкими цветовыми шариками без рамки ---------- */
+/* ---------- Первый блок главной: тёплый ботанический чертёж + живой заголовок ---------- */
 .hm-hero {
   position: relative;
-  padding-block: 24px 20px;
-  background: transparent;
-  overflow: visible;
+  padding-block: 0;
+  background:
+    radial-gradient(900px 420px at 50% 44%, #f4f8f4 0%, #fafcfa 58%, #ffffff 100%);
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
 }
 .hm-hero::before {
-  content: '';
-  position: absolute;
-  inset: -16px 0 -220px;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(520px 300px at 50% 24%, color-mix(in srgb, var(--green-050) 82%, transparent) 0%, transparent 72%),
-    radial-gradient(400px 260px at 24% 48%, color-mix(in srgb, var(--tile-pots-1) 18%, transparent) 0%, transparent 70%),
-    radial-gradient(400px 260px at 76% 46%, color-mix(in srgb, var(--tile-blueberry-1) 16%, transparent) 0%, transparent 70%);
+  content: none;
 }
-.hm-hero > .wrap,
-.hm-sec {
+.hm-hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.hm-hero-bp {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0.92;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 8%,
+    #000 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 8%,
+    #000 92%,
+    transparent 100%
+  );
+}
+.hm-hero-stage {
   position: relative;
   z-index: 1;
+  min-height: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: 20px 108px;
 }
-.hm-hero-card-wrap {
+.hm-hero-center {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 18px;
-  padding: 58px 28px 56px;
-  border-radius: 0;
-  border: 0;
-  background: transparent;
-  overflow: visible;
+  gap: 24px;
+  padding: 20px 28px 36px;
+  max-width: 1040px;
+  width: 100%;
 }
-.hm-hero-card-wrap::before {
+.hm-hero-logo {
+  display: block;
+  width: clamp(72px, 6.4vw, 88px);
+  height: auto;
+}
+/* Мягкое затухание ровно под текстом — не стирает боковые чертежи */
+.hm-hero-center::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -44px -72px;
+  z-index: -1;
   pointer-events: none;
-  opacity: 0.34;
-  background-image: radial-gradient(color-mix(in srgb, var(--green) 22%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
-  -webkit-mask-image: radial-gradient(ellipse 58% 66% at 50% 50%, #000 0%, transparent 78%);
-  mask-image: radial-gradient(ellipse 58% 66% at 50% 50%, #000 0%, transparent 78%);
+  background: radial-gradient(
+    ellipse 56% 58% at 50% 50%,
+    rgb(246 250 246 / 92%) 0%,
+    rgb(246 250 246 / 74%) 48%,
+    rgb(246 250 246 / 0%) 100%
+  );
 }
-.hm-hero-card-wrap > * {
-  position: relative;
-  z-index: 1;
-}
-.hm-hero-sub {
-  font-size: clamp(14px, 1.35vw, 17px);
-  line-height: 1.48;
-  color: var(--ink-2);
-  max-width: 740px;
+.hm-hero-center .hm-hero-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4vw, 54px);
+  font-weight: 850;
+  letter-spacing: -0.032em;
+  line-height: 1.08;
+  color: var(--ink);
   text-wrap: balance;
-  margin-top: -2px;
 }
-.hm-hero-actions {
-  margin-top: 6px;
+.hm-hero-line {
+  display: block;
+}
+@media (min-width: 761px) {
+  .hm-hero-line {
+    white-space: nowrap;
+  }
+}
+.hm-hero-grad {
+  background: linear-gradient(115deg, #1d5c3c 0%, #2d7a42 52%, #5c9c47 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.hm-hero-center .hm-hero-actions {
+  justify-content: center;
+  margin-top: 8px;
+  gap: 14px;
+}
+.hm-hero-center .hm-hero-btn {
+  min-width: 214px;
+  min-height: 54px;
+  font-size: 16px;
+  border-radius: 15px;
+}
+.hm-hero-center .ux-primary-cta.hm-hero-btn {
+  box-shadow: 0 10px 26px -12px rgb(29 92 60 / 55%);
+}
+.hm-hero-center .ux-tint-cta.hm-hero-btn {
+  background: var(--surface);
+  border: 1.5px solid var(--line-2);
+  color: var(--ink);
+}
+.hm-hero-center .ux-tint-cta.hm-hero-btn:hover {
+  background: var(--green-050);
+  border-color: color-mix(in srgb, var(--green) 35%, var(--line-2));
+  color: var(--green-700);
+}
+@media (max-width: 900px) {
+  .hm-hero-bp {
+    opacity: 0.48;
+  }
+  .hm-hero-stage {
+    min-height: 460px;
+    padding-block: 52px;
+  }
+  .hm-hero-center {
+    padding: 32px 24px;
+    gap: 22px;
+  }
+  .hm-hero-center::before {
+    inset: -44px -36px;
+  }
 }
 @media (max-width: 760px) {
   .hm-hero {
-    padding-block: 14px 12px;
+    background: transparent;
+    border-bottom: 0;
+    overflow: visible;
   }
   .hm-hero::before {
-    inset: -12px 0 -160px;
+    content: '';
+    position: absolute;
+    inset: -12px 0 -170px;
+    pointer-events: none;
+    z-index: 0;
     background:
-      radial-gradient(300px 200px at 50% 24%, color-mix(in srgb, var(--green-050) 85%, transparent) 0%, transparent 74%),
-      radial-gradient(240px 180px at 14% 52%, color-mix(in srgb, var(--tile-pots-1) 18%, transparent) 0%, transparent 72%),
-      radial-gradient(240px 180px at 86% 50%, color-mix(in srgb, var(--tile-blueberry-1) 16%, transparent) 0%, transparent 72%);
+      radial-gradient(320px 220px at 50% 24%, color-mix(in srgb, var(--green-050) 92%, transparent) 0%, transparent 74%),
+      radial-gradient(260px 200px at 14% 56%, color-mix(in srgb, var(--tile-pots-1) 42%, transparent) 0%, transparent 72%),
+      radial-gradient(260px 200px at 86% 52%, color-mix(in srgb, var(--green-300) 24%, transparent) 0%, transparent 72%);
   }
-  .hm-hero-card-wrap {
-    padding: 34px 0 30px;
-    gap: 14px;
+  .hm-hero-bp {
+    opacity: 0.34;
   }
-  .hm-hero-sub {
-    font-size: clamp(13px, 3.6vw, 15px);
-    line-height: 1.46;
-    max-width: 100%;
-    padding-inline: 2px;
+  .hm-hero-stage {
+    min-height: 460px;
+    padding-block: 48px;
+  }
+  .hm-hero-center {
+    padding: 18px 4px;
+    gap: 26px;
+  }
+  .hm-hero-center::before {
+    content: none;
+  }
+  .hm-hero-center .hm-hero-logo {
+    width: 88px;
+  }
+  .hm-hero-center .hm-hero-title {
+    font-size: clamp(34px, 9.6vw, 46px);
+    line-height: 1.06;
+    gap: 4px;
+  }
+  .hm-hero-center .hm-hero-actions {
+    width: 100%;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hm-hero-center .hm-hero-btn {
+    width: 100% !important;
+    min-width: 0;
+    min-height: 56px;
   }
 }
 

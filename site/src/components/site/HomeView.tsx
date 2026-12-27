@@ -14,7 +14,8 @@ import {
   useItemInfo,
   type Seed,
 } from '../collections'
-import { Icon } from '../Icon'
+import { Icon, LogoStacked } from '../Icon'
+import { HeroBlueprint } from './HeroBlueprint'
 import { ProductCard } from '../ProductCard'
 import { PostCard } from './News'
 
@@ -25,28 +26,30 @@ export type HomeCategoryItem = {
   imgs: string[]
 }
 
-/** 1. Первый блок: выразительный минималистичный центр с коротким подзаголовком и кнопками */
+/** 1. Первый блок: высокий полноширинный чертёж с ботаническими акцентами, по центру — логотип, заголовок с градиентным акцентом и кнопки. */
 function HomeHeroBlock() {
   return (
     <section className="hm-hero">
-      <div className="wrap">
-        <div className="hm-hero-card-wrap">
+      <div className="hm-hero-bg" aria-hidden="true">
+        <HeroBlueprint />
+      </div>
+      <div className="wrap hm-hero-stage">
+        <div className="hm-hero-center">
+          <LogoStacked height={86} className="hm-hero-logo" />
           <h1 className="hm-hero-title">
-            Горшки и кассеты
-            <br />
-            <span className="hm-hero-accent">от производителя</span>
+            <span className="hm-hero-line">Производитель</span>
+            <span className="hm-hero-line">
+              <span className="hm-hero-grad">горшков и{'\u00a0'}кассет</span> для{'\u00a0'}рассады
+            </span>
           </h1>
-          <p className="hm-hero-sub">
-            Литые и мягкие горшки 0,2–80 л, рассадные кассеты, кашпо, грунты и{'\u00a0'}удобрения. Скидки от{'\u00a0'}объёма и{'\u00a0'}доставка по{'\u00a0'}всей Беларуси
-          </p>
           <div className="hm-hero-actions">
             <Link href="/catalog" className="ux-primary-cta hm-hero-btn" prefetch={false}>
-              <Icon name="grid" size={16} />
-              Заказать
+              <Icon name="grid" size={18} />
+              Каталог
             </Link>
             <Link href="/calculator" className="ux-tint-cta hm-hero-btn" prefetch={false}>
-              <Icon name="calc" size={16} />
-              Рассчитать
+              <Icon name="calc" size={18} />
+              Рассчитать объём
             </Link>
           </div>
         </div>
