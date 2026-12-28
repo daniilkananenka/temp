@@ -232,14 +232,6 @@ export default function CartPage() {
                             ariaLabel="Количество"
                             onChange={(next) => setQty(l.s, next, l.c)}
                           />
-
-                          <button
-                            type="button"
-                            className="ux-buy-one-btn"
-                            onClick={() => goCheckout([key])}
-                          >
-                            Купить
-                          </button>
                         </div>
                       </div>
                     </article>

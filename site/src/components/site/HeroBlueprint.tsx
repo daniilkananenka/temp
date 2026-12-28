@@ -41,6 +41,9 @@ export function HeroBlueprint() {
   }
   const rpSlope = (rp.rxWallTop - rp.rxBase) / (rp.yBase - rp.ySkirt)
   const rpRxAt = (y: number) => rp.rxWallTop - (y - rp.ySkirt) * rpSlope
+  const rpSkirtYAt = (dx: number) =>
+    rp.ySkirt + rp.rySkirt * Math.sqrt(Math.max(0, 1 - (dx / rp.rxSkirt) ** 2))
+  const rpWallJoinY = rpSkirtYAt(rp.rxWallTop)
 
   // Контур сечения левой стенки (точный угол конуса)
   const rpCutPoly: Pt[] = [
@@ -127,6 +130,11 @@ export function HeroBlueprint() {
     rxBase: 29.5,
     ryBase: 5.4,
   }
+  const bbRxSkirt = bb.rxRim - 1.5
+  const bbRySkirt = bb.ryRim - 0.6
+  const bbSkirtYAt = (dx: number) =>
+    bb.ySkirt + bbRySkirt * Math.sqrt(Math.max(0, 1 - (dx / bbRxSkirt) ** 2))
+  const bbWallJoinY = bbSkirtYAt(bb.rxWallTop)
   const bbNotches = [-0.72, 0.0, 0.72].map((ang) => {
     const a1 = ang - 0.19
     const a2 = ang + 0.19
@@ -163,11 +171,11 @@ export function HeroBlueprint() {
   const rFront = [st(0, 0), st(rackL, 0), st(rackL, 0, -deckH), st(0, 0, -deckH)]
   const rLeft = [st(0, rackW), st(0, 0), st(0, 0, -deckH), st(0, rackW, -deckH)]
 
-  // Подвесной стакан под ячейкой (правильная проекция с сужением вниз)
+  // Подвесной стакан под ячейкой (правильная проекция с сужением вниз, стыкуется строго под бортом)
   const makeCup = (uc: number, vc: number) => {
-    const tL = st(uc - 12.2, vc - 10.5, -deckH + 2)
-    const tR = st(uc + 12.2, vc - 10.5, -deckH + 2)
-    const tB = st(uc, vc + 11.5, -deckH + 2)
+    const tL = st(uc - 12.2, vc - 10.5, -deckH)
+    const tR = st(uc + 12.2, vc - 10.5, -deckH)
+    const tB = st(uc, vc + 11.5, -deckH)
     const bL = st(uc - 9, vc - 7.5, -cupDrop)
     const bR = st(uc + 9, vc - 7.5, -cupDrop)
     const bC = st(uc, vc - 3.5, -cupDrop - 3.5)
@@ -235,7 +243,7 @@ export function HeroBlueprint() {
   const makeLeg = (u: number, v: number, front: boolean) => {
     const hwTop = front ? 6.2 : 5.2
     const hwBot = front ? 2.2 : 1.9
-    const zTop = front ? -0.5 : -deckH + 2
+    const zTop = -deckH
     const pts = [
       st(u - hwTop, v, zTop),
       st(u + hwTop, v, zTop),
@@ -317,7 +325,7 @@ export function HeroBlueprint() {
     sq(sqS - sqTaper, sqS - sqTaper - 15.5, -sqH),
   ]
   const sqFaceFL = poly([sqWallTop[3], sqWallTop[2], sqBot[2], sqArchFL[3], sqArchFL[2], sqArchFL[1], sqArchFL[0], sqBot[3]])
-  const sqFaceFR = poly([sqWallTop[2], sqWallTop[1], sqBot[1], sqArchFR[3], sqArchFR[2], sqArchFR[1], sqArchFR[0], sqBot[2]])
+  const sqFaceFR = poly([sqWallTop[2], sqWallTop[1], sqBot[1], sqArchFR[0], sqArchFR[1], sqArchFR[2], sqArchFR[3], sqBot[2]])
 
   // Ниши-вырезы для штабелирования под ободом
   const sqNotchFL1 = poly([sq(9, sqS - 1.2, -sqRimH + 3.4), sq(22.5, sqS - 1.2, -sqRimH + 3.4), sq(22.5, sqS - 1.2, -sqRimH - 0.5), sq(9, sqS - 1.2, -sqRimH - 0.5)])
@@ -476,16 +484,19 @@ export function HeroBlueprint() {
           strokeDasharray="3 2.5"
         />
 
-        {/* Основной корпус */}
+        {/* Основной корпус (верхний край идёт строго по дуге обода, без просвета и нахлёста) */}
         <path
-          d={`M${rp.cx - rp.rxWallTop},${rp.ySkirt} L${rp.cx + rp.rxWallTop},${rp.ySkirt} L${rp.cx + rp.rxBase},${rp.yBase} A${rp.rxBase},${rp.ryBase} 0 0,1 ${rp.cx - rp.rxBase},${rp.yBase} Z`}
+          d={`M${rp.cx - rp.rxWallTop},${fmt(rpWallJoinY)} A${rp.rxSkirt},${rp.rySkirt} 0 0,0 ${rp.cx + rp.rxWallTop},${fmt(rpWallJoinY)} L${rp.cx + rp.rxBase},${rp.yBase} A${rp.rxBase},${rp.ryBase} 0 0,1 ${rp.cx - rp.rxBase},${rp.yBase} Z`}
           fill="url(#cad-sage-cyl)"
+        />
+        <path
+          d={`M${rp.cx - rp.rxWallTop},${fmt(rpWallJoinY)} L${rp.cx - rp.rxBase},${rp.yBase} A${rp.rxBase},${rp.ryBase} 0 0,0 ${rp.cx + rp.rxBase},${rp.yBase} L${rp.cx + rp.rxWallTop},${fmt(rpWallJoinY)}`}
           stroke="#264034"
           strokeOpacity="0.68"
           strokeWidth="1.1"
           strokeLinejoin="round"
         />
-        <path d={`M${rp.cx - 32},${rp.ySkirt + 4} L${rp.cx - 24},${rp.yBase - 3} L${rp.cx - 17},${rp.yBase - 2} L${rp.cx - 22},${rp.ySkirt + 4} Z`} fill="#ffffff" fillOpacity="0.26" />
+        <path d={`M${rp.cx - 32},${fmt(rpSkirtYAt(-32) + 0.5)} L${rp.cx - 24},${rp.yBase - 3} L${rp.cx - 17},${rp.yBase - 2} L${rp.cx - 22},${fmt(rpSkirtYAt(-22) + 0.5)} Z`} fill="#ffffff" fillOpacity="0.26" />
 
         {/* Нижние вырезы дренажа (вогнутые арки, повторяющие эллипс дна) */}
         {rpNotches.map((n, i) => (
@@ -495,10 +506,13 @@ export function HeroBlueprint() {
           </g>
         ))}
 
-        {/* Широкий двухступенчатый обод-воротник */}
+        {/* Широкий двухступенчатый обод-воротник (верхний край без прямой перемычки поверх эллипса) */}
         <path
-          d={`M${rp.cx - rp.rxRim},${rp.yRim} L${rp.cx + rp.rxRim},${rp.yRim} L${rp.cx + rp.rxSkirt},${rp.ySkirt} A${rp.rxSkirt},${rp.rySkirt} 0 0,1 ${rp.cx - rp.rxSkirt},${rp.ySkirt} Z`}
+          d={`M${rp.cx - rp.rxRim},${rp.yRim} A${rp.rxRim},${rp.ryRim} 0 0,0 ${rp.cx + rp.rxRim},${rp.yRim} L${rp.cx + rp.rxSkirt},${rp.ySkirt} A${rp.rxSkirt},${rp.rySkirt} 0 0,1 ${rp.cx - rp.rxSkirt},${rp.ySkirt} Z`}
           fill="url(#cad-sage-rim)"
+        />
+        <path
+          d={`M${rp.cx - rp.rxRim},${rp.yRim} L${rp.cx - rp.rxSkirt},${rp.ySkirt} A${rp.rxSkirt},${rp.rySkirt} 0 0,0 ${rp.cx + rp.rxSkirt},${rp.ySkirt} L${rp.cx + rp.rxRim},${rp.yRim}`}
           stroke="#264034"
           strokeOpacity="0.72"
           strokeWidth="1.1"
@@ -597,6 +611,10 @@ export function HeroBlueprint() {
             strokeWidth="1.2"
           />
         ))}
+
+        {/* Светлая непрозрачная подложка внешних стенок поддона, чтобы внутренние рёбра и дно не просвечивали наружу */}
+        <polygon points={poly([mpLipIn[0], mpLipIn[1], mpBase[1], mpBase[0]])} fill="#f8fbf9" />
+        <polygon points={poly([mpLipIn[1], mpLipIn[2], mpBase[2], mpBase[1]])} fill="#f8fbf9" />
 
         {/* Внешние стенки поддона */}
         <polygon points={poly([mpLipIn[0], mpLipIn[1], mpBase[1], mpBase[0]])} fill="url(#cad-mp-front)" stroke="#154530" strokeOpacity="0.72" strokeWidth="1" strokeLinejoin="round" />
@@ -700,20 +718,26 @@ export function HeroBlueprint() {
           strokeDasharray="2.5 2.5"
         />
         <path
-          d={`M${bb.cx - bb.rxWallTop},${bb.ySkirt} L${bb.cx + bb.rxWallTop},${bb.ySkirt} L${bb.cx + bb.rxBase},${bb.yBase} A${bb.rxBase},${bb.ryBase} 0 0,1 ${bb.cx - bb.rxBase},${bb.yBase} Z`}
+          d={`M${bb.cx - bb.rxWallTop},${fmt(bbWallJoinY)} A${bbRxSkirt},${bbRySkirt} 0 0,0 ${bb.cx + bb.rxWallTop},${fmt(bbWallJoinY)} L${bb.cx + bb.rxBase},${bb.yBase} A${bb.rxBase},${bb.ryBase} 0 0,1 ${bb.cx - bb.rxBase},${bb.yBase} Z`}
           fill="url(#cad-slate-cyl)"
+        />
+        <path
+          d={`M${bb.cx - bb.rxWallTop},${fmt(bbWallJoinY)} L${bb.cx - bb.rxBase},${bb.yBase} A${bb.rxBase},${bb.ryBase} 0 0,0 ${bb.cx + bb.rxBase},${bb.yBase} L${bb.cx + bb.rxWallTop},${fmt(bbWallJoinY)}`}
           stroke="#273e52"
           strokeOpacity="0.68"
           strokeWidth="1.05"
           strokeLinejoin="round"
         />
-        <path d={`M${bb.cx - 25},${bb.ySkirt + 3} L${bb.cx - 19},${bb.yBase - 3} L${bb.cx - 13},${bb.yBase - 2} L${bb.cx - 17},${bb.ySkirt + 3} Z`} fill="#ffffff" fillOpacity="0.24" />
+        <path d={`M${bb.cx - 25},${fmt(bbSkirtYAt(-25) + 0.5)} L${bb.cx - 19},${bb.yBase - 3} L${bb.cx - 13},${bb.yBase - 2} L${bb.cx - 17},${fmt(bbSkirtYAt(-17) + 0.5)} Z`} fill="#ffffff" fillOpacity="0.24" />
         {bbNotches.map((d, i) => (
           <path key={i} d={d} fill="#253a4c" fillOpacity="0.34" stroke="#233749" strokeOpacity="0.52" strokeWidth="0.65" />
         ))}
         <path
-          d={`M${bb.cx - bb.rxRim},${bb.yRim} L${bb.cx + bb.rxRim},${bb.yRim} L${bb.cx + bb.rxRim - 1.5},${bb.ySkirt} A${bb.rxRim - 1.5},${bb.ryRim - 0.6} 0 0,1 ${bb.cx - bb.rxRim + 1.5},${bb.ySkirt} Z`}
+          d={`M${bb.cx - bb.rxRim},${bb.yRim} A${bb.rxRim},${bb.ryRim} 0 0,0 ${bb.cx + bb.rxRim},${bb.yRim} L${bb.cx + bbRxSkirt},${bb.ySkirt} A${bbRxSkirt},${bbRySkirt} 0 0,1 ${bb.cx - bbRxSkirt},${bb.ySkirt} Z`}
           fill="url(#cad-slate-cyl)"
+        />
+        <path
+          d={`M${bb.cx - bb.rxRim},${bb.yRim} L${bb.cx - bbRxSkirt},${bb.ySkirt} A${bbRxSkirt},${bbRySkirt} 0 0,0 ${bb.cx + bbRxSkirt},${bb.ySkirt} L${bb.cx + bb.rxRim},${bb.yRim}`}
           stroke="#273e52"
           strokeOpacity="0.72"
           strokeWidth="1"
@@ -760,6 +784,11 @@ export function HeroBlueprint() {
             <path d={cell.cup.botDash} stroke="#1d5c3c" strokeOpacity="0.26" strokeWidth="0.6" strokeDasharray="2 2" />
           </g>
         ))}
+
+        {/* Непрозрачная светлая подложка корпуса рейки, чтобы стаканы и задние ножки не просвечивали сквозь плиту */}
+        <polygon points={poly(rFront)} fill="#f8fbf9" />
+        <polygon points={poly(rLeft)} fill="#f8fbf9" />
+        <polygon points={poly(rTop)} fill="#f8fbf9" />
 
         {/* Боковые бортики верхней рейки */}
         <polygon points={poly(rFront)} fill="#566860" fillOpacity="0.52" stroke="#223a2f" strokeOpacity="0.7" strokeWidth="0.95" strokeLinejoin="round" />

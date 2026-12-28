@@ -10,6 +10,7 @@ import {
   accentStyle,
   CollectionCover,
   collectionHref,
+  rememberCollectionFrom,
   Thumbs,
   useItemInfo,
   type Seed,
@@ -79,6 +80,7 @@ function HomeCollectionsBlock({ seed }: { seed: Seed }) {
           <Link
             href={collectionHref(first)}
             prefetch={false}
+            onClick={rememberCollectionFrom}
             className={`hm-cbanner is-featured${first.cover?.kind === 'photo' ? ' has-photo' : ''}`}
             style={accentStyle(first)}
           >
@@ -102,6 +104,7 @@ function HomeCollectionsBlock({ seed }: { seed: Seed }) {
                   key={c.id}
                   href={collectionHref(c)}
                   prefetch={false}
+                  onClick={rememberCollectionFrom}
                   className={`hm-cbanner is-tile${c.cover?.kind === 'photo' ? ' has-photo' : ''}`}
                   style={accentStyle(c)}
                 >

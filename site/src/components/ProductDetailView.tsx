@@ -59,10 +59,9 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
       const from = sessionStorage.getItem('amina:pdp-from')
       if (
         from &&
-        (from === '/' ||
-          from.startsWith('/catalog/') ||
-          from.startsWith('/search') ||
-          from.startsWith('/collection'))
+        from.startsWith('/') &&
+        !from.startsWith('//') &&
+        !from.startsWith('/product/')
       ) {
         setReturnHref(from)
         setCanHistoryBack(window.history.length > 1)
@@ -144,8 +143,9 @@ export function ProductDetailView({ p, related }: { p: ProductDetailData; relate
     <div className="ux-pdp-page">
       <div className="wrap ux-pdp-wrap">
         <div className="ux-pdp-desktop-nav">
-          <Link className="ux-circle-btn" href={returnHref} aria-label={`Назад в ${p.catTitle}`} prefetch={false} onClick={handleBackClick}>
-            <Icon name="back" size={18} />
+          <Link className="ux-back-link" href={returnHref} prefetch={false} onClick={handleBackClick}>
+            <Icon name="back" size={16} />
+            <span>Назад</span>
           </Link>
         </div>
 

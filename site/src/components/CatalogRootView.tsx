@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useLiveCollections } from '@/lib/client/cms'
 import type { MenuSection } from './CatalogOverlay'
-import { accentStyle, COLLECTION_ICON, CollectionCover, collectionHref } from './collections'
+import { accentStyle, COLLECTION_ICON, CollectionCover, collectionHref, rememberCollectionFrom } from './collections'
 import { Icon } from './Icon'
 import { categoryMeta } from './nav-data'
 
@@ -37,6 +37,7 @@ export function CatalogRootView({ sections }: { sections: DesktopCatalogSection[
                   className="ux-catroot-coll-card"
                   style={accentStyle(c)}
                   prefetch={false}
+                  onClick={rememberCollectionFrom}
                 >
                   <span className="ux-catroot-coll-thumb" aria-hidden="true">
                     <CollectionCover c={c} />
@@ -56,6 +57,7 @@ export function CatalogRootView({ sections }: { sections: DesktopCatalogSection[
                   className="ux-catroot-mob-coll-pill"
                   style={accentStyle(c)}
                   prefetch={false}
+                  onClick={rememberCollectionFrom}
                 >
                   <span className="ux-catroot-mob-coll-ic" aria-hidden="true">
                     <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={15} />

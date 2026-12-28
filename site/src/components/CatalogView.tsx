@@ -362,16 +362,26 @@ export function CatalogView({
       {!hideTitle && (
         <div className="ux-appbar plain ux-cat-appbar">
           <div className="wrap ux-appbar-in">
-            <div className="ux-cat-title-wrap">
+            <div className="ux-cat-head-stack">
               <Link
                 href={backHref ?? '/catalog'}
-                className="ux-circle-btn ux-cat-mob-back"
-                aria-label="Назад в каталог"
+                className="ux-back-link ux-cat-desktop-back"
                 prefetch={false}
               >
-                <Icon name="back" size={18} />
+                <Icon name="back" size={16} />
+                <span>Каталог</span>
               </Link>
-              <h1 className="ux-appbar-title left">{q ? q : title}</h1>
+              <div className="ux-cat-title-wrap">
+                <Link
+                  href={backHref ?? '/catalog'}
+                  className="ux-circle-btn ux-cat-mob-back"
+                  aria-label="Назад в каталог"
+                  prefetch={false}
+                >
+                  <Icon name="back" size={18} />
+                </Link>
+                <h1 className="ux-appbar-title left">{q ? q : title}</h1>
+              </div>
             </div>
           </div>
         </div>

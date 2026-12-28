@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useSearchParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { cardFromIndex, type CardItem } from '@/lib/card'
 import { collectionState, STATE_LABEL } from '@/lib/cms'
 import { useCatalogIndex } from '@/lib/client/catalog-index'
@@ -19,6 +19,7 @@ import { CollectionSkeleton, ProductGridSkeleton } from './Skeletons'
  * Для стандартных подборок товары приходят из seedCards сразу (0 мс без запроса index.json).
  */
 export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, CardItem> }) {
+  const router = useRouter()
   const params = useSearchParams()
   const slug = params.get('c') ?? ''
   const preview = params.get('preview') === '1'
@@ -27,6 +28,36 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
   const c = all.find((x) => x.slug === slug)
   const state = c ? collectionState(c) : null
   const visible = !!c && (state === 'live' || preview)
+  const [returnHref, setReturnHref] = useState('/')
+  const [canHistoryBack, setCanHistoryBack] = useState(false)
+
+  useEffect(() => {
+    try {
+      const from = sessionStorage.getItem('amina:coll-from')
+      if (from && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/collection') && !from.startsWith('/product/')) {
+        setReturnHref(from)
+        setCanHistoryBack(window.history.length > 1)
+        return
+      }
+      const sameOriginRef = document.referrer && new URL(document.referrer).origin === window.location.origin
+      if (sameOriginRef) {
+        const refUrl = new URL(document.referrer)
+        const refPath = `${refUrl.pathname}${refUrl.search}`
+        if (!refPath.startsWith('/collection') && !refPath.startsWith('/product/')) {
+          setReturnHref(refPath)
+        }
+        setCanHistoryBack(window.history.length > 1)
+      }
+    } catch {
+      setCanHistoryBack(false)
+    }
+  }, [])
+
+  const handleBackClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!canHistoryBack) return
+    e.preventDefault()
+    router.back()
+  }
 
   // Индекс грузим только если в подборке есть товары, которых нет в seedCards (например, правка из CMS)
   const needsIndex = useMemo(() => {
@@ -94,8 +125,30 @@ export function CollectionPage({ seedCards = {} }: { seedCards?: Record<string, 
         className={`ux-coll-banner has-prod${c.cover?.kind === 'photo' ? ' has-photo' : ''}`}
         style={accentStyle(c)}
       >
+        <div className="ux-coll-mob-top">
+          <Link
+            href={returnHref}
+            className="ux-back-link is-on-tint ux-coll-mob-back"
+            aria-label="Назад"
+            prefetch={false}
+            onClick={handleBackClick}
+          >
+            <Icon name="back" size={15} />
+            <span>Назад</span>
+          </Link>
+        </div>
         <div className="wrap ux-coll-banner-in">
           <div className="ux-coll-banner-copy">
+            <Link
+              href={returnHref}
+              className="ux-back-link is-on-tint ux-coll-desk-back"
+              aria-label="Назад"
+              prefetch={false}
+              onClick={handleBackClick}
+            >
+              <Icon name="back" size={15} />
+              <span>Назад</span>
+            </Link>
             <h1>{c.title}</h1>
             {c.lead && <p>{c.lead}</p>}
           </div>

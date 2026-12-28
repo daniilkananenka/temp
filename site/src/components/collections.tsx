@@ -13,6 +13,16 @@ export type Seed = Record<string, { i: string | null; p: number | null }>
 
 export const collectionHref = (c: Pick<Collection, 'slug'>) => `/collection?c=${c.slug}`
 
+/** Сохраняет текущую страницу перед переходом в подборку, чтобы кнопка «Назад» возвращала именно сюда. */
+export function rememberCollectionFrom() {
+  try {
+    const cur = `${window.location.pathname}${window.location.search}`
+    if (!cur.startsWith('/collection') && !cur.startsWith('/product/')) {
+      sessionStorage.setItem('amina:coll-from', cur)
+    }
+  } catch {}
+}
+
 export const accentStyle = (c: Pick<Collection, 'accent'>) => {
   const a = ACCENTS[c.accent]
   return { '--c-bg': a.bg, '--c-ink': a.ink, '--c-dot': a.dot } as CSSProperties
@@ -85,7 +95,7 @@ export function Thumbs({ c, info, n }: { c: Collection; info: ItemInfo; n: numbe
 /** Большая карточка подборки: первая на главной. */
 export function CollectionFeature({ c, info }: { c: Collection; info: ItemInfo }) {
   return (
-    <Link className={`coll-feature${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+    <Link className={`coll-feature${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false} onClick={rememberCollectionFrom}>
       <span className="coll-body">
         <span className="coll-eyebrow">Подборка</span>
         <span className="coll-title">{c.title}</span>
@@ -106,7 +116,7 @@ export function CollectionFeature({ c, info }: { c: Collection; info: ItemInfo }
 /** Компактная карточка подборки: рядом с большой и в каталоге. */
 export function CollectionTile({ c, info }: { c: Collection; info: ItemInfo }) {
   return (
-    <Link className={`coll-tile${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false}>
+    <Link className={`coll-tile${c.cover?.kind === 'photo' ? ' has-photo' : ''}`} href={collectionHref(c)} style={accentStyle(c)} prefetch={false} onClick={rememberCollectionFrom}>
       <span className="coll-media">
         <CollectionCover c={c} />
       </span>
@@ -167,7 +177,7 @@ export function CatalogCollections({ seed }: { seed?: Seed }) {
       <h2 id="cat-colls-h" className="ux-cat-heading">Подборки</h2>
       <div className="ux-coll-list">
         {list.map((c) => (
-          <Link key={c.id} className="ux-coll-pill" href={collectionHref(c)} style={accentStyle(c)}>
+          <Link key={c.id} className="ux-coll-pill" href={collectionHref(c)} style={accentStyle(c)} onClick={rememberCollectionFrom}>
             <span className="ux-coll-ic" aria-hidden="true">
               <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={22} />
             </span>
@@ -194,7 +204,10 @@ export function MenuCollections({ onPick }: { onPick: () => void }) {
             href={collectionHref(c)}
             style={accentStyle(c)}
             prefetch={false}
-            onClick={onPick}
+            onClick={() => {
+              rememberCollectionFrom()
+              onPick()
+            }}
           >
             <span className="cmenu-coll-ic" aria-hidden="true">
               <Icon name={COLLECTION_ICON[c.slug] ?? 'layers'} size={15} />

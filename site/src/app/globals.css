@@ -2717,10 +2717,54 @@ body:has(.ux-pdp-page) {
 .ux-mobile-sub-trigger,
 .ux-drawer-sort-mobile,
 .ux-cat-mob-back,
+.ux-cat-desktop-back,
 .ux-mob-subchips {
   display: none;
 }
+.ux-cat-head-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+/* Единая тихая кнопка «Назад» / «Каталог» (стрелка + текст) */
+.ux-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--ink-3);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: color 0.14s ease, opacity 0.14s ease;
+}
+.ux-back-link svg {
+  flex: none;
+  transition: transform 0.14s ease;
+}
+.ux-back-link:hover {
+  color: var(--ink);
+}
+.ux-back-link:hover svg {
+  transform: translateX(-2px);
+}
+.ux-back-link.is-on-tint {
+  color: currentColor;
+  opacity: 0.72;
+}
+.ux-back-link.is-on-tint:hover {
+  color: currentColor;
+  opacity: 1;
+}
 @media (max-width: 760px) {
+  .ux-cat-desktop-back {
+    display: none;
+  }
   .ux-cat-layout,
   .ux-cat-main {
     display: contents;
@@ -2743,7 +2787,7 @@ body:has(.ux-pdp-page) {
   }
   .ux-cat-title-wrap {
     justify-content: flex-start;
-    gap: 10px;
+    gap: 12px;
   }
   .ux-cat-mob-back {
     display: inline-grid;
@@ -2830,6 +2874,9 @@ body:has(.ux-pdp-page) {
   .ux-cat-mob-back,
   .ux-mob-subchips {
     display: none !important;
+  }
+  .ux-cat-desktop-back {
+    display: inline-flex;
   }
 }
 .ux-tool-icon {
@@ -7198,6 +7245,9 @@ body:has(.ux-pdp-page) {
 }
 .ux-news-cta {
   margin-top: 8px;
+  padding: 12px 20px;
+  line-height: 1.25;
+  text-align: center;
 }
 
 /* ============================================================
@@ -9386,7 +9436,7 @@ body:has(.ux-search-page),
   .ux-mobile-search-btn { display: none !important; }
   .ux-cat-title-wrap {
     justify-content: flex-start;
-    gap: 10px;
+    gap: 12px;
   }
   .ux-cat-title-wrap .ux-appbar-title {
     flex: 0 1 auto;
@@ -12210,6 +12260,9 @@ body:has(.ux-catroot-page) .site-footer {
   padding: 0;
   overflow: hidden;
 }
+.ux-coll-mob-top {
+  display: none;
+}
 .ux-coll-banner.has-prod .ux-coll-banner-in {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -12225,8 +12278,11 @@ body:has(.ux-catroot-page) .site-footer {
   justify-content: center;
   align-items: flex-start;
   gap: 10px;
-  padding: 32px 0 32px 40px;
+  padding: 30px 0 32px 40px;
   min-width: 0;
+}
+.ux-coll-desk-back {
+  margin-bottom: 2px;
 }
 .ux-coll-banner.has-prod h1 {
   padding: 0;
@@ -12308,10 +12364,18 @@ body:has(.ux-catroot-page) .site-footer {
     border-radius: 0;
     padding-bottom: 20px;
   }
-  .ux-coll-banner.has-prod .ux-coll-banner-in {
-    grid-template-columns: 92px minmax(0, 1fr);
+  .ux-coll-mob-top {
+    display: flex;
     align-items: center;
-    padding: 16px 14px 18px;
+    padding: 12px 14px 0;
+  }
+  .ux-coll-desk-back {
+    display: none;
+  }
+  .ux-coll-banner.has-prod .ux-coll-banner-in {
+    grid-template-columns: minmax(0, 1fr) 92px;
+    align-items: center;
+    padding: 10px 14px 18px;
     gap: 14px;
   }
   .ux-coll-grid-wrap {
@@ -12323,7 +12387,6 @@ body:has(.ux-catroot-page) .site-footer {
     border-radius: 20px 20px 0 0;
   }
   .ux-coll-banner-media {
-    order: -1;
     grid-template-columns: 1fr;
     grid-template-rows: 88px;
     padding: 0;
@@ -12338,7 +12401,7 @@ body:has(.ux-catroot-page) .site-footer {
     display: none;
   }
   .ux-coll-banner.has-prod .ux-coll-banner-copy {
-    padding: 2px 4px 2px 0;
+    padding: 2px 0;
     gap: 4px;
   }
   .ux-coll-banner.has-prod h1 {
@@ -12350,7 +12413,25 @@ body:has(.ux-catroot-page) .site-footer {
     line-height: 1.38;
     max-width: none;
   }
+  .ux-coll-banner.has-prod.has-photo {
+    position: relative;
+  }
+  .ux-coll-banner.has-prod.has-photo .ux-coll-mob-top {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    z-index: 2;
+    padding: 0;
+  }
+  .ux-coll-banner.has-prod.has-photo .ux-coll-mob-back {
+    padding: 5px 10px 5px 8px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 90%);
+    color: var(--ink);
+    opacity: 1;
+  }
   .ux-coll-banner.has-prod.has-photo .ux-coll-banner-in {
+    grid-template-columns: 1fr;
     padding: 0;
     gap: 0;
   }
@@ -12668,7 +12749,7 @@ body:has(.ux-catroot-page) .site-footer {
 
 @media (min-width: 761px) {
   .ux-cat-view > .ux-cat-appbar.plain .ux-appbar-in {
-    padding-top: 26px;
+    padding-top: 18px;
     padding-bottom: 16px;
   }
   .ux-cat-layout.has-sidebar {
