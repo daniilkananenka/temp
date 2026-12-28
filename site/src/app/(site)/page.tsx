@@ -53,7 +53,7 @@ const saleItems = saleProducts()
   .map(toCard)
 
 const initialBlogPosts = (rawNews as Post[])
-  .filter((p) => p.status === 'live')
+  .filter((p) => p.status === 'live' && p.kind === 'article')
   .sort((a, b) => b.date.localeCompare(a.date))
   .slice(0, 6)
 

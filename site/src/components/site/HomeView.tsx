@@ -295,13 +295,13 @@ function HomeAboutWindow() {
   )
 }
 
-/** 6. Блог на главной — 3 карточки (картинка 16:9, название, описание), немного листаются */
+/** 6. Полезные статьи на главной — 3 карточки (картинка 16:9, название, описание), немного листаются */
 function HomeBlogBlock({ initialPosts }: { initialPosts: Post[] }) {
   const liveState = usePostsState()
   const posts = useMemo(() => {
     if (liveState) {
       return liveState
-        .filter((p) => p.status === 'live')
+        .filter((p) => p.status === 'live' && p.kind === 'article')
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 6)
     }
@@ -315,7 +315,7 @@ function HomeBlogBlock({ initialPosts }: { initialPosts: Post[] }) {
     <section className="hm-sec hm-blog-sec" aria-labelledby="hm-blog-h">
       <div className="wrap">
         <div className="hm-sec-head">
-          <h2 id="hm-blog-h" className="hm-sec-title">Блог</h2>
+          <h2 id="hm-blog-h" className="hm-sec-title">Полезные статьи</h2>
           {!(edge.start && edge.end) && (
             <span className="hm-arrows">
               <button type="button" className="ux-circle-btn" aria-label="Назад" disabled={edge.start} onClick={() => go(-1)}>

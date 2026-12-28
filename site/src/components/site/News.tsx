@@ -74,7 +74,7 @@ function ArticleCover({ p }: { p: Post }) {
   )
 }
 
-/** Карточка статьи в формате 16:9: картинка, название, описание и дата (используется в Блоге, на главной и в CMS) */
+/** Карточка записи в формате 16:9: картинка, название, описание и дата (используется в Блоге, на главной и в CMS) */
 export function PostCard({ p, eager = false, showDate = true }: { p: Post; eager?: boolean; showDate?: boolean }) {
   return (
     <Link className="ux-news-card" href={postHref(p)} prefetch={false}>
@@ -82,13 +82,15 @@ export function PostCard({ p, eager = false, showDate = true }: { p: Post; eager
       <span className="ux-news-card-body">
         <span className="ux-news-card-title">{p.title}</span>
         {p.lead && <span className="ux-news-card-lead">{p.lead}</span>}
-        {showDate && <span className="ux-news-card-date">{postDate(p.date)}</span>}
+        {showDate && <span className="ux-news-card-date">{p.kind === 'promo' && p.term ? `${p.term} · ${postDate(p.date)}` : postDate(p.date)}</span>}
       </span>
     </Link>
   )
 }
 
-/** Страница «Блог» (/news) — режим карточек 16:9 в стиле сайта */
+type BlogTab = 'all' | 'article' | 'news' | 'promo'
+
+/** Страница «Блог» (/news) — фильтр: Все / Полезные статьи / Новости / Акции, 3 карточки в ряд на ПК */
 export function NewsList() {
   return (
     <Suspense fallback={<NewsListSkeleton />}>
@@ -98,14 +100,67 @@ export function NewsList() {
 }
 
 function NewsListInner() {
+  const router = useRouter()
+  const params = useSearchParams()
   const all = useLivePosts()
   const loading = usePostsState() === null
+  const rawTab = params.get('tab')
+  const tab: BlogTab = rawTab === 'all' || rawTab === 'news' || rawTab === 'promo' ? rawTab : 'article'
+
+  const counts = useMemo(
+    () => ({
+      all: all.length,
+      article: all.filter((p) => p.kind === 'article').length,
+      news: all.filter((p) => p.kind === 'news').length,
+      promo: all.filter((p) => p.kind === 'promo').length,
+    }),
+    [all],
+  )
+  const items = useMemo(() => (tab === 'all' ? all : all.filter((p) => p.kind === tab)), [all, tab])
+
+  const switchTab = (next: BlogTab) => {
+    if (next === tab) return
+    router.replace(next === 'article' ? '/news' : `/news?tab=${next}`, { scroll: false })
+  }
+
+  const tabs: { id: BlogTab; label: string; count: number }[] = [
+    { id: 'article', label: 'Полезные статьи', count: counts.article },
+    { id: 'news', label: 'Новости', count: counts.news },
+    { id: 'promo', label: 'Акции', count: counts.promo },
+    { id: 'all', label: 'Все', count: counts.all },
+  ]
+
+  const emptyTitle =
+    tab === 'article'
+      ? 'Пока нет статей'
+      : tab === 'news'
+        ? 'Пока нет новостей'
+        : tab === 'promo'
+          ? 'Пока нет акций'
+          : 'Пока нет записей'
 
   return (
     <div className="ux-app-page ux-news-page">
       <header className="ux-appbar">
         <div className="ux-appbar-in">
           <h1 className="ux-appbar-title left">Блог</h1>
+        </div>
+        <div className="ux-news-tabs-wrap">
+          <div className="ux-news-tabs" role="tablist" aria-label="Разделы блога">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`ux-news-tab${tab === t.id ? ' on' : ''}`}
+                onClick={() => switchTab(t.id)}
+              >
+                <span>{t.label}</span>
+                {!loading && t.count > 0 && <span className="ux-news-tab-count">{t.count}</span>}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -123,21 +178,21 @@ function NewsListInner() {
               </div>
             ))}
           </div>
-        ) : !all.length ? (
+        ) : !items.length ? (
           <div className="ux-sheet-card ux-news-empty-sheet">
             <span className="ux-empty-ic">
-              <Icon name="doc" size={26} />
+              <Icon name={tab === 'promo' ? 'spark' : 'doc'} size={26} />
             </span>
-            <h2 className="ux-empty-title">Пока нет статей</h2>
+            <h2 className="ux-empty-title">{emptyTitle}</h2>
             <button type="button" className="ux-primary-cta ux-empty-cta" onClick={openCatalogOverlay}>
               Открыть каталог
             </button>
           </div>
         ) : (
-          <div className="ux-news-cards-grid">
-            {all.map((p, i) => (
+          <div className="ux-news-cards-grid" role="tabpanel">
+            {items.map((p, i) => (
               <div key={p.id} className="ux-sheet-card ux-news-card-sheet">
-                <PostCard p={p} eager={i < 4} />
+                <PostCard p={p} eager={i < 3} />
               </div>
             ))}
           </div>
@@ -147,7 +202,7 @@ function NewsListInner() {
   )
 }
 
-/** Страница статьи блога: /news/item?p=slug */
+/** Страница записи блога: /news/item?p=slug */
 export function NewsItem() {
   return (
     <Suspense fallback={<NewsItemSkeleton />}>
@@ -174,10 +229,11 @@ function NewsItemInner() {
   }, [p])
 
   const goBack = () => {
-    router.push('/news')
+    router.push(p?.kind ? `/news?tab=${p.kind}` : '/news')
   }
 
   const safeLink = p?.link && !BLOCKED_LINKS.some((prefix) => p.link!.startsWith(prefix)) ? p.link : ''
+  const headerLabel = p?.kind === 'promo' ? 'Акция' : p?.kind === 'article' ? 'Статья' : p?.kind === 'news' ? 'Новость' : 'Блог'
 
   return (
     <div className="ux-app-page ux-news-item-page">
@@ -186,7 +242,7 @@ function NewsItemInner() {
           <button type="button" className="ux-circle-btn" aria-label="Назад в блог" onClick={goBack}>
             <Icon name="back" size={18} />
           </button>
-          <h1 className="ux-appbar-title">Блог</h1>
+          <h1 className="ux-appbar-title">{headerLabel}</h1>
           <span className="ux-appbar-spacer" aria-hidden="true" />
         </div>
       </header>
@@ -208,9 +264,9 @@ function NewsItemInner() {
             <span className="ux-empty-ic">
               <Icon name="doc" size={26} />
             </span>
-            <h2 className="ux-empty-title">Статья не найдена</h2>
+            <h2 className="ux-empty-title">Запись не найдена</h2>
             <Link className="ux-primary-cta ux-empty-cta" href="/news">
-              Все статьи
+              В блог
             </Link>
           </div>
         ) : (
@@ -234,7 +290,7 @@ function NewsItemInner() {
             {items.length > 0 && (
               <section className="ux-sheet-card ux-news-products-sec">
                 <h3 className="ux-cat-heading" style={{ marginBottom: 12 }}>
-                  Товары из статьи
+                  {p.kind === 'promo' ? 'Товары по акции' : p.kind === 'article' ? 'Товары из статьи' : 'Товары из новости'}
                 </h3>
                 <ProductGrid items={items} />
               </section>

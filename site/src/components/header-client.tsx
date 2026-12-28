@@ -210,13 +210,42 @@ export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Кабинет в шапке: без входа открывает авторизацию, после входа — меню кабинета */
+/** Кабинет в шапке: без входа открывает авторизацию, после входа — меню при наведении и переход в /account по клику */
 export function AccountLink() {
   const user = useSession()
   const path = usePathname()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => setOpen(false), [path])
+  const leaveTimer = useRef<number | null>(null)
+
+  const clearLeaveTimer = () => {
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current)
+      leaveTimer.current = null
+    }
+  }
+
+  const canHover = () =>
+    typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (min-width: 761px)').matches
+
+  const openMenu = () => {
+    clearLeaveTimer()
+    setOpen(true)
+  }
+
+  const scheduleClose = () => {
+    clearLeaveTimer()
+    leaveTimer.current = window.setTimeout(() => {
+      setOpen(false)
+      leaveTimer.current = null
+    }, 160)
+  }
+
+  useEffect(() => {
+    clearLeaveTimer()
+    setOpen(false)
+  }, [path])
+  useEffect(() => () => clearLeaveTimer(), [])
   useEffect(() => {
     if (!open) return
     const off = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false)
@@ -239,23 +268,41 @@ export function AccountLink() {
 
   const on = path.startsWith('/account')
   return (
-    <div className="acc-menu" ref={box}>
-      <button
-        type="button"
+    <div
+      className="acc-menu"
+      ref={box}
+      onMouseEnter={() => {
+        if (canHover()) openMenu()
+      }}
+      onMouseLeave={() => {
+        if (canHover()) scheduleClose()
+      }}
+    >
+      <Link
+        href="/account"
+        prefetch={false}
         className={`icon-btn acc-btn${on ? ' active' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Меню кабинета"
-        onClick={() => setOpen((x) => !x)}
+        aria-label="Кабинет"
+        onClick={() => {
+          clearLeaveTimer()
+          setOpen(false)
+        }}
       >
         <span className="icon-btn-ic">
           <Icon name="user" size={21} />
         </span>
         <span className="lbl">Кабинет</span>
-      </button>
+      </Link>
       {open && (
         <div className="ux-profile-pop" role="menu">
-          <AccountMenuItems onClose={() => setOpen(false)} />
+          <AccountMenuItems
+            onClose={() => {
+              clearLeaveTimer()
+              setOpen(false)
+            }}
+          />
         </div>
       )}
     </div>

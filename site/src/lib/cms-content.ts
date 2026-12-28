@@ -55,8 +55,8 @@ export const DEFAULT_HOME: HomeSettings = {
 
 // ---------- Акции и новости ----------
 
-export type PostKind = 'promo' | 'news'
-export const POST_KIND: Record<PostKind, string> = { promo: 'Акция', news: 'Новость' }
+export type PostKind = 'article' | 'news' | 'promo'
+export const POST_KIND: Record<PostKind, string> = { article: 'Статья', news: 'Новость', promo: 'Акция' }
 
 export type Post = {
   id: string
@@ -332,7 +332,7 @@ export function parsePost(v: unknown): Post | null {
   return {
     id: v.id.slice(0, 40),
     slug: v.slug,
-    kind: v.kind === 'promo' ? 'promo' : 'news',
+    kind: v.kind === 'promo' ? 'promo' : v.kind === 'article' ? 'article' : 'news',
     ...(str(v.topic, 40).trim() ? { topic: str(v.topic, 40).trim() } : {}),
     ...(typeof v.readMin === 'number' && Number.isFinite(v.readMin) && v.readMin >= 1 && v.readMin <= 60 ? { readMin: Math.round(v.readMin) } : {}),
     title,

@@ -140,11 +140,14 @@ function PostEditorForm({ targets, sections, all }: { targets: LinkTargets; sect
         <div className="adm-form">
           <section className="panel stack">
             <div className="seg" role="group" aria-label="Тип записи">
-              <button type="button" aria-pressed={form.kind === 'promo'} onClick={() => set('kind', 'promo')}>
-                Акция
+              <button type="button" aria-pressed={form.kind === 'article'} onClick={() => set('kind', 'article')}>
+                Статья
               </button>
               <button type="button" aria-pressed={form.kind === 'news'} onClick={() => set('kind', 'news')}>
                 Новость
+              </button>
+              <button type="button" aria-pressed={form.kind === 'promo'} onClick={() => set('kind', 'promo')}>
+                Акция
               </button>
             </div>
             <div className="field">

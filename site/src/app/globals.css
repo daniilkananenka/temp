@@ -5983,11 +5983,14 @@ body:has(.ux-pdp-page) {
     margin-top: 6px;
   }
   .ux-news-wrap {
-    max-width: 720px;
+    max-width: var(--maxw);
+  }
+  .ux-news-page .ux-appbar-in {
+    max-width: var(--maxw);
+    margin-inline: auto;
   }
   .ux-contacts-page .ux-appbar-in,
   .ux-delivery-page .ux-appbar-in,
-  .ux-news-page .ux-appbar-in,
   .ux-news-item-page .ux-appbar-in {
     max-width: 720px;
     margin-inline: auto;
@@ -6875,7 +6878,88 @@ body:has(.ux-pdp-page) {
 @media (min-width: 761px) {
   .ux-news-cards-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 16px;
+  }
+}
+@media (min-width: 961px) {
+  .ux-news-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.ux-news-tabs-wrap {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 16px 14px;
+}
+.ux-news-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ux-news-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.ux-news-tab:hover {
+  border-color: var(--line-2);
+  color: var(--ink);
+}
+.ux-news-tab.on {
+  background: var(--green-050);
+  border-color: color-mix(in srgb, var(--green) 26%, transparent);
+  color: var(--green-700);
+  font-weight: 700;
+}
+.ux-news-tab-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: normal;
+  transition: color 0.14s ease;
+}
+.ux-news-tab.on .ux-news-tab-count {
+  color: color-mix(in srgb, var(--green-700) 70%, transparent);
+}
+@media (max-width: 760px) {
+  .ux-news-page .ux-appbar .ux-appbar-in {
+    padding-bottom: 10px;
+  }
+  .ux-news-tabs-wrap {
+    max-width: none;
+    margin: 0;
+    padding: 0 0 12px;
+    background: transparent;
+  }
+  .ux-news-tabs {
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ux-news-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .ux-news-tab {
+    flex: none;
+    height: 34px;
+    padding: 0 13px;
+    font-size: 13.5px;
   }
 }
 .ux-news-card-sheet {
@@ -8818,6 +8902,14 @@ body:has(.ux-search-page),
     box-shadow: 0 20px 50px -16px rgb(15 23 42 / 22%);
     z-index: 120;
     animation: ux-fade-in 0.15s ease;
+  }
+  .ux-profile-pop::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 12px;
   }
   .ux-pp-head {
     display: flex;
