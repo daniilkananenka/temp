@@ -12462,11 +12462,7 @@ body:has(.ux-catroot-page) .site-footer {
   }
 }
 .hm-hero-grad {
-  background: linear-gradient(115deg, #1d5c3c 0%, #2d7a42 52%, #5c9c47 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+  color: var(--green);
 }
 .hm-hero-center .hm-hero-actions {
   justify-content: center;
@@ -12510,52 +12506,101 @@ body:has(.ux-catroot-page) .site-footer {
 }
 @media (max-width: 760px) {
   .hm-hero {
-    background: transparent;
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0%) 52%, #ffffff 100%),
+      radial-gradient(420px 260px at 50% 38%, #f4f8f4 0%, #fafcfa 64%, #ffffff 100%);
     border-bottom: 0;
-    overflow: visible;
+    overflow: hidden;
   }
   .hm-hero::before {
+    content: none;
+  }
+  .hm-hero::after {
     content: '';
     position: absolute;
-    inset: -12px 0 -170px;
-    pointer-events: none;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 76px;
     z-index: 0;
-    background:
-      radial-gradient(320px 220px at 50% 24%, color-mix(in srgb, var(--green-050) 92%, transparent) 0%, transparent 74%),
-      radial-gradient(260px 200px at 14% 56%, color-mix(in srgb, var(--tile-pots-1) 42%, transparent) 0%, transparent 72%),
-      radial-gradient(260px 200px at 86% 52%, color-mix(in srgb, var(--green-300) 24%, transparent) 0%, transparent 72%);
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0%) 0%, #ffffff 100%);
   }
   .hm-hero-bp {
-    opacity: 0.34;
+    opacity: 0.68;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 10%,
+      #000 70%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      #000 10%,
+      #000 70%,
+      transparent 100%
+    );
+  }
+  .hm-hero-bp .bp-obj {
+    transform-box: fill-box;
+    transform-origin: center center;
+  }
+  .hm-hero-bp .bp-bb,
+  .hm-hero-bp .bp-sq {
+    display: none;
+  }
+  /* Разводим 4 чертежа ближе к боковым и верхним пустым углам — не перекрывают контент */
+  .hm-hero-bp .bp-mp {
+    transform: translate(152px, -36px) scale(0.76);
+  }
+  .hm-hero-bp .bp-st {
+    transform: translate(-252px, -174px) scale(0.76);
+  }
+  .hm-hero-bp .bp-rp {
+    transform: translate(232px, 56px) scale(0.68);
+  }
+  .hm-hero-bp .bp-kp {
+    transform: translate(-58px, -34px) scale(0.78);
   }
   .hm-hero-stage {
-    min-height: 460px;
-    padding-block: 48px;
+    min-height: 0;
+    padding-block: 22px 24px;
   }
   .hm-hero-center {
-    padding: 18px 4px;
-    gap: 26px;
+    padding: 4px 2px;
+    gap: 12px;
   }
   .hm-hero-center::before {
     content: none;
   }
   .hm-hero-center .hm-hero-logo {
-    width: 88px;
+    width: 60px;
   }
   .hm-hero-center .hm-hero-title {
-    font-size: clamp(34px, 9.6vw, 46px);
-    line-height: 1.06;
-    gap: 4px;
+    font-size: clamp(27px, 7.6vw, 33px);
+    line-height: 1.08;
+    gap: 2px;
   }
   .hm-hero-center .hm-hero-actions {
     width: 100%;
+    display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    margin-top: 6px;
   }
   .hm-hero-center .hm-hero-btn {
     width: 100% !important;
     min-width: 0;
-    min-height: 56px;
+    min-height: 46px;
+    padding: 0 16px;
+    font-size: 15px;
+    border-radius: 13px;
+    gap: 8px;
+  }
+  .hm-btn-vol {
+    display: inline;
   }
 }
 
@@ -12852,6 +12897,141 @@ body:has(.ux-catroot-page) .site-footer {
   .ux-cat-view > .ux-cat-appbar.plain .ux-appbar-title {
     font-size: 21px;
     line-height: 1.2;
+  }
+}
+
+/* ---------- Главная: блок «О нас» (чистая открытая вёрстка + чертёжные отметки поверх фото) ---------- */
+.hm-ab-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+}
+.hm-ab-open-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hm-ab-open-title {
+  margin: 0;
+}
+.hm-ab-open-lead {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.58;
+  color: #1f2923;
+  font-weight: 500;
+  max-width: 48ch;
+}
+.hm-ab-open-facts {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hm-ab-open-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.hm-ab-open-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 1px;
+}
+.hm-ab-open-ic.is-green {
+  background: var(--green-050);
+  color: var(--green);
+}
+.hm-ab-open-ic.is-clay {
+  background: #fbefe8;
+  color: #b5582a;
+}
+.hm-ab-open-fact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hm-ab-open-fact-body b {
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.hm-ab-open-fact-body span {
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #4f5b54;
+  max-width: 44ch;
+}
+
+.hm-ab-blueprint-wrap {
+  min-width: 0;
+}
+.hm-ab-sheet {
+  position: relative;
+  aspect-ratio: 560 / 440;
+  background: radial-gradient(closest-side at 50% 50%, #f3f8f4 0%, rgb(249 251 249 / 55%) 62%, rgb(255 255 255 / 0%) 100%);
+  border: 0;
+  overflow: visible;
+}
+.hm-ab-cad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .hm-ab-open {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .hm-ab-open-copy {
+    display: contents;
+  }
+  .hm-ab-open-title {
+    order: 1;
+  }
+  .hm-ab-blueprint-wrap {
+    order: 2;
+  }
+  .hm-ab-open-lead {
+    order: 3;
+  }
+  .hm-ab-open-facts {
+    order: 4;
+  }
+}
+
+@media (max-width: 760px) {
+  .hm-ab-open-copy {
+    gap: 12px;
+  }
+  .hm-ab-open-lead {
+    font-size: 16px;
+    line-height: 1.54;
+  }
+  .hm-ab-open-facts {
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .hm-ab-open-fact-body b,
+  .hm-ab-open-fact-body span {
+    font-size: 16px;
+    line-height: 1.45;
   }
 }
 

@@ -49,7 +49,9 @@ function HomeHeroBlock() {
             </Link>
             <Link href="/calculator" className="ux-tint-cta hm-hero-btn" prefetch={false}>
               <Icon name="calc" size={18} />
-              Рассчитать объём
+              <span>
+                Рассчитать<span className="hm-btn-vol"> объём</span>
+              </span>
             </Link>
           </div>
         </div>
@@ -243,51 +245,212 @@ function HomePopularCategories({ items }: { items: HomeCategoryItem[] }) {
   )
 }
 
-/** Разнообразные товары в динамичной перспективе от центра к краям с затуханием */
-const APPLE_SCATTER = [
-  { src: '/img/promo/5ec6a291807b.webp?v=4', cls: 'as-1' },
-  { src: '/img/promo/2523db44aa2b.webp?v=4', cls: 'as-2' },
-  { src: '/img/promo/02046ded313e.webp?v=4', cls: 'as-3' },
-  { src: '/img/promo/41c8286bb72d.webp?v=4', cls: 'as-4' },
-  { src: '/img/promo/a03f5c847e6e.webp?v=4', cls: 'as-5' },
-  { src: '/img/p/4e7072ddfa5d-a560.webp', cls: 'as-6' },
-  { src: '/img/promo/single-pot-60l.webp?v=4', cls: 'as-7' },
-  { src: '/img/p/4f97c95a6251-a560.webp', cls: 'as-8' },
-  { src: '/img/promo/single-pot-tall.webp?v=4', cls: 'as-9' },
-  { src: '/img/promo/0fe28b099e08.webp?v=4', cls: 'as-10' },
-  { src: '/img/promo/b19ec2a430fa.webp?v=4', cls: 'as-11' },
-  { src: '/img/p/b36e3777e978-a560.webp', cls: 'as-12' },
-  { src: '/img/p/343744176d91-a560.webp', cls: 'as-13' },
-  { src: '/img/promo/d0c495f989a7.webp?v=4', cls: 'as-14' },
-  { src: '/img/p/7de2d28afbd2-a560.webp', cls: 'as-15' },
-  { src: '/img/promo/single-pot-2l.webp?v=4', cls: 'as-16' },
-]
+const ABOUT_METHODS = [
+  {
+    icon: 'factory',
+    tone: 'green',
+    title: 'Литьё под давлением',
+    text: 'Плотные литые горшки и контейнеры до 80 л, кассеты для клубники, дизайнерские кашпо.',
+  },
+  {
+    icon: 'box',
+    tone: 'clay',
+    title: 'Экструзия и термоформование',
+    text: 'Лёгкие мягкие горшки, рассадные кассеты и поддоны на 6–104 ячейки, минипарники.',
+  },
+] as const
 
-/** 5. Пастельно-салатовое окно «5800+ клиентов выбрали Amina» */
+/** 5. Блок «О нас» без лишних коробок: живой текст + факты производства + чертёжный лист с логотипом */
 function HomeAboutWindow() {
   return (
     <section className="hm-sec" aria-labelledby="hm-about-h">
       <div className="wrap">
-        <div className="hm-about-window">
-          <div className="hm-about-scatter" aria-hidden="true">
-            {APPLE_SCATTER.map((item) => (
-              <span key={item.cls} className={`hm-as-item ${item.cls}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.src} alt="" width={360} height={360} loading="lazy" decoding="async" />
-              </span>
-            ))}
+        <div className="hm-ab-open">
+          <div className="hm-ab-open-copy">
+            <h2 id="hm-about-h" className="hm-sec-title hm-ab-open-title">О нас</h2>
+            <p className="hm-ab-open-lead">
+              «Амина» — белорусский производитель пластиковой тары для растений. На своём производстве в Гродно выпускаем горшки, кассеты и поддоны от 0,2 до 80 литров для тепличных хозяйств, питомников, садовых центров и розничных покупателей.
+            </p>
+
+            <ul className="hm-ab-open-facts">
+              {ABOUT_METHODS.map((m) => (
+                <li key={m.title} className="hm-ab-open-fact">
+                  <span className={`hm-ab-open-ic is-${m.tone}`} aria-hidden="true">
+                    <Icon name={m.icon} size={18} />
+                  </span>
+                  <div className="hm-ab-open-fact-body">
+                    <b>{m.title}</b>
+                    <span>{m.text}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <div className="hm-about-center">
-            <span className="hm-about-eyebrow">На рынке с 2008 года</span>
-            <h2 id="hm-about-h" className="hm-about-title">
-              5800+ клиентов
-              <br />
-              выбрали Amina
-            </h2>
-            <p className="hm-about-desc">
-              Белорусский производитель пластиковой тары для растений: от рассадных кассет и технических горшков до дизайнерских кашпо.
-            </p>
+          <div className="hm-ab-blueprint-wrap">
+            <div className="hm-ab-sheet">
+              <svg
+                className="hm-ab-cad"
+                viewBox="0 0 560 440"
+                preserveAspectRatio="xMidYMid meet"
+                fill="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <defs>
+                  <pattern id="ab-grid-fine" width="16" height="16" patternUnits="userSpaceOnUse">
+                    <path d="M 16 0 L 0 0 0 16" stroke="#1d5c3c" strokeWidth="0.4" strokeOpacity="0.065" />
+                  </pattern>
+                  <pattern id="ab-grid-major" width="64" height="64" patternUnits="userSpaceOnUse">
+                    <rect width="64" height="64" fill="url(#ab-grid-fine)" />
+                    <path d="M 64 0 L 0 0 0 64" stroke="#1d5c3c" strokeWidth="0.7" strokeOpacity="0.12" />
+                  </pattern>
+                  <radialGradient id="ab-glow" cx="50%" cy="48%" r="48%">
+                    <stop offset="0%" stopColor="#1d5c3c" stopOpacity="0.055" />
+                    <stop offset="100%" stopColor="#1d5c3c" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+
+                {/* Двухступенчатая чертёжная сетка с мягким радиальным затуханием в белый */}
+                <defs>
+                  <mask id="ab-grid-fade">
+                    <radialGradient id="ab-fade-grad" cx="50%" cy="50%" r="50%">
+                      <stop offset="42%" stopColor="#ffffff" stopOpacity="1" />
+                      <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                    </radialGradient>
+                    <rect x="0" y="0" width="560" height="440" fill="url(#ab-fade-grad)" />
+                  </mask>
+                </defs>
+                <g mask="url(#ab-grid-fade)">
+                  <rect x="-40" y="-40" width="640" height="520" fill="url(#ab-grid-major)" />
+                  <circle cx="268" cy="212" r="196" fill="url(#ab-glow)" />
+                </g>
+
+                {/* Технические осевые и окружности построения вокруг логотипа */}
+                <g stroke="#1d5c3c" strokeOpacity="0.2" strokeWidth="0.75">
+                  <circle cx="268" cy="204" r="126" strokeDasharray="3 4" />
+                  <circle cx="268" cy="204" r="92" strokeOpacity="0.12" />
+                  <line x1="268" y1="54" x2="268" y2="352" strokeDasharray="8 3.5 1.5 3.5" />
+                  <line x1="118" y1="262" x2="418" y2="262" strokeDasharray="4 4" />
+                  {/* Продолжения диагональных граней логотипа */}
+                  <line x1="268" y1="129" x2="226" y2="50" strokeOpacity="0.14" strokeDasharray="2.5 3" />
+                  <line x1="268" y1="129" x2="310" y2="50" strokeOpacity="0.14" strokeDasharray="2.5 3" />
+                </g>
+
+                {/* Крупный контурный CAD-логотип Amina по центру */}
+                <g transform="translate(175, 129) scale(2.0)">
+                  <path
+                    d="M46 0L81 66.5H66.5L38.4 14.4Z"
+                    fill="#1d5c3c"
+                    fillOpacity="0.11"
+                    stroke="#1d5c3c"
+                    strokeOpacity="0.82"
+                    strokeWidth="0.95"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M35.5 19.9L42.75 33.7L25.5 66.5H11Z"
+                    fill="#1d5c3c"
+                    fillOpacity="0.11"
+                    stroke="#1d5c3c"
+                    strokeOpacity="0.82"
+                    strokeWidth="0.95"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M46 37.9L61 66.5H50.2L46 58.5L41.8 66.5H31Z"
+                    fill="#b5582a"
+                    fillOpacity="0.17"
+                    stroke="#b5582a"
+                    strokeOpacity="0.88"
+                    strokeWidth="0.95"
+                    strokeLinejoin="round"
+                  />
+                  {/* Осевая надпись AMINA */}
+                  <g fill="#1d5c3c" fillOpacity="0.06" stroke="#1d5c3c" strokeOpacity="0.72" strokeWidth="0.7" strokeLinejoin="round">
+                    <path d="M0 92L7.7 72H11.8L19.5 92H15.2L9.75 77.2L4.3 92Z" />
+                    <path d="M21 92L25 72H29L33 84.5L37 72H41L44.5 92H40.5L38.2 78.2L34.6 89.2H31.4L27.8 78.2L25.2 92Z" />
+                    <path d="M48.5 72H52.5V92H48.5Z" />
+                    <path d="M56 92V72H60L66.5 85.2V72H70.5V92H66.5L60 78.8V92Z" />
+                    <path d="M73.5 92L81.2 72H85.3L93 92H88.7L83.25 77.2L77.8 92Z" />
+                  </g>
+                </g>
+
+                {/* Шкала высоты справа от логотипа */}
+                <g stroke="#1d5c3c" strokeOpacity="0.32" strokeWidth="0.75">
+                  <line x1="358" y1="129" x2="358" y2="262" />
+                  <line x1="352" y1="129" x2="364" y2="129" />
+                  <line x1="354" y1="195.5" x2="362" y2="195.5" />
+                  <line x1="352" y1="262" x2="364" y2="262" />
+                </g>
+
+                {/* Выноска справа вверху: 5800+ клиентов */}
+                <g>
+                  <circle cx="302" cy="144" r="3.2" fill="#b5582a" />
+                  <circle cx="302" cy="144" r="6.8" stroke="#b5582a" strokeOpacity="0.4" strokeWidth="0.9" />
+                  <path d="M307 139L362 84H522" stroke="#1d5c3c" strokeOpacity="0.56" strokeWidth="0.95" />
+                  <path d="M517 79L522 84L517 89" stroke="#1d5c3c" strokeOpacity="0.48" strokeWidth="0.85" />
+                  <text
+                    x="522"
+                    y="70"
+                    textAnchor="end"
+                    fill="#b5582a"
+                    fontSize="36"
+                    fontWeight="800"
+                    fontFamily="var(--font-display), Manrope, sans-serif"
+                    letterSpacing="-1"
+                  >
+                    5800+
+                  </text>
+                  <text
+                    x="522"
+                    y="100"
+                    textAnchor="end"
+                    fill="#1d5c3c"
+                    fontSize="11.5"
+                    fontWeight="700"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    letterSpacing="1.2"
+                  >
+                    КЛИЕНТОВ
+                  </text>
+                </g>
+
+                {/* Выноска снизу слева: с 2008 года */}
+                <g>
+                  <circle cx="198" cy="262" r="3.2" fill="#1d5c3c" />
+                  <circle cx="198" cy="262" r="6.8" stroke="#1d5c3c" strokeOpacity="0.34" strokeWidth="0.9" />
+                  <path d="M193 267L120 340" stroke="#1d5c3c" strokeOpacity="0.48" strokeWidth="0.9" strokeDasharray="3 3" />
+                  <line x1="38" y1="382" x2="178" y2="382" stroke="#1d5c3c" strokeOpacity="0.62" strokeWidth="0.95" />
+                  <line x1="38" y1="376" x2="38" y2="388" stroke="#1d5c3c" strokeOpacity="0.62" strokeWidth="0.95" />
+                  <line x1="178" y1="376" x2="178" y2="388" stroke="#1d5c3c" strokeOpacity="0.62" strokeWidth="0.95" />
+                  <text
+                    x="38"
+                    y="370"
+                    fill="#1d5c3c"
+                    fontSize="34"
+                    fontWeight="800"
+                    fontFamily="var(--font-display), Manrope, sans-serif"
+                    letterSpacing="-1"
+                  >
+                    с 2008
+                  </text>
+                  <text
+                    x="38"
+                    y="400"
+                    fill="#1d5c3c"
+                    fillOpacity="0.82"
+                    fontSize="11"
+                    fontWeight="700"
+                    fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    letterSpacing="1.1"
+                  >
+                    ГОДА
+                  </text>
+                </g>
+
+              </svg>
+            </div>
           </div>
         </div>
       </div>

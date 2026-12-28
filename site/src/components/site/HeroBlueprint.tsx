@@ -447,7 +447,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           1. КРУГЛЫЙ ЛИТОЙ ГОРШОК (single-pot-2l.webp) — CAD-разрез + проекция дна
           ===================================================================== */}
-      <g transform="translate(0, 28)">
+      <g className="bp-obj bp-rp" transform="translate(0, 28)">
         {/* Осевая линия и линии проекции на вид снизу */}
         <line x1={rp.cx} y1="88" x2={rp.cx} y2="466" stroke="#1d5c3c" strokeOpacity="0.28" strokeWidth="0.75" strokeDasharray="9 3.5 1.5 3.5" />
         <g stroke="#1d5c3c" strokeOpacity="0.2" strokeWidth="0.7" strokeDasharray="3 3.5">
@@ -567,7 +567,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           2. МИНИПАРНИК (41c8286bb72d.webp) — разнесённый чертёжный вид
           ===================================================================== */}
-      <g transform="translate(0, 32)">
+      <g className="bp-obj bp-mp" transform="translate(0, 32)">
         {/* Пунктирные вертикальные оси разноса крышки (4 угла) */}
         <g stroke="#1d5c3c" strokeOpacity="0.34" strokeWidth="0.75" strokeDasharray="2.5 2.5">
           {[0, 1, 2, 3].map((i) => (
@@ -688,7 +688,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           3. ВЫСОКИЙ КОНТЕЙНЕР ДЛЯ ГОЛУБИКИ (single-pot-tall.webp)
           ===================================================================== */}
-      <g>
+      <g className="bp-obj bp-bb">
         <line x1={bb.cx} y1="342" x2={bb.cx} y2="504" stroke="#1d5c3c" strokeOpacity="0.24" strokeWidth="0.7" strokeDasharray="8 3.5 1.5 3.5" />
         <ellipse cx={bb.cx} cy={bb.yBase + 1} rx={bb.rxBase + 2} ry={bb.ryBase + 1} fill="#2c4459" fillOpacity="0.08" />
 
@@ -744,7 +744,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           4. КАССЕТА «КЛУБНИКА» 2×6 (02046ded313e.webp) — верх-право
           ===================================================================== */}
-      <g>
+      <g className="bp-obj bp-st">
         {/* Задние ножки (строго позади стаканов) */}
         {backLegs.map((leg, i) => (
           <g key={`bl-${i}`}>
@@ -836,7 +836,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           5. ВЫСОКОЕ ТЕРРАКОТОВОЕ КАШПО (5ec6a291807b.webp) — с вкладышем
           ===================================================================== */}
-      <g>
+      <g className="bp-obj bp-kp">
         <line x1={kp.cx} y1="340" x2={kp.cx} y2="504" stroke="#1d5c3c" strokeOpacity="0.22" strokeWidth="0.7" strokeDasharray="8 3.5 1.5 3.5" />
         <ellipse cx={kp.cx} cy={kp.yBase + 1} rx={kp.rxBase + 2} ry={kp.ryBase + 1} fill="#804020" fillOpacity="0.08" />
 
@@ -881,7 +881,7 @@ export function HeroBlueprint() {
       {/* =====================================================================
           6. КВАДРАТНЫЙ ЖЁСТКИЙ ГОРШОК (single-pot-sq-1l.webp) — 5 рёбер + ножки
           ===================================================================== */}
-      <g>
+      <g className="bp-obj bp-sq">
         <g stroke="#1d5c3c" strokeOpacity="0.26" strokeWidth="0.65" strokeDasharray="2.5 2.5">
           <path d={linePath(sqWallTop[0], sqBot[0])} />
           <path d={linePath(sqBot[0], sqBot[3])} />
