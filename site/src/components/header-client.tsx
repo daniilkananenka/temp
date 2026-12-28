@@ -210,7 +210,7 @@ export function AccountMenuItems({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** Кабинет в шапке: без входа открывает авторизацию, после входа — меню при наведении и переход в /account по клику */
+/** Кабинет в шапке: без входа открывает авторизацию, после входа — меню при наведении и прямой переход в /account/orders по клику */
 export function AccountLink() {
   const user = useSession()
   const path = usePathname()
@@ -279,7 +279,7 @@ export function AccountLink() {
       }}
     >
       <Link
-        href="/account"
+        href="/account/orders"
         prefetch={false}
         className={`icon-btn acc-btn${on ? ' active' : ''}`}
         aria-haspopup="menu"
